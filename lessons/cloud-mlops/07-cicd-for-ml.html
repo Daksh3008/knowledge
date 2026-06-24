@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Cloud & MLOps 7: CI/CD for ML</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>CI/CD for ML</h1>
+<p><strong>Cloud & MLOps 7</strong> — Automating ML pipelines: CI for data/model tests, CD for model deployment, and the differences from traditional CI/CD.</p>
+<div class="note"><strong>Why this matters:</strong> ML CI/CD is harder than software CI/CD because you need to test data, features, and model quality — not just code syntax. Senior engineers build pipelines that catch data/model failures before deployment.</div>
+
+<h2>Traditional vs. ML CI/CD</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Step</th><th style="padding:0.4rem;text-align:left;">Software CI/CD</th><th style="padding:0.4rem;text-align:left;">ML CI/CD</th></tr>
+  <tr><td><strong>Lint</strong></td><td>Code style, type checking</td><td>Same + data schema validation, feature tests</td></tr>
+  <tr><td><strong>Unit tests</strong></td><td>Functions return correct values</td><td>Feature engineering correctness, data transformation edge cases</td></tr>
+  <tr><td><strong>Integration tests</strong></td><td>Services communicate correctly</td><td>Model serves correctly, end-to-end pipeline runs</td></tr>
+  <tr><td><strong>Performance tests</strong></td><td>Latency, throughput, memory</td><td>Same + model accuracy on golden dataset, bias checks, latency SLAs</td></tr>
+  <tr><td><strong>Deploy gate</strong></td><td>Tests pass → deploy</td><td>Tests pass + model quality threshold + shadow/canary</td></tr>
+</table>
+
+<h2>CI Pipeline for ML</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+# .github/workflows/ml-ci.yml<br>
+on: [pull_request]<br><br>
+jobs:<br>
+&nbsp;&nbsp;test_data:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;run: great_expectations suite run expectations.json<br>
+&nbsp;&nbsp;test_features:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;run: pytest tests/test_features.py<br>
+&nbsp;&nbsp;test_model:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;run: python -c "from src import evaluate; assert evaluate('model.pkl', 'golden.parquet')['auc'] > 0.85"<br>
+&nbsp;&nbsp;test_inference:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;run: python tests/test_api.py  # test the inference endpoint locally
+</div>
+
+<h2>CD Pipeline for ML</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+# CD: merge to main → train → evaluate → deploy → monitor<br><br>
+1. PR merged to main<br>
+2. Trigger training pipeline (Airflow/Metaflow)<br>
+3. Evaluate on golden dataset<br>
+4. If AUC > threshold: register model in MLflow<br>
+5. Deploy to staging (shadow mode)<br>
+6. Shadow run for 24 hours — compare outputs with production<br>
+7. Promote to production: canary 5% → 25% → 100%<br>
+8. Monitor for drift, latency, user feedback<br>
+9. Rollback if any metric degrades
+</div>
+
+<h2>Model Validation Gates</h2>
+<p>Before a model can be deployed, it must pass these gates automatically:</p>
+<ul>
+  <li><strong>Functional:</strong> API starts, responds to health checks, returns correct format</li>
+  <li><strong>Quality:</strong> AUC/F1 ≥ previous model - 1% threshold, no regression on key slices</li>
+  <li><strong>Fairness:</strong> Performance disparity across demographic groups < threshold</li>
+  <li><strong>Latency:</strong> p99 inference latency < SLA (e.g., 500ms)</li>
+  <li><strong>Robustness:</strong> Performance on corrupted/adversarial inputs stays acceptable</li>
+</ul>
+<p>Any gate failure → block deployment. Notify the team. Require human override to proceed.</p>
+
+<h2>Tools for ML CI/CD</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Tool</th><th style="padding:0.4rem;text-align:left;">Use</th></tr>
+  <tr><td><strong>GitHub Actions / GitLab CI</strong></td><td>Standard CI/CD orchestration</td></tr>
+  <tr><td><strong>Jenkins + Kubeflow</strong></td><td>Enterprise ML pipelines, complex multi-step</td></tr>
+  <tr><td><strong>ArgoCD / Flux</strong></td><td>GitOps for ML model deployment (K8s)</td></tr>
+  <tr><td><strong>DVC (Data Version Control)</strong></td><td>Version datasets and models in Git</td></tr>
+  <tr><td><strong>MLflow + Seldon Core</strong></td><td>Model registry + serving + canary rollout</td></tr>
+</table>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What's the minimum validation gate you should add before deploying ANY new model?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="accuracy" onclick="check('accuracy')"> Accuracy > 90%</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="not-worse" onclick="check('not-worse')"> The new model is not significantly worse than the current production model on a held-out eval set</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="latency" onclick="check('latency')"> Latency < 1 second</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="size" onclick="check('size')"> Model size < 1 GB</label>
+</form>
+
+<div class="footer">
+  <p>Topic complete. — Full curriculum now stands at <strong>77 lessons</strong>.</p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="06-experiment-tracking.html">Previous: Experiment Tracking</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='not-worse'){fb.className='quiz-feedback correct';fb.textContent='Correct! The minimum gate is "not worse than current production" — this catches regressions. A model that matches production quality is safe to deploy, even if it\'s not better. You can then A/B test to see if it improves business metrics.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The minimum gate is a "no regression" check — compare new model\'s performance against the current production model on a held-out eval set. This catches models that are actually worse than what you already have.';}
+}
+</script>
+</body></html>

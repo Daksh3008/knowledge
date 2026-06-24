@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Advanced DL 2: Model Explainability</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Model Explainability</h1>
+<p><strong>Advanced DL 2</strong> — Techniques for understanding why your model makes predictions: SHAP, LIME, integrated gradients, feature importance, and when to use each.</p>
+<div class="note"><strong>Why this matters:</strong> Black-box models are increasingly regulated (EU AI Act, GDPR). Senior engineers must be able to explain their models to stakeholders, regulators, and users. "It just works" is not acceptable.</div>
+
+<h2>Global vs. Local Explanations</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;"></th><th style="padding:0.4rem;text-align:left;">Global</th><th style="padding:0.4rem;text-align:left;">Local</th></tr>
+  <tr><td><strong>What</strong></td><td>Which features matter overall?</td><td>Why was THIS prediction made?</td></tr>
+  <tr><td><strong>Question</strong></td><td>"Which factors drive credit risk?"</td><td>"Why was this loan denied?"</td></tr>
+  <tr><td><strong>Method</strong></td><td>Feature importance (permutation, impurity-based)</td><td>SHAP, LIME, Integrated Gradients</td></tr>
+  <tr><td><strong>Audience</strong></td><td>Engineers, product managers</td><td>End users, regulators</td></tr>
+</table>
+
+<h2>SHAP (SHapley Additive exPlanations)</h2>
+<p>Based on cooperative game theory: each feature is a "player" in a game where the payout is the prediction. SHAP computes each feature's contribution fairly (Shapley values).</p>
+<ul>
+  <li><strong>Pros:</strong> Theoretically grounded (only method with guaranteed properties), consistent across models, local + global</li>
+  <li><strong>Cons:</strong> Computationally expensive (O(2^n) exact, O(n²) approximate), slow for large models</li>
+  <li><strong>When to use:</strong> When you need rigorous, trustworthy explanations for compliance/regulation</li>
+</ul>
+
+<h2>LIME (Local Interpretable Model-agnostic Explanations)</h2>
+<p>Perturb the input around a prediction, observe how the output changes, and fit a simple linear model locally to explain that specific prediction.</p>
+<ul>
+  <li><strong>Pros:</strong> Fast, model-agnostic, intuitive (linear model is interpretable)</li>
+  <li><strong>Cons:</strong> Unstable (different runs give different explanations), local linearity assumption may not hold</li>
+  <li><strong>When to use:</strong> Quick debugging, when you need a rough explanation fast</li>
+</ul>
+
+<h2>Feature Importance (Global)</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Method</th><th style="padding:0.4rem;text-align:left;">How It Works</th><th style="padding:0.4rem;text-align:left;">Use When</th></tr>
+  <tr><td><strong>Permutation importance</strong></td><td>Shuffle a feature's values → measure accuracy drop</td><td>Model-agnostic, works for any model</td></tr>
+  <tr><td><strong>Impurity-based (tree)</strong></td><td>How much did each split reduce impurity?</td><td>Tree-based models only (RF, XGBoost)</td></tr>
+  <tr><td><strong>Gradient-based</strong></td><td>∂output/∂feature = how sensitive is output to this feature?</td><td>Neural networks (integrated gradients is the standard)</td></tr>
+</table>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "A loan application was denied. The user wants an explanation. Which method do you use?"<br>
+<strong>A:</strong> SHAP — it provides a clear, theoretically fair attribution per feature: "Your application was denied primarily because your debt-to-income ratio of 0.6 contributed -0.3 to the score, while your credit history of 2 years contributed -0.1. These factors outweighed your positive income feature (+0.15)." LIME could be used for a faster explanation, but SHAP is more trustworthy for regulated decisions.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the key strength of SHAP over LIME?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="faster" onclick="check('faster')"> It's faster to compute</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="game" onclick="check('game')"> It's grounded in Shapley values from game theory — the only explanation method that guarantees consistency, accuracy, and fair attribution</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="simpler" onclick="check('simpler')"> It's simpler to implement</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="visual" onclick="check('visual')"> It produces better visualizations</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="03-diffusion-models.html">Diffusion Models</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-reinforcement-learning.html">Previous: Reinforcement Learning</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='game'){fb.className='quiz-feedback correct';fb.textContent='Correct! SHAP is the only method with a rigorous theoretical foundation (Shapley values). It guarantees: local accuracy (explanations sum to prediction), missingness (missing features contribute 0), and consistency (if a feature\'s contribution increases, its SHAP value increases). LIME is not guaranteed to be consistent.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. SHAP\'s advantage is theoretical rigor — it\'s the only explanation method with guaranteed properties from game theory (consistency, accuracy, fair attribution across features).';}
+}
+</script>
+</body></html>

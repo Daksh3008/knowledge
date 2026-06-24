@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classic ML 3: Tree Methods</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+</style>
+</head>
+<body>
+<h1>Tree Methods</h1>
+<p><strong>Classic ML 3</strong> — Decision trees, random forests, and gradient boosting (XGBoost, LightGBM).</p>
+<div class="note"><strong>You'll get:</strong> Understanding of tree-based methods — the most widely used models in tabular data competitions and many real-world ML systems. XGBoost dominates Kaggle and is a common interview topic.</div>
+
+<h2>Decision Trees</h2>
+<p>A decision tree splits data recursively by asking yes/no questions: "Is age > 30?" → "Is income > 50K?" → prediction.</p>
+<ul>
+  <li><strong>Splitting criterion (classification):</strong> Gini impurity or information gain (entropy). Choose the split that creates the "purest" child nodes.</li>
+  <li><strong>Splitting criterion (regression):</strong> Variance reduction — choose the split that minimizes MSE in each child.</li>
+  <li><strong>Depth:</strong> Controls complexity. Deep trees overfit (high variance). Shallow trees underfit (high bias).</li>
+</ul>
+<p><strong>Pros:</strong> Interpretable (you can visualize the tree), handles mixed data types, no scaling needed. <strong>Cons:</strong> Prone to overfitting, unstable (small data changes can change the tree significantly).</p>
+
+<h2>Random Forests (Bagging)</h2>
+<p>Train many decision trees on <strong>bootstrapped</strong> samples of the data (sampling with replacement). At each split, only consider a random subset of features. Average predictions across all trees.</p>
+<p><strong>Why it works:</strong> Each tree has high variance but low bias. Averaging many uncorrelated trees reduces variance without increasing bias. The random feature subset ensures trees are decorrelated.</p>
+
+<h2>Gradient Boosting (XGBoost, LightGBM, CatBoost)</h2>
+<p>Train trees <strong>sequentially</strong>, where each new tree corrects the errors of all previous trees. The model is an ensemble: F(x) = Σ fₜ(x), where each fₜ is a small tree fitted to the residuals of Fₜ₋₁.</p>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Library</th><th style="padding:0.4rem; text-align:left;">Key Feature</th><th style="padding:0.4rem; text-align:left;">Best For</th></tr>
+  <tr><td><strong>XGBoost</strong></td><td>Regularized boosting, GPU support</td><td>General purpose, Kaggle winner</td></tr>
+  <tr><td><strong>LightGBM</strong></td><td>Leaf-wise tree growth, histogram-based</td><td>Very large datasets, fast training</td></tr>
+  <tr><td><strong>CatBoost</strong></td><td>Native categorical feature handling</td><td>Data with many categorical columns</td></tr>
+</table>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What's the difference between bagging (random forest) and boosting (XGBoost)?"<br>
+<strong>A:</strong> Bagging trains trees in parallel on bootstrapped data and averages. Boosting trains trees sequentially, with each new tree correcting the previous ones' errors. Bagging reduces variance (each tree is independent, averaging smooths predictions). Boosting reduces bias (each tree focuses on what previous trees got wrong). Boosting tends to be more accurate but can overfit more easily — it needs careful regularization.</p>
+<p><strong>Q:</strong> "How does a decision tree decide where to split?"<br>
+<strong>A:</strong> For classification, it measures impurity (Gini or entropy) before and after each candidate split, and chooses the split that gives the largest impurity reduction. For regression, it minimizes MSE. The process continues recursively until a stopping condition (max depth, min samples per leaf) is met.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why does random forest use a random subset of features at each split?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="speed" onclick="check('speed')"> To speed up training</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="decorrelate" onclick="check('decorrelate')"> To decorrelate the trees — if all trees use the same strong feature, they'd all make similar errors and averaging wouldn't help</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="memory" onclick="check('memory')"> To reduce memory usage</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="simple" onclick="check('simple')"> It's simpler than using all features</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://xgboost.readthedocs.io/">XGBoost Docs</a></li>
+  <li><a href="https://www.youtube.com/watch?v=3CC4N4z3GJc">StatQuest: Random Forests</a></li>
+  <li><a href="https://www.youtube.com/watch?v=3CC4N4z3GJc">StatQuest: Gradient Boosting</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="04-svm-and-knn.html">SVM &amp; k-Nearest Neighbors</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="02-regression.html">Previous: Regression</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'decorrelate') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! If every tree uses the same top feature, they\'d all split on the same thing and make the same mistakes. Random feature subsets create diverse trees, so averaging cancels out individual errors.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The random feature subset decorrelates the trees. Without it, all trees would look similar and averaging would not reduce variance. Diversity is what makes ensemble methods work.'; }
+}
+</script>
+</body>
+</html>

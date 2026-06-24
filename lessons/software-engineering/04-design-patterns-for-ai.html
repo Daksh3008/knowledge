@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Software Eng 4: Design Patterns for AI Systems</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Design Patterns for AI Systems</h1>
+<p><strong>Software Engineering 4</strong> — Software design patterns applied to ML: Strategy, Factory, Observer, Pipeline, and Adapter patterns in AI contexts.</p>
+<div class="note"><strong>Why this matters:</strong> Senior engineers write maintainable code. Design patterns make your AI code testable, extensible, and understandable by other engineers.</div>
+
+<h2>Strategy Pattern — Model Selection</h2>
+<p>Swap models at runtime without changing code:</p>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+class ModelRouter:<br>
+&nbsp;&nbsp;def __init__(self):<br>
+&nbsp;&nbsp;&nbsp;&nbsp;self.strategies = {"gpt4": GPT4Strategy(), "claude": ClaudeStrategy()}<br>
+&nbsp;&nbsp;def predict(self, input, model="gpt4"):<br>
+&nbsp;&nbsp;&nbsp;&nbsp;return self.strategies[model].predict(input)
+</div>
+<p>Adding a new model provider means adding a new strategy class — no if/else chains, no changes to existing code.</p>
+
+<h2>Factory Pattern — Tool Creation</h2>
+<p>Create tools dynamically based on configuration:</p>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+class ToolFactory:<br>
+&nbsp;&nbsp;@staticmethod<br>
+&nbsp;&nbsp;def create_tool(tool_config: dict) -> BaseTool:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;if tool_config["type"] == "search": return SearchTool(tool_config)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;if tool_config["type"] == "calculator": return CalculatorTool(tool_config)
+</div>
+
+<h2>Observer Pattern — ML Monitoring</h2>
+<p>When the model makes a prediction, multiple subscribers react independently:</p>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+class PredictionSubject:<br>
+&nbsp;&nbsp;def notify(self, prediction):<br>
+&nbsp;&nbsp;&nbsp;&nbsp;for observer in self.observers:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;observer.update(prediction)  # Logger, Monitor, DriftDetector, etc.
+</div>
+<p>Each observer handles one concern independently: logging, latency tracking, drift detection, data collection for retraining. No single monolithic pipeline.</p>
+
+<h2>Pipeline Pattern — Data & ML Flows</h2>
+<p>Compose operations as composable pipeline stages. Each stage is an independent, testable unit:</p>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+class Pipeline:<br>
+&nbsp;&nbsp;def __init__(self, stages: list[Stage]): self.stages = stages<br>
+&nbsp;&nbsp;def run(self, input):<br>
+&nbsp;&nbsp;&nbsp;&nbsp;for stage in self.stages: input = stage.process(input)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;return input
+</div>
+<p>Each stage: ValidateInput → CleanData → EngineerFeatures → Predict → PostProcess. Test each stage independently.</p>
+
+<h2>Adapter Pattern — Provider Abstraction</h2>
+<p>Abstract away LLM provider differences behind a common interface:</p>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+class LLMProvider(ABC):<br>
+&nbsp;&nbsp;@abstractmethod def generate(self, prompt: str) -> str: pass<br><br>
+class OpenAIAdapter(LLMProvider): ...<br>
+class AnthropicAdapter(LLMProvider): ...<br>
+class LocalLLMAdapter(LLMProvider): ...
+</div>
+<p>Your application code depends on LLMProvider, never on a specific provider. Swap between OpenAI, Anthropic, or local models by changing one line of configuration.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "You need to build an agent system that can use different LLM providers (OpenAI, Anthropic, local). How do you design it?"<br>
+<strong>A:</strong> Use the Adapter pattern — define an LLMProvider interface with generate() and stream(). Implement OpenAIAdapter, AnthropicAdapter, and LocalAdapter. Use the Strategy pattern to switch providers per request (simple queries → local, complex → GPT-4). Use Observer for monitoring. Each pattern addresses one concern independently, making the system testable and extensible.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Which pattern is best for adding a new LLM provider without changing existing code?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="singleton" onclick="check('singleton')"> Singleton</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="adapter" onclick="check('adapter')"> Adapter — wrap the provider behind a common interface, existing code only depends on the interface</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="factory" onclick="check('factory')"> Factory — create different provider objects dynamically</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="observer" onclick="check('observer')"> Observer — notify all providers of a request</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="05-writing-design-docs.html">Writing Design Docs</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="03-testing-strategies-for-ml.html">Previous: Testing</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='adapter'){fb.className='quiz-feedback correct';fb.textContent='Correct! The Adapter pattern wraps each provider behind a common interface. Your application code depends on the interface, not the implementation. Adding a new provider = writing a new adapter class, no changes to existing code.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The Adapter pattern is the cleanest — it wraps provider-specific APIs behind a common interface (LLMProvider.generate()), making providers interchangeable without touching application code.';}
+}
+</script>
+</body></html>

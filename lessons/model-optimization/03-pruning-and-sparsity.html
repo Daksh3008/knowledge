@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Model Optimization 3: Pruning & Sparsity</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+</style>
+</head>
+<body>
+<h1>Pruning &amp; Sparsity</h1>
+<p><strong>Model Optimization 3</strong> — Removing unnecessary weights and computations from neural networks to reduce size and speed up inference.</p>
+<div class="note"><strong>You'll get:</strong> Understanding of pruning techniques — weight pruning, neuron pruning, structured sparsity, and how techniques like SparseGPT achieve 50%+ sparsity with minimal quality loss.</div>
+
+<h2>The Observation: Networks Are Overparameterized</h2>
+<p>Most neural networks have far more parameters than needed. The Lottery Ticket Hypothesis: within a large network, there exists a <strong>subnetwork</strong> (winning ticket) that can match the full network's performance. The challenge is finding it.</p>
+
+<h2>Types of Pruning</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Type</th><th style="padding:0.4rem; text-align:left;">What Is Removed</th><th style="padding:0.4rem; text-align:left;">Hardware Support</th><th style="padding:0.4rem; text-align:left;">Speedup</th></tr>
+  <tr><td><strong>Unstructured (weight)</strong></td><td>Individual weight values set to 0</td><td>Poor (zeros scattered randomly)</td><td>Minimal (no HW support)</td></tr>
+  <tr><td><strong>N:M Sparsity</strong></td><td>N of every M consecutive weights are 0</td><td>Good (NVIDIA Ampere+ supports 2:4)</td><td>~2× (theoretical)</td></tr>
+  <tr><td><strong>Structured (neuron/channel)</strong></td><td>Entire neurons, channels, or attention heads</td><td>Excellent (removes entire dimensions)</td><td>1.5-3× (proportional to sparsity)</td></tr>
+</table>
+
+<h2>SparseGPT — One-Shot Pruning</h2>
+<p>SparseGPT (2023) prunes large language models in one forward pass — no iterative retraining. It achieves 50% unstructured sparsity with minimal quality loss. How: it analyzes the importance of each weight using the Hessian matrix (second-order information), removing the least important ones. This is the current state of the art for LLM pruning.</p>
+
+<h2>Pruning + Quantization = Maximum Compression</h2>
+<p>These techniques combine: prune 50% of weights (SparseGPT) → quantize remaining to INT4 (AWQ). Result: a model that's 8× smaller than FP16, fitting on consumer hardware. Quality loss: ~2-5%, depending on the model.</p>
+
+<h2>NVIDIA 2:4 Sparsity</h2>
+<p>NVIDIA's Ampere architecture (A100) and later (H100) have hardware support for 2:4 structured sparsity: in every group of 4 weights, exactly 2 must be zero. This doubles throughput because the GPU can skip the zero computations. Achieving this requires <strong>training with sparsity awareness</strong> — you can't just prune a trained model and get 2:4 structure.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why does unstructured pruning not provide inference speedup on standard hardware?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="reads" onclick="check('reads')"> The zeros still need to be read from memory</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="scattered" onclick="check('scattered')"> The zeros are scattered randomly in memory — GPUs can't skip random zeros efficiently because they compute dense matrix multiplications, and scattered zeros still occupy memory bandwidth</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="compute" onclick="check('compute')"> Zero computation is the same cost as non-zero computation</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="cache" onclick="check('cache')"> Zeros cache differently</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2301.00774">SparseGPT Paper (Frantar & Alistarh, 2023)</a></li>
+  <li><a href="https://arxiv.org/abs/2307.01267">"Sparse Training" overview</a></li>
+  <li><a href="https://developer.nvidia.com/blog/exploiting-ampere-structured-sparsity-with-cusparselt/">NVIDIA 2:4 Sparsity Guide</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="04-inference-optimization.html">Inference Optimization (vLLM, TensorRT, FlashAttention)</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="02-distillation.html">Previous: Distillation</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'scattered') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! GPU matrix multiplication is dense — it reads contiguous blocks of weights and computes all of them in parallel. Randomly scattered zeros occupy the same memory and compute resources as non-zero values. Structured sparsity (N:M) matches the GPU\'s memory layout, enabling actual speedup.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Unstructured zeros are scattered randomly, and GPUs compute dense matrix multiplications. They don\'t skip random zeros efficiently — the zeros still consume memory bandwidth. Structured sparsity (like 2:4) aligns with GPU hardware for actual speedup.'; }
+}
+</script>
+</body>
+</html>

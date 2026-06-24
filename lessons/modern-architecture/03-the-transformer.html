@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 9: The Transformer</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .formula-box { font-family: 'IBM Plex Mono', monospace; background: var(--code-bg); padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; text-align: center; font-size: 0.95rem; line-height: 1.6; }
+  .attention-demo { margin: 1.5rem 0; padding: 1.2rem; background: white; border: 1px solid var(--border); border-radius: 8px; text-align: center; }
+  .attn-row { display: flex; justify-content: center; gap: 2rem; margin: 0.5rem 0; }
+  .attn-box { padding: 0.5rem 0.8rem; border-radius: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 0.9rem; }
+  .qkv-box { display: flex; gap: 1rem; justify-content: center; margin: 1rem 0; }
+  .qkv { padding: 0.6rem; border-radius: 6px; color: white; font-weight: 600; font-size: 0.85rem; }
+  .qkv.q { background: var(--accent); }
+  .qkv.k { background: var(--orange); }
+  .qkv.v { background: var(--green); }
+  .arch-row { display: flex; justify-content: center; align-items: center; gap: 1rem; margin: 1rem 0; }
+  .arch-block { padding: 0.6rem 1rem; background: var(--accent-light); color: var(--accent); border-radius: 6px; font-weight: 600; }
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+  .arch-table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  .arch-table th { background: var(--accent); color: white; padding: 0.4rem; text-align: left; }
+  .arch-table td { padding: 0.4rem; border-bottom: 1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<h1>The Transformer</h1>
+
+<p><strong>Lesson 9 of ?</strong> — The architecture behind every modern LLM: attention, QKV, multi-head attention, and why "attention is all you need."</p>
+
+<div class="note">
+<strong>What you'll get:</strong> A clear mental model of the transformer — the single most important architecture in modern AI. After this lesson, you'll understand what "attention" means, how tokens communicate, and why this architecture scales to 1 trillion+ parameters.
+</div>
+
+<h2>The Big Idea: Let Tokens Talk to Each Other</h2>
+
+<p>Before the transformer, each word's representation was built up sequentially (LSTM) or isolated (word2vec). The transformer's insight: <strong>every token should be able to directly attend to every other token</strong>.</p>
+
+<p>In "The cat sat on the mat because it was tired":</p>
+<ul>
+  <li>To understand "it," we need to check every other token and find the referent ("cat")</li>
+  <li>To know if "bank" is financial or riverine, we look at surrounding tokens</li>
+  <li>Every token's final representation should be a weighted blend of all tokens</li>
+</ul>
+
+<p>This is <strong>self-attention</strong> — and it's the core innovation of the transformer.</p>
+
+<h2>How Self-Attention Works (Nontechnical)</h2>
+
+<p>For each token, self-attention answers three questions:</p>
+
+<div class="qkv-box">
+  <div class="qkv q">QUERY<br><span style="font-weight:400;font-size:0.75rem;">"What am I looking for?"</span></div>
+  <div class="qkv k">KEY<br><span style="font-weight:400;font-size:0.75rem;">"What do I contain?"</span></div>
+  <div class="qkv v">VALUE<br><span style="font-weight:400;font-size:0.75rem;">"What do I offer?"</span></div>
+</div>
+
+<p>Each token generates three vectors from its embedding:</p>
+<ul>
+  <li><strong>Query:</strong> What I want to find (the "search")</li>
+  <li><strong>Key:</strong> What I contain (the "label")</li>
+  <li><strong>Value:</strong> What I contribute (the "content")</li>
+</ul>
+
+<p>Then it's a matching game: each token's Query is compared against every other token's Key. The best matches get the most "attention." The token's output is a weighted sum of all Values, weighted by how well the Query matched each Key.</p>
+
+<div class="attention-demo">
+  <p><strong>Example: "it" attending to other tokens</strong></p>
+  <div class="attn-row">
+    <span class="attn-box" style="background:#fee2e2;">The</span>
+    <span class="attn-box" style="background:#d1fae5;">cat</span>
+    <span class="attn-box" style="background:#fee2e2;">sat</span>
+    <span class="attn-box" style="background:#fee2e2;">on</span>
+    <span class="attn-box" style="background:#fee2e2;">the</span>
+    <span class="attn-box" style="background:#fee2e2;">mat</span>
+    <span class="attn-box" style="background:#d1fae5;">because</span>
+    <span class="attn-box" style="background:#dbeafe; border:2px solid var(--accent);">it</span>
+    <span class="attn-box" style="background:#fee2e2;">was</span>
+    <span class="attn-box" style="background:#fee2e2;">tired</span>
+  </div>
+  <p style="font-size:0.8rem; color:var(--muted); margin-top:0.3rem;">"it" attends most to "cat" (its referent) and "because" (causal link). Green = high attention.</p>
+</div>
+
+<h2>The Attention Formula</h2>
+
+<p>Attention is computed as:</p>
+
+<div class="formula-box">
+  Attention(Q, K, V) = softmax(<span style="color:var(--accent); font-weight:600;">Q · K<sup>T</sup></span> / √d<sub>k</sub>) · V
+</div>
+
+<p>Step by step:</p>
+<ol>
+  <li><strong>Q · K<sup>T</sup>:</strong> Matrix multiply queries with keys. Result: a score matrix where cell (i, j) = "how much should token i attend to token j"</li>
+  <li><strong>/ √d<sub>k</sub>:</strong> Scale down to prevent the scores from getting too large (which would make softmax gradients tiny)</li>
+  <li><strong>softmax:</strong> Convert scores to probabilities (all positive, sum to 1 per row)</li>
+  <li><strong>· V:</strong> Weighted sum of values using these probabilities</li>
+</ol>
+
+<div class="note">
+<strong>Key insight:</strong> The entire operation is matrix multiplications — fully parallelizable. There's no sequential dependency. The GPU can compute attention for all tokens simultaneously. This is why transformers train so much faster than RNNs.
+</div>
+
+<h2>Multi-Head Attention</h2>
+
+<p>Instead of learning one attention pattern, transformers learn multiple in parallel:</p>
+
+<div class="arch-row">
+  <span class="arch-block">Head 1: "it → cat" (coreference)</span>
+  <span class="arch-block">Head 2: "tired → cat" (attribute)</span>
+  <span class="arch-block">Head 3: "sat → mat" (location)</span>
+</div>
+
+<p><strong>Multi-head attention</strong> runs 8, 16, or more attention mechanisms in parallel, each with different learned QKV projections. The outputs are concatenated and projected back to the model dimension. This lets the model capture multiple types of relationships simultaneously.</p>
+
+<h2>The Full Transformer Block</h2>
+
+<p>A transformer layer is not just attention. The complete block:</p>
+
+<div class="formula-box" style="text-align:left; line-height:2;">
+  1. <strong>Self-Attention:</strong> "Let tokens talk to each other"<br>
+  2. <strong>Add & Norm:</strong> Add the input (residual connection) → LayerNorm<br>
+  3. <strong>Feed-Forward (MLP):</strong> A small 2-layer network per token: "think about what you just learned"<br>
+  4. <strong>Add & Norm:</strong> Another residual connection → LayerNorm
+</div>
+
+<p>The <strong>residual connection</strong> ("Add") is critical: it lets gradients flow directly through the network, bypassing the attention and MLP layers. This is why 100+ layer transformers can be trained without vanishing gradients — the gradient can always take the "skip connection."</p>
+
+<h2>Encoder vs. Decoder: The Two Transformer Flavors</h2>
+
+<table class="arch-table">
+  <tr><th>Architecture</th><th>Used By</th><th>How It Works</th></tr>
+  <tr><td><strong>Encoder-Decoder</strong></td><td>Original Transformer, T5, BART</td><td>Encoder reads input bidirectionally. Decoder generates output left-to-right, attending to encoder. Good for: translation, summarization.</td></tr>
+  <tr><td><strong>Encoder-Only</strong></td><td>BERT, RoBERTa</td><td>Only the encoder. Each token can attend to every other token (bidirectional). Good for: classification, QA, understanding tasks.</td></tr>
+  <tr><td><strong>Decoder-Only</strong></td><td><strong>GPT family, Claude, Gemini, Llama</strong></td><td>Only the decoder with <strong>causal masking</strong> — tokens can only attend to previous tokens. Good for: generation, and (surprisingly) everything else when scaled enough.</td></tr>
+</table>
+
+<p>Modern LLMs are almost universally <strong>decoder-only</strong>. The causal mask (triangular mask that prevents attending to future tokens) lets them generate text one token at a time while being trained on all tokens in parallel (predicting each token from its predecessors).</p>
+
+<h2>Why It Scales</h2>
+
+<p>The transformer's properties make it scale to trillions of parameters:</p>
+<ul>
+  <li><strong>Parallel training:</strong> All tokens processed simultaneously → efficient GPU utilization</li>
+  <li><strong>No vanishing gradient:</strong> Residual connections keep gradients flowing</li>
+  <li><strong>Token mixing via attention:</strong> Every token can reach every other token in one layer — no sequential bottleneck</li>
+  <li><strong>Composable layers:</strong> Stack as many layers as you want (GPT-3 has 96, PaLM has 118)</li>
+</ul>
+
+<h2>Quiz</h2>
+
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">1. In self-attention, what does the Query represent?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="content" onclick="check1('content')"> The content this token contributes</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="search" onclick="check1('search')"> What this token is looking for in other tokens</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="label" onclick="check1('label')"> The label or category of this token</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="output" onclick="check1('output')"> The final output of attention</label>
+
+  <div class="quiz-question" style="margin-top:1.5rem;">2. What does the causal mask do in a decoder-only transformer (GPT-style)?</div>
+  <div class="quiz-feedback" id="q2-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q2" value="speed" onclick="check2('speed')"> Speeds up training by skipping computations</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="prevent" onclick="check2('prevent')"> Prevents tokens from attending to future tokens</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="noise" onclick="check2('noise')"> Adds noise for regularization</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="mask" onclick="check2('mask')"> Masks out padding tokens</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Explain Query, Key, Value in the attention mechanism."</p>
+<p><strong>A:</strong> Think of it like searching a database. Your Query is "what I'm looking for" — a search term. Each database record has a Key — a label describing what it contains. You match your Query against all Keys to find the most relevant records, then retrieve the Values (the actual content). In self-attention, each token generates its own Query (what it wants to find), Key (what it offers), and Value (what it contributes). The attention score is Q·K, and the output is the weighted sum of Values.</p>
+
+<h2>Further Reading</h2>
+
+<ul>
+  <li><a href="https://jalammar.github.io/illustrated-transformer/">Jay Alammar: "The Illustrated Transformer"</a> — the essential visual guide</li>
+  <li><a href="http://peterbloem.nl/blog/transformers">Peter Bloem: "Transformers from Scratch"</a> — code-first explanation</li>
+  <li><a href="https://arxiv.org/abs/1706.03762">"Attention Is All You Need" (Vaswani et al., 2017)</a> — the original paper. Read the introduction and Figure 2 at minimum.</li>
+  <li><a href="https://www.youtube.com/watch?v=wjZofJX0v4M">3Blue1Brown: "Attention in transformers, visually explained"</a> — the best visual walkthrough</li>
+</ul>
+
+<div class="footer">
+  <p>Next lesson: <a href="../llms/01-how-llms-are-built.html">How LLMs Are Built</a> — pre-training, scaling laws, fine-tuning, and RLHF.</p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="02-why-we-needed-the-transformer.html">Previous: Why We Needed the Transformer</a></p>
+</div>
+
+<script>
+function check1(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'search') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! The Query is "what I am looking for." Each token uses it to search through all other tokens\' Keys to find relevant context.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The Query represents "what this token is looking for." It is compared against all Keys to determine which tokens to attend to.'; }
+}
+function check2(v) {
+  const fb = document.getElementById('q2-fb');
+  if (v === 'prevent') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! The causal mask (triangular mask) prevents token i from attending to any token j > i. This makes the model autoregressive — each prediction can only depend on previous tokens, which matches the generation process.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The causal mask prevents tokens from looking at future tokens. This is what makes decoder-only models autoregressive — each token is predicted based only on previous tokens.'; }
+}
+</script>
+
+</body>
+</html>

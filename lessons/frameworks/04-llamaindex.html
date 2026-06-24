@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Frameworks 4: LlamaIndex</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+</style>
+</head>
+<body>
+<h1>LlamaIndex — Data Framework for LLMs</h1>
+<p><strong>Frameworks 4</strong> — LlamaIndex is the leading data framework for LLM applications: connecting custom data sources to LLMs with advanced indexing, retrieval, and agent capabilities.</p>
+<div class="note"><strong>You'll get:</strong> Understanding of LlamaIndex's data ingestion, indexing, and retrieval pipeline — and how it compares to LangChain for RAG-heavy workloads.</div>
+
+<h2>LlamaIndex vs. LangChain</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Dimension</th><th style="padding:0.4rem; text-align:left;">LangChain</th><th style="padding:0.4rem; text-align:left;">LlamaIndex</th></tr>
+  <tr><td><strong>Primary focus</strong></td><td>Agent orchestration (tools, middleware, loops)</td><td>Data indexing & retrieval (RAG, data connectors)</td></tr>
+  <tr><td><strong>RAG</strong></td><td>Good — generic retrieval support</td><td>Excellent — 100+ data connectors, advanced indexing strategies</td></tr>
+  <tr><td><strong>Agents</strong></td><td>Excellent — create_agent, middleware</td><td>Good — agent support via LlamaIndex agents</td></tr>
+  <tr><td><strong>Data connectors</strong></td><td>Via document loaders</td><td>100+ native connectors (databases, SaaS, file formats)</td></tr>
+  <tr><td><strong>Indexing strategies</strong></td><td>Basic (vector store index)</td><td>Advanced (vector, tree, keyword, hybrid, knowledge graph)</td></tr>
+  <tr><td><strong>Best for</strong></td><td>General agent apps, multi-step workflows</td><td>RAG-heavy applications, data-intensive Q&A</td></tr>
+</table>
+
+<h2>Core LlamaIndex Pipeline</h2>
+<div style="margin:1rem 0; padding:0.8rem; background:var(--code-bg); border-radius:6px; font-family:'IBM Plex Mono',monospace; font-size:0.85rem; line-height:1.5;">
+from llama_index.core import VectorStoreIndex, SimpleDirectoryReader<br><br>
+# 1. Load documents (auto-chunks by default)<br>
+documents = SimpleDirectoryReader("data/").load_data()<br><br>
+# 2. Build index (chunk → embed → store)<br>
+index = VectorStoreIndex.from_documents(documents)<br><br>
+# 3. Create query engine (retrieve + synthesize)<br>
+query_engine = index.as_query_engine()<br><br>
+# 4. Ask questions<br>
+response = query_engine.query("What is our refund policy?")
+</div>
+
+<h2>Advanced Indexing with LlamaIndex</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Index Type</th><th style="padding:0.4rem; text-align:left;">What It Does</th></tr>
+  <tr><td><strong>VectorStoreIndex</strong></td><td>Standard embedding + vector search (default)</td></tr>
+  <tr><td><strong>SummaryIndex</strong></td><td>Store summaries of each doc, retrieve by summary relevance</td></tr>
+  <tr><td><strong>KeywordTableIndex</strong></td><td>Extract keywords, match queries by keyword overlap</td></tr>
+  <tr><td><strong>KnowledgeGraphIndex</strong></td><td>Extract entities and relationships, graph traversal for multi-hop QA</td></tr>
+  <tr><td><strong>TreeIndex</strong></td><td>Hierarchical tree of summaries — traverse from root to leaf for complex queries</td></tr>
+</table>
+
+<h2>Advanced RAG with LlamaIndex</h2>
+<p>LlamaIndex excels at complex RAG patterns:</p>
+<ul>
+  <li><strong>Hierarchical retrieval:</strong> Store chunks at different granularities. Retrieve small chunks for precision, show parent chunks for context.</li>
+  <li><strong>Multi-metric retrieval:</strong> Combine vector similarity with keyword matching and recency boosting.</li>
+  <li><strong>Query transformation:</strong> Rewrite, decompose, or expand queries before retrieval (HyDE, multi-step).</li>
+  <li><strong>Router query engine:</strong> Route queries to different indexes based on intent — "pricing question" → pricing index, "technical question" → docs index.</li>
+</ul>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">When should you choose LlamaIndex over LangChain for a new project?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="always" onclick="check('always')"> Always — LlamaIndex is better</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="rag" onclick="check('rag')"> When the primary use case is RAG (connecting data → indexing → retrieval) rather than complex agent orchestration</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="agent" onclick="check('agent')"> When you need complex agent workflows</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="never" onclick="check('never')"> Never — LangChain is always better</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://docs.llamaindex.ai/">LlamaIndex Docs</a></li>
+  <li><a href="https://docs.llamaindex.ai/en/stable/understanding/">LlamaIndex Understanding Guide</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="05-dspy.html">DSPy — Programmatic Prompting</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="03-langgraph-and-graph-agents.html">Previous: LangGraph</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'rag') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! LlamaIndex is purpose-built for RAG — its data connectors, indexing strategies, and retrieval optimizations are much more advanced than LangChain\'s. Use LangChain when you need complex agent workflows; use LlamaIndex when the core value is retrieval over custom data.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. LlamaIndex excels at RAG (data ingestion, indexing, retrieval). LangChain is better for complex agent orchestration. Choose based on your primary use case.'; }
+}
+</script>
+</body>
+</html>

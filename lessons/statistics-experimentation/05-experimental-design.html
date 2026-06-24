@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Statistics 5: Experimental Design</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Experimental Design</h1>
+<p><strong>Statistics 5</strong> — Designing experiments that produce trustworthy results: randomization, blocking, factorial designs, and bias sources.</p>
+<div class="note"><strong>Why this matters:</strong> A badly designed experiment produces misleading results even with perfect analysis. Senior engineers design experiments that control for bias before data collection begins.</div>
+
+<h2>Key Principles</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Principle</th><th style="padding:0.4rem;text-align:left;">Description</th></tr>
+  <tr><td><strong>Randomization</strong></td><td>Randomly assign subjects to treatment/control. Eliminates selection bias.</td></tr>
+  <tr><td><strong>Replication</strong></td><td>Apply each treatment to multiple subjects. Estimates natural variability.</td></tr>
+  <tr><td><strong>Blocking</strong></td><td>Group similar subjects together. Reduces known sources of variability (e.g., block by user segment).</td></tr>
+  <tr><td><strong>Control</strong></td><td>Baseline group that receives no treatment (or the old model). Measures the "do nothing" outcome.</td></tr>
+</table>
+
+<h2>Common Bias Sources in ML Experiments</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Bias</th><th style="padding:0.4rem;text-align:left;">How It Affects ML</th><th style="padding:0.4rem;text-align:left;">Mitigation</th></tr>
+  <tr><td><strong>Selection bias</strong></td><td>Training data differs from real-world distribution</td><td>Understand data collection process. Use importance weighting.</td></tr>
+  <tr><td><strong>Survivorship bias</strong></td><td>Only looking at successes (approved loans), not failures</td><td>Include rejected samples. Model the selection process.</td></tr>
+  <tr><td><strong>Confirmation bias</strong></td><td>Tuning hyperparameters until they confirm your hypothesis</td><td>Hold back a test set. Pre-register your analysis plan.</td></tr>
+  <tr><td><strong>Reporting bias</strong></td><td>Only publishing positive results (models that work)</td><td>Track all experiments, including failures. They're equally informative.</td></tr>
+  <tr><td><strong>Label bias</strong></td><td>Labels reflect annotator subjectivity, not ground truth</td><td>Multi-annotator agreement. Clear labeling guidelines.</td></tr>
+</table>
+
+<h2>Factorial Designs (Multi-Factor Experiments)</h2>
+<p>Testing multiple changes simultaneously: "Does the new model AND the new UI both help?"</p>
+<ul>
+  <li><strong>Full factorial:</strong> Every combination of factors (2 models × 2 interfaces = 4 groups). Most informative, most expensive.</li>
+  <li><strong>Fractional factorial:</strong> A subset of combinations. Less informative, cheaper. Use when factors are unlikely to interact.</li>
+</ul>
+
+<h2>Practical Experiment Checklist</h2>
+<ol>
+  <li>Define primary metric (1-2 metrics, not 20)</li>
+  <li>Calculate required sample size (power analysis)</li>
+  <li>Randomize properly (not round-robin, not by time-of-day)</li>
+  <li>Pre-register the analysis plan (what test, what α, stopping rule)</li>
+  <li>Monitor for system health but don't peek at results</li>
+  <li>Analyze at the end — check both statistical AND practical significance</li>
+  <li>Document results, including failed experiments</li>
+</ol>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">You're A/B testing a recommendation model. Users referred by friends behave differently. What experimental design technique addresses this?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="blind" onclick="check('blind')"> Blinding — don't tell users they're in an experiment</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="blocking" onclick="check('blocking')"> Blocking — group users by referral status (referred vs. organic), then randomize within each block</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="sample" onclick="check('sample')"> Increase sample size to wash out the effect</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="exclude" onclick="check('exclude')"> Exclude referred users from the experiment</label>
+</form>
+
+<div class="footer">
+  <p>Topic complete. → <a href="../advanced-dl/01-reinforcement-learning.html">Next: Advanced DL — Reinforcement Learning</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="04-bayesian-inference.html">Previous: Bayesian Inference</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='blocking'){fb.className='quiz-feedback correct';fb.textContent='Correct! Blocking ensures that each block (referred/organic) is evenly split between control and treatment. This controls for the known confound (referral behavior) so it doesn\'t bias the results.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Blocking is the right approach — split each group (referred, organic) evenly between control and treatment. This controls for the known difference without excluding valuable users.';}
+}
+</script>
+</body></html>

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Foundations 7: Optimizers</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+  .opt-table { width:100%; border-collapse: collapse; margin:1rem 0; }
+  .opt-table th { background: var(--accent); color:white; padding:0.4rem; text-align:left; }
+  .opt-table td { padding:0.4rem; border-bottom:1px solid var(--border); font-size:0.9rem; }
+</style>
+</head>
+<body>
+
+<h1>Optimizers: Beyond SGD</h1>
+
+<p><strong>Foundations 7</strong> — Why plain SGD is rarely the best choice, and how modern optimizers (Adam, AdamW) adapt the learning rate per parameter.</p>
+
+<div class="note">
+<strong>What you'll get:</strong> A clear understanding of the optimizer zoo — momentum, adaptive learning rates, weight decay — and why AdamW is the default for virtually all LLM training.
+</div>
+
+<h2>The Limits of Plain SGD</h2>
+<p>Stochastic Gradient Descent has one learning rate for all parameters. If one dimension needs step 0.1 and another needs step 0.0001, SGD picks a compromise and both dimensions train suboptimally. It also oscillates in narrow valleys.</p>
+
+<table class="opt-table">
+  <tr><th>Optimizer</th><th>Key Idea</th><th>Best For</th></tr>
+  <tr><td><strong>SGD + Momentum</strong></td><td>Accumulate velocity: if the gradient keeps pointing the same direction, accelerate. Smooths oscillations.</td><td>Computer vision, simple models</td></tr>
+  <tr><td><strong>AdaGrad</strong></td><td>Per-parameter LR = global LR / √(sum of squared gradients). Rare features get larger updates.</td><td>Sparse data (text, embeddings)</td></tr>
+  <tr><td><strong>RMSProp</strong></td><td>Like AdaGrad but uses a moving average instead of sum. Fixes AdaGrad's dying LR problem.</td><td>Non-stationary objectives, RNNs</td></tr>
+  <tr><td><strong>Adam</strong></td><td>Momentum + RMSProp. Adaptive LR per parameter + gradient smoothing. The default.</td><td><strong>Most deep learning tasks</strong></td></tr>
+  <tr><td><strong>AdamW</strong></td><td>Adam + decoupled weight decay. Fixes a bug where Adam's L2 regularization interacted badly with adaptive LRs.</td><td><strong>Transformers, LLMs</strong></td></tr>
+</table>
+
+<h2>Why Adam Won</h2>
+<p>Adam combines two ideas: (1) momentum smooths gradient noise, (2) per-parameter adaptive LRs handle varying scales. It needs less hyperparameter tuning than SGD — usually the default LR (3e-4) just works.</p>
+
+<div class="formula-box">
+<strong>Adam update (simplified):</strong><br>
+m<sub>t</sub> = β₁·m<sub>t-1</sub> + (1-β₁)·g<sub>t</sub>   (momentum estimate)<br>
+v<sub>t</sub> = β₂·v<sub>t-1</sub> + (1-β₂)·g<sub>t</sub>²  (adaptive LR estimate)<br>
+θ<sub>t+1</sub> = θ<sub>t</sub> - η · m<sub>t</sub> / (√v<sub>t</sub> + ε)
+</div>
+
+<h2>Learning Rate Schedules</h2>
+<p>Even with Adam, the learning rate should change over time:</p>
+<ul>
+  <li><strong>Cosine decay:</strong> Smoothly decrease LR from max to near-zero following a cosine curve</li>
+  <li><strong>Linear warmup:</strong> Start LR near 0, linearly increase to target over N steps (prevents early instability)</li>
+  <li><strong>Constant + cooldown:</strong> Hold LR constant for most of training, then decay at the end</li>
+</ul>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What does AdamW add over plain Adam?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="momentum" onclick="check('momentum')"> Momentum</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="decoupled" onclick="check('decoupled')"> Decoupled weight decay (correctly separate L2 penalty from adaptive LR)</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="schedule" onclick="check('schedule')"> Automatic learning rate scheduling</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="batch" onclick="check('batch')"> Adaptive batch sizing</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why is Adam the default optimizer, and what improvement does AdamW make?"</p>
+<p><strong>A:</strong> Adam is the default because it combines momentum (smooths gradient noise) with per-parameter adaptive learning rates (handles varying parameter scales). It requires minimal tuning — the default LR of 3e-4 works for most tasks. AdamW fixes a bug where Adam's weight decay (L2 regularization) was incorrectly scaled by the adaptive LR, making regularization weaker for frequently updated parameters. AdamW decouples weight decay, making it the standard for transformer training.</p>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1412.6980">"Adam: A Method for Stochastic Optimization" (Kingma & Ba, 2014)</a></li>
+  <li><a href="https://arxiv.org/abs/1711.05101">"Decoupled Weight Decay Regularization" (Loshchilov & Hutter, 2017)</a> — AdamW paper</li>
+  <li><a href="https://myrtle.ai/learn/how-to-train-your-resnet-8-bag-of-tricks/">"How to Train Your ResNet" — practical LR schedule advice</a></li>
+</ul>
+
+<div class="footer">
+  <p>Topic complete. → <a href="../modern-architecture/01-representing-meaning.html">Next: Modern Architecture</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="06-weight-init-and-normalization.html">Previous: Weight Init</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'decoupled') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! AdamW decouples weight decay from the adaptive LR, fixing a flaw in Adam where L2 regularization was incorrectly scaled by the per-parameter adaptive rates.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. AdamW decouples weight decay from the adaptive learning rate mechanism, fixing a subtle bug in Adam\'s L2 regularization.'; }
+}
+</script>
+</body>
+</html>

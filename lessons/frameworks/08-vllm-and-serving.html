@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Frameworks 8: vLLM & LLM Serving</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>vLLM &amp; LLM Serving Infrastructure</h1>
+<p><strong>Frameworks 8</strong> — How LLMs are actually served in production: vLLM, PagedAttention, continuous batching, tensor parallelism, and the serving stack.</p>
+<div class="note"><strong>Why this matters:</strong> vLLM is the industry standard for LLM serving. Every company running LLMs in production uses it or is evaluating it. This is the single most important deployment tool.</div>
+
+<h2>The Serving Problem</h2>
+<p>Naive inference (loading a model in PyTorch and generating) is <strong>inefficient</strong>: KV-cache is fragmented (wasted memory), no batching (low GPU utilization), and each request pays the full memory cost. vLLM solves all three.</p>
+
+<h2>PagedAttention (vLLM's Core Innovation)</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:white;border:1px solid var(--border);border-radius:6px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+Traditional KV-cache: pre-allocate contiguous memory for max_seq_len per request<br>
+&nbsp;&nbsp;&nbsp;&nbsp;→ Waste: most requests use far less than max length<br>
+&nbsp;&nbsp;&nbsp;&nbsp;→ Fragmentation: memory is broken into unusable small chunks<br><br>
+PagedAttention: KV-cache stored in fixed-size blocks (pages), allocated on demand<br>
+&nbsp;&nbsp;&nbsp;&nbsp;→ Zero waste: only allocate cache for actual tokens<br>
+&nbsp;&nbsp;&nbsp;&nbsp;→ Copy-on-write: multiple requests sharing the same prefix share KV-cache pages<br>
+&nbsp;&nbsp;&nbsp;&nbsp;→ Higher throughput: 2-4× more requests fit on the same GPU
+</div>
+
+<h2>Continuous Batching</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:white;border:1px solid var(--border);border-radius:6px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+Static batching: wait for N requests → run batch → return all → wait...<br>
+&nbsp;&nbsp;→ GPU idle while waiting, batch finishes together (straggler problem)<br><br>
+Continuous batching: start request immediately. When request finishes, add new one.<br>
+&nbsp;&nbsp;→ GPU always busy. Requests at different stages run together.<br>
+&nbsp;&nbsp;→ GPU utilization: ~30% → ~80-90%
+</div>
+
+<h2>vLLM Usage</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+# Start server (one command)<br>
+vllm serve mistralai/Mistral-7B-v0.1 --tensor-parallel-size 2 --gpu-memory-utilization 0.9<br><br>
+# Client (OpenAI-compatible API)<br>
+from openai import OpenAI<br>
+client = OpenAI(base_url="http://localhost:8000/v1")<br>
+response = client.chat.completions.create(<br>
+&nbsp;&nbsp;model="mistral", messages=[{"role": "user", "content": "Hello"}], temperature=0.7<br>
+)
+</div>
+
+<p>vLLM exposes an OpenAI-compatible API — you can swap between OpenAI API and self-hosted vLLM by changing one URL. This is the key design decision that makes vLLM production-ready.</p>
+
+<h2>Serving Stack Comparison</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Tool</th><th style="padding:0.4rem;text-align:left;">Key Feature</th><th style="padding:0.4rem;text-align:left;">Best For</th></tr>
+  <tr><td><strong>vLLM</strong></td><td>PagedAttention, continuous batching, OpenAI-compatible API</td><td>General LLM serving, easy drop-in</td></tr>
+  <tr><td><strong>TGI (HF)</strong></td><td>HuggingFace integration, quantization, watermarking</td><td>HF ecosystem users, simple deployment</td></tr>
+  <tr><td><strong>TensorRT-LLM</strong></td><td>Maximum performance via graph optimization, in-flight batching</td><td>Latency-critical apps, NVIDIA shops</td></tr>
+  <tr><td><strong>Ray Serve</strong></td><td>Multi-model pipelines, auto-scaling, request routing</td><td>Complex multi-model workflows</td></tr>
+  <tr><td><strong>Ollama</strong></td><td>Local LLM for development, model pull-and-run</td><td>Dev machines, quick prototyping</td></tr>
+</table>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "100 users are hitting your LLM API. How does vLLM handle this efficiently?"<br>
+<strong>A:</strong> PagedAttention eliminates KV-cache fragmentation — 100 users' caches only use memory for their actual generated tokens, not pre-allocated max length. Continuous batching keeps the GPU busy — as soon as one user's generation finishes, a waiting request starts immediately. The result: 2-4× higher throughput than a naive implementation on the same GPU.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What problem does PagedAttention solve in vLLM?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="speed" onclick="check('speed')"> It speeds up the attention computation</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="memory" onclick="check('memory')"> KV-cache memory fragmentation and waste — by allocating cache in fixed blocks on demand, it eliminates pre-allocation waste and enables sharing across requests</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="quality" onclick="check('quality')"> It improves output quality</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="network" onclick="check('network')"> It reduces network bandwidth</label>
+</form>
+
+<div class="footer">
+  <p>Topic complete. → <a href="../llms/07-rlhf-dpo-alignment.html">Next: RLHF &amp; Alignment</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="07-pytorch-internals.html">Previous: PyTorch</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='memory'){fb.className='quiz-feedback correct';fb.textContent='Correct! PagedAttention eliminates KV-cache fragmentation by allocating cache in fixed-size blocks on demand (like virtual memory pages). This increases effective memory capacity by 2-4× and enables copy-on-write sharing for common prefixes.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. PagedAttention solves memory fragmentation in the KV-cache. It allocates cache space page-by-page on demand rather than reserving contiguous memory for the maximum possible sequence length.';}
+}
+</script>
+</body></html>

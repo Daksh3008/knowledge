@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Cloud & MLOps 8: Distributed Training</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Distributed Training</h1>
+<p><strong>Cloud & MLOps 8</strong> — Training models across multiple GPUs and nodes: parallelism strategies, DeepSpeed, FSDP, and the communication patterns that make it work.</p>
+<div class="note"><strong>Why this matters:</strong> Frontier models require hundreds to thousands of GPUs. Understanding distributed training is essential for senior engineering roles at AI companies. Interviewers will ask about parallelism strategies.</div>
+
+<h2>The Four Parallelism Strategies</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:white;border:1px solid var(--border);border-radius:6px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
++------------------------------------------+<br>
+| 8 GPUs available. How do I use them?      |<br>
++------------------------------------------+<br>
+&nbsp;&nbsp;&nbsp;&nbsp;↓<br>
+Data Parallel: Each GPU has the full model, different data batches.<br>
+&nbsp;&nbsp;→ Effective batch size = batch × N_gpus. Simple, works for most cases.<br><br>
+Tensor Parallel: Split each layer's weights across GPUs.<br>
+&nbsp;&nbsp;→ Each GPU holds 1/N of each layer. Needs fast GPU interconnect (NVLink).<br><br>
+Pipeline Parallel: Split layers across GPUs. GPU1 = layers 1-10, GPU2 = 11-20...<br>
+&nbsp;&nbsp;→ Coarse-grained. "Bubble" waste (GPUs idle waiting for pipeline to fill).<br><br>
+Sequence Parallel: Split long sequences across GPUs.<br>
+&nbsp;&nbsp;→ For very long contexts (128K+ tokens) that don't fit on one GPU.
+</div>
+
+<h2>When to Use Each</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Model fits on 1 GPU?</th><th style="padding:0.4rem;text-align:left;">Use</th><th style="padding:0.4rem;text-align:left;">Example</th></tr>
+  <tr><td>Yes, and you want faster training</td><td><strong>Data Parallel (DDP)</strong></td><td>7B on A100: DDP with 8 GPUs</td></tr>
+  <tr><td>No, memory constrained</td><td><strong>FSDP or DeepSpeed ZeRO</strong></td><td>13B on A100: FSDP shards optimizer states</td></tr>
+  <tr><td>Model needs 2-8 GPUs to fit</td><td><strong>Tensor Parallel</strong></td><td>70B on 8 A100s: TP shards each layer</td></tr>
+  <tr><td>Model needs 8+ GPUs</td><td><strong>PP + TP combined</strong></td><td>175B on 64 A100s: PP across nodes, TP within</td></tr>
+  <tr><td>Very long sequences (128K+)</td><td><strong>Sequence Parallel + TP</strong></td><td>Long context training</td></tr>
+</table>
+
+<h2>DeepSpeed ZeRO Stages</h2>
+<p>DeepSpeed's ZeRO (Zero Redundancy Optimizer) eliminates memory redundancy across GPUs:</p>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Stage</th><th style="padding:0.4rem;text-align:left;">What's Sharded</th><th style="padding:0.4rem;text-align:left;">Memory Savings (vs DDP)</th></tr>
+  <tr><td><strong>ZeRO-1</strong></td><td>Optimizer states (Adam momentum + variance)</td><td>~4× (no duplicate optimizer states)</td></tr>
+  <tr><td><strong>ZeRO-2</strong></td><td>Optimizer states + gradients</td><td>~8× (no duplicate gradients)</td></tr>
+  <tr><td><strong>ZeRO-3</strong></td><td>Optimizer states + gradients + parameters</td><td>~N× (N GPUs — each holds 1/N of model params)</td></tr>
+</table>
+<p>ZeRO-3 enables training models that don't fit on a single GPU — parameters are gathered on the fly (all-gather) during forward/backward and discarded afterward.</p>
+
+<h2>Communication Patterns</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:white;border:1px solid var(--border);border-radius:6px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+DDP: all-reduce gradients (one collective op per step)<br>
+&nbsp;&nbsp;→ All GPUs send/receive gradients simultaneously<br><br>
+FSDP: all-gather params (before forward) + reduce-scatter gradients (after backward)<br>
+&nbsp;&nbsp;→ Two collective ops per layer per step (more communication than DDP)<br><br>
+TP: all-reduce on each layer's output (small tensors, many times)<br>
+&nbsp;&nbsp;→ Requires ~200 GB/s+ interconnect for efficiency (NVLink)<br><br>
+PP: point-to-point communication between pipeline stages<br>
+&nbsp;&nbsp;→ Only the activation tensors at stage boundaries. Low bandwidth requirement.
+</div>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">A 70B model needs 140GB in FP16. You have 8× A100 80GB GPUs. Which parallelism strategy do you use?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="ddp" onclick="check('ddp')"> DDP — replicate the model on all 8 GPUs</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="tp" onclick="check('tp')"> Tensor Parallel — each GPU holds 1/8 of each layer's weights, fitting 140GB/8 ≈ 17GB per GPU</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="pp" onclick="check('pp')"> Pipeline Parallel — split layers across GPUs</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="none" onclick="check('none')"> It won't fit on 8 A100s — need more GPUs</label>
+</form>
+
+<div class="footer">
+  <p>Topic complete. → <a href="../statistics-experimentation/06-causal-inference.html">Next: Causal Inference</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="07-cicd-for-ml.html">Previous: CI/CD</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='tp'){fb.className='quiz-feedback correct';fb.textContent='Correct! Tensor parallel splits each layer\'s weight matrix across GPUs. A 4096-dimensional linear layer becomes 4 × 1024-dimensional layers on 4 GPUs. With 8 GPUs and 140GB total, each GPU holds ~17GB + KV-cache overhead. DDP wouldn\'t work (140GB > 80GB per GPU). Essential: NVLink between GPUs for TP efficiency.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Tensor parallelism splits weights across GPUs, fitting the model. 140GB / 8 GPUs = 17.5GB per GPU — fits comfortably. DDP (replicating the full model) would fail because 140GB > 80GB.';}
+}
+</script>
+</body></html>

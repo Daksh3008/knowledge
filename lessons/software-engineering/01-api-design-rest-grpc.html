@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Software Eng 1: API Design — REST & gRPC</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>API Design — REST &amp; gRPC</h1>
+<p><strong>Software Engineering 1</strong> — Designing APIs that ML systems expose and consume: RESTful design, OpenAPI, gRPC, and versioning strategies.</p>
+<div class="note"><strong>Why this matters for senior roles:</strong> You'll design the interfaces between ML services (inference endpoints, feature retrieval, model registry) and the rest of the engineering org. Bad API design creates integration nightmares.</div>
+
+<h2>REST API Design Principles</h2>
+<p><strong>Resources, not actions:</strong> URLs should represent resources (nouns), not actions (verbs). <code>POST /models/{id}/predict</code> is OK but <code>GET /predictions</code> is better if predictions are stored resources.</p>
+<p><strong>Standard methods:</strong> GET (read), POST (create), PUT (replace), PATCH (partial update), DELETE. Your ML inference endpoint is a POST — it creates a prediction resource.</p>
+<p><strong>Status codes:</strong> 200 (OK), 201 (created), 400 (bad request), 404 (not found), 429 (rate limited), 500 (server error). ML-specific: 202 (accepted for async), 422 (unprocessable — bad input format).</p>
+
+<h2>Designing an ML Inference API</h2>
+<div style="margin:1rem 0; padding:0.8rem; background:var(--code-bg); border-radius:6px; font-family:'IBM Plex Mono',monospace; font-size:0.85rem;">
+POST /v1/predictions<br>
+Request: {"model_id": "fraud-detector-v3", "features": {...}}<br>
+Response: {"prediction_id": "pred_123", "score": 0.97, "label": "fraud"}<br><br>
+# Predictions are resources — you can GET them later<br>
+GET /v1/predictions/pred_123 → {"score": 0.97, ...}
+</div>
+<p><strong>Why this matters:</strong> If predictions are resources, you can retrieve, audit, and re-evaluate them. If they're ephemeral responses, you lose all traceability.</p>
+
+<h2>gRPC for ML</h2>
+<p>gRPC uses Protocol Buffers (binary serialization) with HTTP/2 streaming. Advantages for ML:</p>
+<ul>
+  <li><strong>Streaming:</strong> Bidirectional streaming for real-time model serving (send features, stream back probabilities)</li>
+  <li><strong>Strong typing:</strong> .proto files define the exact schema — no JSON parsing ambiguity</li>
+  <li><strong>Performance:</strong> 5-10× faster than REST/JSON for large payloads (embedding vectors, image tensors)</li>
+  <li><strong>Polyglot:</strong> Generate client/server code in Python, Go, Java, etc.</li>
+</ul>
+
+<h2>API Versioning</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Strategy</th><th style="padding:0.4rem;text-align:left;">Example</th><th style="padding:0.4rem;text-align:left;">Pros/Cons</th></tr>
+  <tr><td>URL versioning</td><td>/v1/models/{id}</td><td>Simple, clear, but clutters URLs</td></tr>
+  <tr><td>Header versioning</td><td>Accept: application/vnd.ml.v1+json</td><td>Clean URLs, but harder to test</td></tr>
+  <tr><td>Query param</td><td>/models/{id}?version=1</td><td>Simple but easy to forget</td></tr>
+</table>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "You're designing an API for a fraud detection model. Requests come in real-time, you need audit trail, and the model version may change. How do you design it?"<br>
+<strong>A:</strong> POST /v1/predictions creates a prediction resource. Store the input, model_version, output, and timestamp in DB (audit trail). Return prediction_id immediately. Async processing: return 202 Accepted, client polls GET /v1/predictions/{id}. Model versioning via header or model_id field. Cache frequent request patterns (semantic cache) for latency.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why should predictions be resources (stored and retrievable) rather than ephemeral responses?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="fast" onclick="check('fast')"> It makes the API faster</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="audit" onclick="check('audit')"> For audit trail, debugging, re-evaluation, and model improvement — you need to know what was predicted and which model version made it</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="simple" onclick="check('simple')"> It's simpler to implement</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="cache" onclick="check('cache')"> It enables caching</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="02-system-design-general.html">General System Design</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a></p>
+</div>
+<script>
+function check(v) {
+  const fb=document.getElementById('q1-fb');
+  if(v==='audit'){fb.className='quiz-feedback correct';fb.textContent='Correct! Predictions as resources enable audit trails (who predicted what), debugging failures, re-evaluating with new model versions, and building improvement datasets from past predictions.';}
+  else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The key reason is traceability — you need to know what was predicted, by which model version, and what input was used. Ephemeral responses lose this information.';}
+}
+</script>
+</body></html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 8: Why We Needed the Transformer</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .formula-box { font-family: 'IBM Plex Mono', monospace; background: var(--code-bg); padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; text-align: center; font-size: 0.95rem; line-height: 1.6; }
+  .arch-demo { margin: 1.5rem 0; padding: 1.2rem; background: white; border: 1px solid var(--border); border-radius: 8px; text-align: center; }
+  .arch-demo .block { display: inline-block; padding: 0.4rem 0.8rem; margin: 0.2rem; border-radius: 4px; font-size: 0.9rem; }
+  .arch-demo .arrow { color: var(--muted); margin: 0 0.3rem; }
+  .limitation-card { background: #fee2e2; padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; border-left: 3px solid var(--red); }
+  .limitation-card strong { color: var(--red); }
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+</style>
+</head>
+<body>
+
+<h1>Why We Needed the Transformer</h1>
+
+<p><strong>Lesson 8 of ?</strong> — The sequence models that came before the transformer, why they hit a wall, and how that sets the stage for the architecture that changed everything.</p>
+
+<div class="note">
+<strong>What you'll get:</strong> Context for why the transformer was such a breakthrough. You'll understand RNNs and LSTMs at a high level — the problems they solved, and the problems they couldn't solve.
+</div>
+
+<h2>The Setup: Language Is Sequential</h2>
+
+<p>Words come one at a time. To understand "The cat sat on the..." you need to remember "cat" when you reach the end. This is the <strong>sequential dependency problem</strong>.</p>
+
+<p>Early attempts at NLP used fixed-size windows ("look at the previous 5 words"). The problem: important context can be 50 words away. A fixed window either misses it or becomes impractically large.</p>
+
+<h2>RNN: The First Attempt at Memory</h2>
+
+<p>A <strong>Recurrent Neural Network</strong> (RNN) processes sequences by maintaining a <strong>hidden state</strong> — a vector that gets updated at each time step:</p>
+
+<div class="arch-demo">
+  <span class="block" style="background:var(--accent-light);color:var(--accent);">The</span>
+  <span class="arrow">→</span>
+  <span class="block" style="background:var(--accent-light);color:var(--accent);">cat</span>
+  <span class="arrow">→</span>
+  <span class="block" style="background:var(--accent-light);color:var(--accent);">sat</span>
+  <span class="arrow">→</span>
+  <span class="block" style="background:var(--accent-light);color:var(--accent);">on</span>
+  <br><br>
+  <span class="block" style="background:var(--orange);color:white;">h₀</span>
+  <span class="arrow">→</span>
+  <span class="block" style="background:var(--orange);color:white;">h₁</span>
+  <span class="arrow">→</span>
+  <span class="block" style="background:var(--orange);color:white;">h₂</span>
+  <span class="arrow">→</span>
+  <span class="block" style="background:var(--orange);color:white;">h₃</span>
+  <span class="arrow">→</span>
+  <span class="block" style="background:var(--orange);color:white;">h₄</span>
+  <p style="font-size:0.8rem; color:var(--muted); margin-top:0.5rem;">Each hidden state hᵢ is a function of (input xᵢ, previous state hᵢ₋₁)</p>
+</div>
+
+<div class="formula-box">
+  <strong>RNN update (simplified):</strong><br>
+  h<sub>t</sub> = tanh(W<sub>h</sub> · h<sub>t-1</sub> + W<sub>x</sub> · x<sub>t</sub> + b)
+</div>
+
+<p>The hidden state is the network's "memory." As the network reads each word, it updates the hidden state, carrying forward relevant information. This allows the network to, in theory, remember distant context.</p>
+
+<h2>The Vanishing Gradient Problem</h2>
+
+<div class="limitation-card">
+  <strong>Core failure of RNNs:</strong> Gradients vanish exponentially with sequence length.
+</div>
+
+<p>Backpropagation through an RNN means unrolling the network for as many steps as there are words. The gradient at step 1 must flow through 50+ tanh layers to reach step 50. Each tanh layer squashes the gradient (its derivative is at most 1.0, usually less). After 50 multiplications of numbers < 1, the gradient is effectively zero — the network can't learn long-range dependencies.</p>
+
+<p>In practice, simple RNNs can only remember about 5-10 tokens. This makes them nearly useless for most real language tasks.</p>
+
+<h2>LSTM: The Fix That Almost Worked</h2>
+
+<p>The <strong>Long Short-Term Memory</strong> network (Hochreiter & Schmidhuber, 1997) was designed specifically to solve the vanishing gradient problem. It introduced a <strong>gating mechanism</strong> — a learned controller that decides what to remember, forget, and output at each step:</p>
+
+<ul>
+  <li><strong>Forget gate:</strong> What should I discard from memory?</li>
+  <li><strong>Input gate:</strong> What new info should I store?</li>
+  <li><strong>Output gate:</strong> What should I output now?</li>
+</ul>
+
+<p>LSTMs <em>mostly</em> solved vanishing gradients. They could remember context for 100-200 tokens. They became the state of the art for translation, speech recognition, and text generation from 2014-2017.</p>
+
+<h2>But LSTMs Still Had Fundamental Problems</h2>
+
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background: var(--accent); color:white;">
+    <th style="padding:0.4rem; text-align:left;">Problem</th>
+    <th style="padding:0.4rem; text-align:left;">Why It Matters</th>
+  </tr>
+  <tr style="border-bottom:1px solid var(--border);">
+    <td style="padding:0.4rem;"><strong>Sequential computation</strong></td>
+    <td style="padding:0.4rem;">You can't process word 5 until words 1-4 are done. No parallelism = slow training on GPUs.</td>
+  </tr>
+  <tr style="border-bottom:1px solid var(--border);">
+    <td style="padding:0.4rem;"><strong>Still forgets</strong></td>
+    <td style="padding:0.4rem;">Even LSTMs struggle with sequences of 500+ tokens.</td>
+  </tr>
+  <tr>
+    <td style="padding:0.4rem;"><strong>No "look ahead"</strong></td>
+    <td style="padding:0.4rem;">RNNs/LSTMs process left-to-right. They can't use future context to understand the current word.</td>
+  </tr>
+</table>
+
+<p>By 2017, the industry was using LSTMs but feeling the pain. Translation models were slow to train (sequential bottleneck). Long documents were effectively impossible. And the lack of bidirectionality meant every word was understood only in the context of what came before, not what came after.</p>
+
+<h2>What Was Needed</h2>
+
+<p>A new architecture had to satisfy three requirements:</p>
+
+<ol>
+  <li><strong>Parallelizable:</strong> All tokens processed simultaneously, not sequentially</li>
+  <li><strong>Long-range dependencies:</strong> No vanishing gradient, no forgetting</li>
+  <li><strong>Context-aware:</strong> Each word's representation should incorporate both left and right context (for full understanding tasks like translation)</li>
+</ol>
+
+<p>The transformer, introduced in "Attention Is All You Need" (Vaswani et al., 2017), solved all three at once — and rendered RNNs and LSTMs obsolete almost overnight.</p>
+
+<h2>Quiz</h2>
+
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">1. What is the main practical limitation of simple RNNs?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="slow" onclick="check1('slow')"> They're too slow at inference</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="forget" onclick="check1('forget')"> Gradients vanish over long sequences — they can't remember distant context</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="data" onclick="check1('data')"> They need too much data</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="overfit" onclick="check1('overfit')"> They overfit easily</label>
+
+  <div class="quiz-question" style="margin-top:1.5rem;">2. Why are RNNs/LSTMs slow to train on GPUs?</div>
+  <div class="quiz-feedback" id="q2-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q2" value="sequential" onclick="check2('sequential')"> They process tokens sequentially — step t+1 depends on step t, so no parallelism</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="memory" onclick="check2('memory')"> They use too much memory</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="params" onclick="check2('params')"> They have too many parameters</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="float" onclick="check2('float')"> They require 64-bit floating point</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why did transformers replace RNNs for sequence modeling?"</p>
+<p><strong>A:</strong> Two fundamental reasons. 1) Parallelization: RNNs process tokens sequentially (t+1 depends on t), so they can't use GPU parallelism. Transformers process all tokens at once via matrix multiplication. 2) Long-range dependencies: RNNs have O(n) path length between distant tokens, causing vanishing gradients. Transformers have O(1) path length — any token can attend to any other in one layer. Transformers train in days what takes RNNs weeks, and they handle much longer sequences.</p>
+
+<h2>Further Reading</h2>
+
+<ul>
+  <li><a href="https://colah.github.io/posts/2015-08-Understanding-LSTMs/">Chris Olah: "Understanding LSTMs"</a> — the best visual explanation of LSTM gates</li>
+  <li><a href="https://karpathy.github.io/2015/05/21/rnn-effectiveness/">Andrej Karpathy: "The Unreasonable Effectiveness of RNNs"</a> — what RNNs could and couldn't do (2015)</li>
+  <li><a href="https://arxiv.org/abs/1706.03762">"Attention Is All You Need" (Vaswani et al., 2017)</a> — the paper that ended the RNN era</li>
+</ul>
+
+<div class="footer">
+  <p>Next lesson: <a href="03-the-transformer.html">The Transformer</a> — attention, QKV, and how it all works.</p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-representing-meaning.html">Previous: Representing Meaning</a></p>
+</div>
+
+<script>
+function check1(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'forget') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! The vanishing gradient problem means simple RNNs can only remember about 5-10 tokens. The gradient becomes effectively zero after many timesteps, so long-range patterns cannot be learned.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.content = 'Not quite. The key limitation is the vanishing gradient — gradients shrink exponentially as they backpropagate through time, so the network cannot learn patterns that span more than ~10 tokens.'; }
+}
+function check2(v) {
+  const fb = document.getElementById('q2-fb');
+  if (v === 'sequential') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! RNNs are inherently sequential — you cannot compute h₅ until h₁, h₂, h₃, h₄ are done. GPUs excel at parallel operations, but RNNs force them to work almost sequentially, wasting their power.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The bottleneck is sequential processing: each time step depends on the previous one, making it impossible to parallelize across the sequence dimension on GPUs.'; }
+}
+</script>
+
+</body>
+</html>

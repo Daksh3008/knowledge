@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 12: RAG — Retrieval Augmented Generation</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .pipeline { margin: 1.5rem 0; padding: 1rem; background: white; border: 1px solid var(--border); border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 0.5rem; flex-wrap: wrap; }
+  .pipe-stage { padding: 0.5rem 1rem; border-radius: 6px; color: white; font-weight: 600; font-size: 0.85rem; text-align: center; }
+  .pipe-arrow { color: var(--muted); font-size: 1.2rem; }
+  .formula-box { font-family: 'IBM Plex Mono', monospace; background: var(--code-bg); padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; text-align: center; font-size: 0.95rem; line-height: 1.6; }
+  .rag-flow { margin: 1.5rem 0; padding: 1rem; background: white; border: 1px solid var(--border); border-radius: 8px; text-align: center; }
+  .rag-flow .box { display: inline-block; padding: 0.4rem 0.8rem; margin: 0.2rem; border-radius: 6px; font-size: 0.85rem; }
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+</style>
+</head>
+<body>
+
+<h1>RAG — Retrieval Augmented Generation</h1>
+
+<p><strong>Lesson 12 of ?</strong> — The pattern that makes LLMs useful for real-world applications: giving them access to external knowledge.</p>
+
+<div class="note">
+<strong>What you'll get:</strong> A complete understanding of RAG — why it's needed, how it works end-to-end, and the design decisions (chunking, embedding, search) that determine whether your RAG system is great or useless.
+</div>
+
+<h2>The Problem: LLMs Have No External Knowledge</h2>
+
+<p>An LLM's knowledge is <strong>frozen at the end of pre-training</strong>. GPT-4's training data cuts off in late 2023. It doesn't know anything that happened after. It also doesn't know your company's internal documents, your codebase, or your proprietary data.</p>
+
+<p>You could fine-tune this knowledge in — but that's expensive, slow to update, and one fine-tune can overwrite another (catastrophic forgetting).</p>
+
+<p><strong>RAG solves this</strong> by making the LLM <em>look things up in real time</em>, the way a developer uses Google or a lawyer searches case law.</p>
+
+<h2>The RAG Pipeline</h2>
+
+<div class="pipeline">
+  <span class="pipe-stage" style="background:var(--muted);">User Question</span>
+  <span class="pipe-arrow">→</span>
+  <span class="pipe-stage" style="background:var(--accent);">Retrieve Docs</span>
+  <span class="pipe-arrow">→</span>
+  <span class="pipe-stage" style="background:var(--orange);">Augment Prompt</span>
+  <span class="pipe-arrow">→</span>
+  <span class="pipe-stage" style="background:var(--green);">LLM Generates</span>
+  <span class="pipe-arrow">→</span>
+  <span class="pipe-stage" style="background:white; border:2px solid var(--accent); color:var(--accent);">Answer</span>
+</div>
+
+<p>Three steps:</p>
+<ol>
+  <li><strong>Retrieve:</strong> Search a knowledge base for documents relevant to the user's question</li>
+  <li><strong>Augment:</strong> Insert the retrieved documents into the prompt (as context)</li>
+  <li><strong>Generate:</strong> The LLM answers based on the provided context + its own knowledge</li>
+</ol>
+
+<h2>Step 1: The Knowledge Base</h2>
+
+<p>Before RAG can work, you need a searchable knowledge base. This involves two phases: indexing and retrieval.</p>
+
+<h3>Indexing Phase (done once)</h3>
+<ol>
+  <li><strong>Chunk documents</strong> into pieces (256-1024 tokens each)</li>
+  <li><strong>Generate embeddings</strong> for each chunk using an embedding model (e.g., text-embedding-3-small, BGE)</li>
+  <li><strong>Store</strong> in a vector database (Pinecone, Chroma, Weaviate, pgvector)</li>
+</ol>
+
+<div class="formula-box">
+  <strong>Chunking strategy matters enormously:</strong><br><br>
+  Too small (50 tokens) → chunks lack context, no signal<br>
+  Too large (2000 tokens) → too much noise in each chunk, hits context limits<br>
+  Overlap between chunks → no context cut off mid-sentence<br><br>
+  <strong>Default starting point:</strong> 512 tokens with 128 token overlap
+</div>
+
+<h3>Retrieval Phase (per query)</h3>
+<ol>
+  <li>Embed the user's question with the same model</li>
+  <li>Search the vector database for chunks whose embeddings are closest to the question embedding</li>
+  <li>Return the top-k most similar chunks (typically 3-10)</li>
+</ol>
+
+<h2>Vector Search: How It Works</h2>
+
+<p>The embedding model converts text into a vector (e.g., 1536 dimensions). Similar texts produce similar vectors. "Vector search" = find the nearest neighbors by <strong>cosine similarity</strong>:</p>
+
+<div class="formula-box">
+  cosine_similarity(A, B) = (A · B) / (||A|| · ||B||)<br><br>
+  Range: -1 (opposite) to 0 (unrelated) to 1 (identical)<br>
+  Typically: we keep results with similarity > 0.7-0.8
+</div>
+
+<p>Vector databases use <strong>Approximate Nearest Neighbor (ANN)</strong> algorithms (HNSW, IVF) to find similar vectors in milliseconds, even with millions of documents. They trade a tiny amount of accuracy for massive speed gains.</p>
+
+<h2>The Augmented Prompt</h2>
+
+<p>The prompt sent to the LLM looks something like this:</p>
+
+<div style="margin:1rem 0; padding:0.8rem; background:var(--code-bg); border-radius:6px; font-family:'IBM Plex Mono', monospace; font-size:0.8rem; line-height:1.4;">
+"Answer the question based on the provided context. If the context doesn't contain enough information, say you don't know.<br><br>
+Context:<br>
+---<br>
+[chunk 1 text...]<br>
+---<br>
+[chunk 2 text...]<br>
+---<br>
+[chunk 3 text...]<br>
+---<br><br>
+Question: {user_question}<br>
+Answer:"
+</div>
+
+<h2>Why RAG Works (and Why It Fails)</h2>
+
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background: var(--accent); color:white;">
+    <th style="padding:0.4rem; text-align:left;">Success Factor</th>
+    <th style="padding:0.4rem; text-align:left;">Why It Matters</th>
+  </tr>
+  <tr style="border-bottom:1px solid var(--border);">
+    <td style="padding:0.4rem;"><strong>Retrieval quality</strong></td>
+    <td style="padding:0.4rem;">If the wrong documents are retrieved, the LLM will hallucinate from bad context. Garbage in, garbage out.</td>
+  </tr>
+  <tr style="border-bottom:1px solid var(--border);">
+    <td style="padding:0.4rem;"><strong>Chunking strategy</strong></td>
+    <td style="padding:0.4rem;">A chunk that cuts off mid-explanation is useless. Semantic chunking (split at paragraph/section boundaries) beats fixed-length.</td>
+  </tr>
+  <tr style="border-bottom:1px solid var(--border);">
+    <td style="padding:0.4rem;"><strong>Prompt design</strong></td>
+    <td style="padding:0.4rem;">The LLM needs clear instructions to prefer context over its parametric knowledge. Without it, it may ignore the context.</td>
+  </tr>
+  <tr>
+    <td style="padding:0.4rem;"><strong>Embedding model quality</strong></td>
+    <td style="padding:0.4rem;">A weak embedding model will miss relevant chunks. Use a model fine-tuned for retrieval (BGE, E5, text-embedding-3).</td>
+  </tr>
+</table>
+
+<h2>Advanced RAG Patterns</h2>
+
+<ul>
+  <li><strong>Hybrid search:</strong> Combine vector search with keyword search (BM25). Vector catch semantic similarity; keyword catches exact term matches.</li>
+  <li><strong>Reranking:</strong> After initial retrieval, use a small cross-encoder model to rerank chunks by relevance. Adds 100ms but significantly improves quality.</li>
+  <li><strong>Multi-hop RAG:</strong> For complex questions, retrieve → generate intermediate question → retrieve again → answer. Useful for questions that require connecting multiple documents.</li>
+  <li><strong>Self-query:</strong> The LLM generates the search query itself (extracting entities, dates, filters from the natural language question).</li>
+</ul>
+
+<h2>Quiz</h2>
+
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">1. What is the main advantage of RAG over fine-tuning for adding knowledge to an LLM?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="cheap" onclick="check1('cheap')"> It's cheaper than fine-tuning</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="update" onclick="check1('update')"> Knowledge can be updated instantly without retraining — just change the database</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="more" onclick="check1('more')"> It adds more knowledge than fine-tuning can</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="faster" onclick="check1('faster')"> It generates answers faster</label>
+
+  <div class="quiz-question" style="margin-top:1.5rem;">2. If the embedding model fails to retrieve relevant documents, what happens?</div>
+  <div class="quiz-feedback" id="q2-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q2" value="fallback" onclick="check2('fallback')"> The LLM falls back to its parametric knowledge (which may be wrong or outdated)</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="error" onclick="check2('error')"> The system returns an error</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="retry" onclick="check2('retry')"> The system automatically retries with different search terms</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="ignore" onclick="check2('ignore')"> The LLM ignores the missing context and claims it doesn't know</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why would you choose RAG over fine-tuning to give an LLM access to your company's knowledge?"</p>
+<p><strong>A:</strong> RAG separates knowledge storage from the model. To update knowledge with RAG, you just change the database — no retraining. With fine-tuning, you'd need to retrain the model every time a document changes, which takes days and costs thousands. RAG is also more transparent — you can inspect which documents the model used, making it easier to debug hallucinations. Use fine-tuning to change the model's behavior/style, but use RAG to provide it with facts.</p>
+
+<h2>Further Reading</h2>
+
+<ul>
+  <li><a href="https://arxiv.org/abs/2005.11401">"Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks" (Lewis et al., 2020)</a> — the original RAG paper</li>
+  <li><a href="https://docs.pinecone.io/learn/rag">Pinecone RAG Guide</a> — practical implementation patterns</li>
+  <li><a href="https://www.pinecone.io/learn/series/rag/">Pinecone RAG Series</a> — comprehensive deep-dive</li>
+</ul>
+
+<div class="footer">
+  <p>Next lesson: <a href="../agents-production/01-agents.html">Agents</a> — tool use, reasoning loops, and multi-agent systems.</p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="02-using-llms.html">Previous: Using LLMs</a></p>
+</div>
+
+<script>
+function check1(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'update') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! RAG separates knowledge storage from the model. To update knowledge, you just update the database — no retraining needed. Fine-tuning requires days/weeks and millions of dollars to update facts.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The key advantage is that knowledge can be updated instantly without retraining. Fine-tuning bakes knowledge into the weights; RAG keeps it in a searchable database.'; }
+}
+function check2(v) {
+  const fb = document.getElementById('q2-fb');
+  if (v === 'fallback') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! When no relevant documents are retrieved, the LLM relies on its parametric (training) knowledge. This may produce outdated or incorrect answers — which is why retrieval quality is critical.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. When retrieval fails, the LLM will fall back to its internal knowledge (from training). This may produce plausible-sounding but incorrect answers — a key failure mode of RAG systems.'; }
+}
+</script>
+
+</body>
+</html>

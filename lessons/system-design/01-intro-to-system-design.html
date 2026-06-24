@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>System Design 1: Intro to System Design for AI</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .pattern-card { margin:1rem 0; padding:0.8rem; background:white; border:1px solid var(--border); border-radius:6px; border-left:3px solid var(--accent); }
+</style>
+</head>
+<body>
+
+<h1>System Design for AI — Intro</h1>
+<p><strong>System Design 1</strong> — What system design means for AI applications: HLD vs LLD, the building blocks, and how to reason about scale.</p>
+
+<div class="note"><strong>You'll get:</strong> A mental framework for system design interviews and real-world AI architecture. You'll understand the key dimensions: latency, throughput, availability, cost, and consistency — and how LLMs change every assumption.</div>
+
+<h2>HLD vs LLD</h2>
+<p><strong>High-Level Design (HLD):</strong> The big picture — which components, how they communicate, data flow, trade-offs. Who you present to senior engineers in interviews.</p>
+<p><strong>Low-Level Design (LLD):</strong> Component internals — class diagrams, API schemas, database tables, algorithm choices. Who you present to your team.</p>
+
+<p>In AI interviews, expect HLD questions first. Interviewers want to see: can you decompose a vague problem into concrete components?</p>
+
+<div class="pattern-card">
+<strong>Framework for ANY AI system design question:</strong><br>
+1. <strong>Clarify requirements:</strong> DAU? Latency? Read/write ratio? Budget?<br>
+2. <strong>Estimate scale:</strong> QPS, storage, bandwidth, cost per query<br>
+3. <strong>Core components:</strong> LLM provider, vector DB, cache, orchestrator, guardrails<br>
+4. <strong>Data flow:</strong> Request → routing → retrieval → LLM → post-processing → response<br>
+5. <strong>Deep dives:</strong> Where are the bottlenecks? How do you measure quality?<br>
+6. <strong>Trade-offs:</strong> Cost vs latency, accuracy vs speed, simplicity vs flexibility
+</div>
+
+<h2>Key Numbers to Know (For Interviews)</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Metric</th><th style="padding:0.4rem;text-align:left;">Value</th><th style="padding:0.4rem;text-align:left;">Why It Matters</th></tr>
+  <tr><td style="padding:0.4rem;">GPT-4 latency (TTFT)</td><td style="padding:0.4rem;">~300-800ms</td><td style="padding:0.4rem;">Time to first token. Streaming helps perceived speed.</td></tr>
+  <tr><td style="padding:0.4rem;">GPT-4 throughput</td><td style="padding:0.4rem;">~50 tokens/sec</td><td style="padding:0.4rem;">Informs how many concurrent users one instance can serve.</td></tr>
+  <tr><td style="padding:0.4rem;">Embedding latency</td><td style="padding:0.4rem;">~50-200ms</td><td style="padding:0.4rem;">RAG bottleneck. Use async pre-computation where possible.</td></tr>
+  <tr><td style="padding:0.4rem;">Vector DB p99 query</td><td style="padding:0.4rem;">~10-50ms</td><td style="padding:0.4rem;">Fast enough for real-time. ANN search is the bottleneck, not the DB itself.</td></tr>
+  <tr><td style="padding:0.4rem;">GPU memory (A100 80GB)</td><td style="padding:0.4rem;">~80 GB</td><td style="padding:0.4rem;">One GPU can serve one 70B model in 4-bit (~35GB) + KV-cache overhead.</td></tr>
+  <tr><td style="padding:0.4rem;">Cost per 1M tokens (GPT-4)</td><td style="padding:0.4rem;">~$10-30 input, $30-60 output</td><td style="padding:0.4rem;">Budget for production: 1M queries × 500 tokens each = $5K-15K</td></tr>
+</table>
+
+<h2>The AI Component Stack</h2>
+<p>Every AI system has layers. Know them cold for interviews:</p>
+<ol>
+  <li><strong>User-facing:</strong> App/chat UI, API gateway, auth, rate limiting</li>
+  <li><strong>Orchestration:</strong> Agent loop, routing, caching layer, prompt management</li>
+  <li><strong>Cognitive:</strong> LLM(s), embedding model, classification model, guardrails</li>
+  <li><strong>Data:</strong> Vector DB, cache (Redis), document store, message queue</li>
+  <li><strong>Infrastructure:</strong> GPU serving (vLLM, TGI), monitoring, logging, CI/CD</li>
+</ol>
+
+<h2>Interview Corner</h2>
+<p><strong>Common Q:</strong> "Design a customer support chatbot for an e-commerce company."</p>
+<p><strong>Framework:</strong> RAG + agent loop + human handoff. Estimate: 10K DAU, 100K products, latency < 3s. Components: LLM (GPT-4o-mini for simple queries, GPT-4 for complex), vector DB (product docs + FAQ), cache (semantic), guardrails (PII, refund authority). Bottleneck: retrieval latency. Trade-off: use hybrid search + reranking for accuracy, accept 100ms added latency.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">In the AI component stack, which layer handles the agent loop?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="cognitive" onclick="check('cognitive')"> Cognitive layer</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="orchestration" onclick="check('orchestration')"> Orchestration layer</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="infra" onclick="check('infra')"> Infrastructure layer</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="data" onclick="check('data')"> Data layer</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://github.com/donnemartin/system-design-primer">System Design Primer</a> — fundamentals before AI-specific design</li>
+  <li><a href="https://newsletter.jobreadyprogrammer.com/p/the-infrastructure-behind-chatgpt">Infrastructure Behind ChatGPT</a> — real-world architecture</li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="02-hld-for-ai-applications.html">HLD for AI Applications</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'orchestration') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! The orchestration layer manages the agent loop, routing, caching, and prompt management. The cognitive layer is the LLM itself.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The orchestration layer manages the agent loop. The cognitive layer is the LLM, the data layer is the vector DB and cache, and the infra layer is GPU serving.'; }
+}
+</script>
+</body>
+</html>

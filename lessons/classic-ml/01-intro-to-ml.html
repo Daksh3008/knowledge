@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classic ML 1: Intro to Machine Learning</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+</style>
+</head>
+<body>
+<h1>Introduction to Machine Learning</h1>
+<p><strong>Classic ML 1</strong> — The foundations every AI engineer needs: supervised vs unsupervised, train/test splits, and the bias-variance tradeoff.</p>
+<div class="note"><strong>Why this matters for interviews:</strong> Even for LLM roles, interviewers test classic ML concepts. The frameworks you learn here apply directly to deep learning — loss functions, overfitting, evaluation are universal.</div>
+
+<h2>What Is Machine Learning?</h2>
+<p>Machine learning is <strong>programming with data</strong>. Instead of writing explicit rules (if-then-else), you write a program that learns rules from examples.</p>
+
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Paradigm</th><th style="padding:0.4rem; text-align:left;">Input</th><th style="padding:0.4rem; text-align:left;">Output</th><th style="padding:0.4rem; text-align:left;">Example</th></tr>
+  <tr><td><strong>Supervised</strong></td><td>X (features), y (labels)</td><td>Predict y from X</td><td>Spam classification, price prediction</td></tr>
+  <tr><td><strong>Unsupervised</strong></td><td>X only, no labels</td><td>Discover structure in X</td><td>Customer segmentation, anomaly detection</td></tr>
+  <tr><td><strong>Semi-supervised</strong></td><td>Some labels, mostly unlabeled</td><td>Labels for all data</td><td>Medical imaging (few labeled X-rays)</td></tr>
+  <tr><td><strong>Reinforcement</strong></td><td>Agent + environment + rewards</td><td>Optimal action policy</td><td>Game playing, robotics</td></tr>
+</table>
+
+<h2>Train / Validation / Test Split</h2>
+<p>The cardinal rule: <strong>never evaluate on data the model has seen during training.</strong></p>
+<ul>
+  <li><strong>Training set (60-80%):</strong> Used to fit the model parameters</li>
+  <li><strong>Validation set (10-20%):</strong> Used to tune hyperparameters and compare models</li>
+  <li><strong>Test set (10-20%):</strong> Used exactly ONCE at the end to estimate real-world performance</li>
+</ul>
+<p>If you iterate on the test set, you're overfitting to it — your "real-world" estimate is optimistic.</p>
+
+<h2>Bias-Variance Tradeoff</h2>
+<p>The most important concept in ML:</p>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;"></th><th style="padding:0.4rem; text-align:left;">High Bias (Underfit)</th><th style="padding:0.4rem; text-align:left;">High Variance (Overfit)</th></tr>
+  <tr><td><strong>What happens</strong></td><td>Model is too simple, misses patterns</td><td>Model is too complex, memorizes noise</td></tr>
+  <tr><td><strong>Training error</strong></td><td>High</td><td>Very low (near zero)</td></tr>
+  <tr><td><strong>Test error</strong></td><td>High (similar to train)</td><td>High (much higher than train)</td></tr>
+  <tr><td><strong>Fix</strong></td><td>More features, more complex model</td><td>More data, regularization, simpler model</td></tr>
+</table>
+<p>The best model minimizes total error = bias² + variance + irreducible error.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Explain the bias-variance tradeoff."<br>
+<strong>A:</strong> Bias is error from assuming a model is simpler than it is (underfitting). Variance is error from being too sensitive to training data (overfitting). As you increase model complexity, bias decreases but variance increases. The optimal model is where their sum is minimized.</p>
+<p><strong>Q:</strong> "Why do we need a separate test set?"<br>
+<strong>A:</strong> Every time you evaluate on a dataset and adjust your model, you leak information from that dataset into your model. The test set is held back until the very end so it gives an unbiased estimate of real-world performance. If you tune hyperparameters on the test set, you've overfit to it and your reported accuracy is optimistic.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">A model has very low training error but high test error. What is the likely problem?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="bias" onclick="check('bias')"> High bias (underfitting)</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="variance" onclick="check('variance')"> High variance (overfitting)</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="data" onclick="check('data')"> Not enough data</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="bug" onclick="check('bug')"> A bug in the evaluation code</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://scikit-learn.org/stable/tutorial/basic/tutorial.html">scikit-learn Tutorial</a> — implement everything you learn here</li>
+  <li><a href="https://www.youtube.com/watch?v=EuBBz3bI-aA">StatQuest: Bias and Variance</a> — best visual explanation</li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="02-regression.html">Regression</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'variance') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Low training error + high test error = classic overfitting (high variance). The model memorized the training data but failed to generalize.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Low training error + high test error is overfitting (high variance). The model is too complex and memorizes the training noise.'; }
+}
+</script>
+</body>
+</html>

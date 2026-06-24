@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Software Eng 5: Writing Design Docs</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Writing Design Docs</h1>
+<p><strong>Software Engineering 5</strong> — How to write technical design documents that get buy-in, align teams, and serve as the source of truth during implementation.</p>
+<div class="note"><strong>Why this matters:</strong> The difference between senior and staff engineer is often the ability to drive projects through written proposals. Design docs are how you communicate, persuade, and get feedback before writing code.</div>
+
+<h2>The Design Doc Template</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Section</th><th style="padding:0.4rem;text-align:left;">What to Write</th></tr>
+  <tr><td><strong>Context & Motivation</strong></td><td>Why are we doing this? What problem are we solving? What happens if we don't do it?</td></tr>
+  <tr><td><strong>Goals & Non-Goals</strong></td><td>What success looks like (specific, measurable). What is explicitly out of scope.</td></tr>
+  <tr><td><strong>Proposed Design</strong></td><td>The architecture: components, data flow, APIs, algorithms. Diagrams required.</td></tr>
+  <tr><td><strong>Alternatives Considered</strong></td><td>What else did you evaluate? Why did you choose this approach? Shows thoroughness.</td></tr>
+  <tr><td><strong>Trade-offs</strong></td><td>What are you sacrificing? (latency for accuracy? simplicity for flexibility?)</td></tr>
+  <tr><td><strong>Implementation Plan</strong></td><td>Phases, milestones, dependencies. Who does what.</td></tr>
+  <tr><td><strong>Testing & Rollout</strong></td><td>How will you validate? A/B test plan, shadow mode, canary stages.</td></tr>
+  <tr><td><strong>Monitoring & Alerts</strong></td><td>What metrics matter? What triggers a rollback?</td></tr>
+</table>
+
+<h2>Common Mistakes</h2>
+<ul>
+  <li><strong>Skipping alternatives:</strong> If you don't show what you considered, reviewers assume you didn't think deeply</li>
+  <li><strong>No diagrams:</strong> Architecture diagrams are worth 1000 words. Use Mermaid, Draw.io, or Excalidraw.</li>
+  <li><strong>Too much detail too early:</strong> Start with a high-level overview. Deep details belong in follow-up docs or comments.</li>
+  <li><strong>Ignoring non-goals:</strong> Explicitly stating what you're NOT solving prevents scope creep and keeps the doc focused.</li>
+  <li><strong>No trade-off acknowledgment:</strong> Every design has trade-offs. If you don't mention them, reviewers will question your judgment.</li>
+</ul>
+
+<h2>Design Doc Example: RAG System</h2>
+<div style="margin:1rem 0;padding:0.8rem;background:var(--code-bg);border-radius:6px;font-size:0.85rem;line-height:1.5;">
+<strong>Context:</strong> Customer support team spends 40% of time answering the same questions. We need an AI-powered FAQ system.<br>
+<strong>Goals:</strong> 80% containment rate (user gets answer without human), p99 latency &lt; 3s, &lt;5% hallucination rate.<br>
+<strong>Non-goals:</strong> Full chatbot (no multi-turn conversations), no integration with ticket system (phase 2).<br>
+<strong>Design:</strong> RAG pipeline: embed 50K FAQ articles → vector search → rerank → LLM (GPT-4o-mini) generates answer. Cache frequent queries (semantic cache, 0.92 threshold).<br>
+<strong>Alternatives:</strong> Fine-tuning (too expensive, can't update quickly), GPT-4 direct (10× cost, no grounding).<br>
+<strong>Trade-off:</strong> Retrieval accuracy vs. latency (reranker adds 100ms but improves relevance 15%).<br>
+<strong>Rollout:</strong> Shadow mode for 1 week → canary 5% → ramp to 100%. Rollback trigger: hallucination rate &gt;5%.
+</div>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Walk me through how you'd write a design doc for an ML feature."<br>
+<strong>A:</strong> Start with context — what problem, why now, what if we don't. Define specific goals with numbers (not "improve accuracy" but "increase F1 from 0.85 to 0.90"). Present the design with a clear architecture diagram. List 2-3 alternatives you considered and why you rejected them. Explicitly state trade-offs. End with a phased rollout plan with monitoring and rollback criteria. Send for review to engineers, PM, and QA — get feedback before writing code.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What's the most common mistake in design docs that makes senior engineers distrust the proposal?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="long" onclick="check('long')"> Being too long</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="alternatives" onclick="check('alternatives')"> Not discussing alternatives — it shows you didn't fully explore the problem space</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="short" onclick="check('short')"> Being too short</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="diagrams" onclick="check('diagrams')"> Including too many diagrams</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="06-code-review-and-engineering-excellence.html">Code Review &amp; Engineering Excellence</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="04-design-patterns-for-ai.html">Previous: Design Patterns</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='alternatives'){fb.className='quiz-feedback correct';fb.textContent='Correct! Skipping alternatives is the #1 red flag. It signals you picked the first solution that came to mind. Senior engineers expect to see 2-3 alternatives with clear reasoning for your choice.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Failing to discuss alternatives is the biggest mistake. It makes reviewers question whether you explored the design space thoroughly.';}
+}
+</script>
+</body></html>

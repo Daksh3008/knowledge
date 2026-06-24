@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classic ML 7: ML Evaluation & Cross-Validation</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+</style>
+</head>
+<body>
+<h1>ML Evaluation &amp; Cross-Validation</h1>
+<p><strong>Classic ML 7</strong> — How to properly measure model performance, compare models, and avoid common evaluation traps.</p>
+<div class="note"><strong>You'll get:</strong> The evaluation toolkit every ML engineer needs — confusion matrices, ROC curves, cross-validation strategies, and the traps that waste months of work.</div>
+
+<h2>Confusion Matrix</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0; text-align:center;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem;"></th><th style="padding:0.4rem;">Predicted Positive</th><th style="padding:0.4rem;">Predicted Negative</th></tr>
+  <tr><td><strong>Actual Positive</strong></td><td style="background:#d1fae5;">TP (True Positive)</td><td style="background:#fee2e2;">FN (False Negative)</td></tr>
+  <tr><td><strong>Actual Negative</strong></td><td style="background:#fee2e2;">FP (False Positive)</td><td style="background:#d1fae5;">TN (True Negative)</td></tr>
+</table>
+<p>From the confusion matrix we derive all classification metrics:</p>
+<ul>
+  <li><strong>Accuracy:</strong> (TP + TN) / All — misleading for imbalanced data (99% accuracy if 99% are one class)</li>
+  <li><strong>Precision:</strong> TP / (TP + FP) — when model says positive, how often is it right?</li>
+  <li><strong>Recall:</strong> TP / (TP + FN) — of all actual positives, how many did we catch?</li>
+  <li><strong>F1 Score:</strong> 2 × (P × R) / (P + R) — harmonic mean of precision and recall</li>
+</ul>
+
+<h2>Precision-Recall Tradeoff</h2>
+<p>Increasing precision typically decreases recall and vice versa. Example: in cancer detection, you want high recall (catch all cancers) even if precision drops (more false positives). In spam detection, you want high precision (don't classify real emails as spam) even if some spam gets through.</p>
+
+<h2>ROC Curve & AUC</h2>
+<p><strong>ROC curve:</strong> plots TPR (recall) vs. FPR (1 - specificity) at different classification thresholds. A random classifier is a diagonal line (AUC = 0.5). A perfect classifier is the top-left corner (AUC = 1.0).</p>
+<p><strong>AUC (Area Under Curve):</strong> The probability that a randomly chosen positive is ranked higher than a randomly chosen negative. AUC = 0.9 means 90% chance. AUC is threshold-independent — it measures the model's ability to separate classes, not the quality of a specific threshold.</p>
+
+<h2>Cross-Validation</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Method</th><th style="padding:0.4rem; text-align:left;">How It Works</th><th style="padding:0.4rem; text-align:left;">Best For</th></tr>
+  <tr><td><strong>k-Fold CV</strong></td><td>Split data into k folds. Train on k-1, validate on 1. Repeat k times.</td><td>General purpose, default (k=5 or 10)</td></tr>
+  <tr><td><strong>Stratified k-Fold</strong></td><td>Same but preserves class proportions in each fold</td><td>Imbalanced classification</td></tr>
+  <tr><td><strong>Leave-One-Out</strong></td><td>k = n. Train on all but one, validate on one.</td><td>Very small datasets (&lt;100 samples)</td></tr>
+  <tr><td><strong>Time Series Split</strong></td><td>Train on past, validate on future. Respects temporal order.</td><td>Time series data (never use k-fold!)</td></tr>
+</table>
+
+<h2>Common Evaluation Traps</h2>
+<ul>
+  <li><strong>Data leakage:</strong> Information from the future/test set leaks into training. Example: scaling before splitting (test statistics influence training).</li>
+  <li><strong>Imbalanced data:</strong> 99% negative, 1% positive. A model that predicts "negative" always gets 99% accuracy but is useless. Use precision/recall/F1 or AUC.</li>
+  <li><strong>Multiple comparison:</strong> Testing 100 model configurations and picking the best test-set score — you've overfit to the test set. Use nested cross-validation or a held-out test set used exactly once.</li>
+  <li><strong>Survivorship bias:</strong> Only evaluating on data that "survived" a selection process. Example: evaluating a loan approval model only on approved loans (you don't see the rejected ones that would have been good).</li>
+</ul>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "You have an imbalanced dataset — 99% negative, 1% positive. What metrics do you use?"<br>
+<strong>A:</strong> Don't use accuracy (99% is trivial). Use precision, recall, F1 score, and AUC. A confusion matrix tells you if the model is always predicting the majority class. For imbalanced data, consider resampling (SMOTE for oversampling, random undersampling), cost-sensitive learning (penalize false negatives more), or use anomaly detection approaches.</p>
+<p><strong>Q:</strong> "Why can't you use k-fold cross-validation for time series data?"<br>
+<strong>A:</strong> Because time series has temporal dependency — future data points depend on past ones. k-fold randomly shuffles data, leaking future information into training. Use time series split: train on past, validate on future. The validation set should always come after the training set in time.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">A model has precision = 0.95 and recall = 0.3. What does this tell you?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="good" onclick="check('good')"> The model is excellent — 95% precision is very high</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="missing" onclick="check('missing')"> When the model predicts positive, it's usually right. But it only catches 30% of actual positives — it misses most positive cases.</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="balanced" onclick="check('balanced')"> The model has a good balance of precision and recall</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="overfit" onclick="check('overfit')"> The model is overfitting</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://scikit-learn.org/stable/modules/cross_validation.html">scikit-learn Cross-Validation Guide</a></li>
+  <li><a href="https://www.youtube.com/watch?v=EuBBz3bI-aA">StatQuest: ROC and AUC</a></li>
+</ul>
+
+<div class="footer">
+  <p>Topic complete. → <a href="../modern-architecture/01-representing-meaning.html">Next: Modern Architecture</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="06-dimensionality-reduction.html">Previous: Dimensionality Reduction</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'missing') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! High precision (95%) = when it predicts positive, it\'s almost always right. Low recall (30%) = it only catches 30% of all actual positives. This is a conservative model — it only predicts positive when very confident, so it misses many positive cases. Use F1 to balance both.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. 95% precision = few false positives. 30% recall = many false negatives. The model is conservative — it predicts positive only when highly confident but misses most actual positives.'; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 6: Training in Practice</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .formula-box { font-family: 'IBM Plex Mono', monospace; background: var(--code-bg); padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; text-align: center; font-size: 0.95rem; line-height: 1.6; }
+  .fit-chart { margin: 1.5rem 0; padding: 1rem; background: white; border: 1px solid var(--border); border-radius: 8px; text-align: center; }
+  .fit-chart svg { max-width: 100%; }
+  .three-col { display: flex; gap: 0.8rem; margin: 1rem 0; }
+  .col-card { flex: 1; padding: 0.8rem; background: white; border: 1px solid var(--border); border-radius: 6px; text-align: center; }
+  .col-card h3 { margin-top: 0; font-size: 0.9rem; }
+  .col-card p { font-size: 0.8rem; margin-bottom: 0; }
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+  .tip-box { background: var(--warm); padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; font-size: 0.9rem; }
+  .tip-box strong { color: var(--orange); }
+</style>
+</head>
+<body>
+
+<h1>Training in Practice</h1>
+
+<p><strong>Lesson 6 of ?</strong> — Why training fails, how to diagnose it, and the practical toolkit that makes deep learning work in the real world.</p>
+
+<div class="note">
+<strong>What you'll get:</strong> A diagnostic framework for training problems. After this lesson, you'll understand why "the model isn't learning" and what to do about it.
+</div>
+
+<h2>The Fundamental Trade-Off: Capacity vs. Generalization</h2>
+
+<p>A neural network can memorize its training data perfectly — just give it enough parameters. But memorization is not learning. The goal is <strong>generalization</strong>: performing well on data it has never seen.</p>
+
+<p>There are exactly two failure modes:</p>
+
+<div class="three-col">
+  <div class="col-card">
+    <h3 style="color: var(--orange);">Underfitting</h3>
+    <p>Model is too simple.<br>High error on training data.</p>
+    <p style="margin-top:0.5rem; font-size:0.75rem; color: var(--muted);">Fix: more parameters, train longer, better architecture</p>
+  </div>
+  <div class="col-card">
+    <h3 style="color: var(--green);">Just Right</h3>
+    <p>Model generalizes well.<br>Low error on both train and test.</p>
+    <p style="margin-top:0.5rem; font-size:0.75rem; color: var(--muted);">This is the target.</p>
+  </div>
+  <div class="col-card">
+    <h3 style="color: var(--red);">Overfitting</h3>
+    <p>Model is too complex.<br>Low train error, high test error.</p>
+    <p style="margin-top:0.5rem; font-size:0.75rem; color: var(--muted);">Fix: more data, regularization, simpler model</p>
+  </div>
+</div>
+
+<p>The training loss curve tells the story:</p>
+
+<div class="fit-chart">
+  <svg viewBox="0 0 400 150" style="max-width:400px;">
+    <!-- axes -->
+    <line x1="30" y1="10" x2="30" y2="130" stroke="#ccc" stroke-width="1"/>
+    <line x1="30" y1="130" x2="390" y2="130" stroke="#ccc" stroke-width="1"/>
+    <text x="0" y="70" font-size="9" fill="#999" transform="rotate(-90 10,70)">Loss</text>
+    <text x="380" y="145" font-size="9" fill="#999">Epoch</text>
+    <!-- train loss -->
+    <path d="M30 120 Q120 80 200 40 Q280 18 390 10" fill="none" stroke="var(--accent)" stroke-width="2"/>
+    <text x="395" y="12" font-size="9" fill="var(--accent)">train</text>
+    <!-- val loss - overfitting pattern -->
+    <path d="M30 120 Q120 80 200 42 Q260 35 300 50 Q350 80 390 110" fill="none" stroke="var(--red)" stroke-width="2"/>
+    <text x="395" y="115" font-size="9" fill="var(--red)">val (overfit)</text>
+    <!-- val loss - good pattern -->
+    <path d="M30 122 Q120 85 200 50 Q280 40 390 38" fill="none" stroke="var(--green)" stroke-width="2" stroke-dasharray="4,3"/>
+    <text x="395" y="40" font-size="9" fill="var(--green)">val (good)</text>
+    <!-- annotation arrow -->
+    <path d="M250 48 L270 38" stroke="var(--red)" stroke-width="1" fill="none"/>
+    <text x="255" y="45" font-size="8" fill="var(--red)">divergence point</text>
+  </svg>
+</div>
+
+<p>When the validation (test) loss starts <em>increasing</em> while training loss continues to drop, you are overfitting. You should stop training immediately — this is called <strong>early stopping</strong>.</p>
+
+<h2>Tool 1: Data — More Is Almost Always Better</h2>
+
+<p>Overfitting is fundamentally a data problem. A model with 10M parameters trained on 1K examples <em>must</em> memorize — there's no way to generalize. Rule of thumb: you need roughly 10× more examples than parameters to avoid overfitting.</p>
+
+<p>But data isn't just quantity. It's also quality:</p>
+<ul>
+  <li>Representative distribution (training data should match real-world data)</li>
+  <li>No label errors (a 1% error rate in labels can measurably hurt performance)</li>
+  <li>Balanced classes (if 99% of your data is one class, the model learns to predict that class always)</li>
+</ul>
+
+<h2>Tool 2: Regularization — Making It Harder to Memorize</h2>
+
+<p>Regularization is any technique that makes it harder for the model to overfit by adding constraints:</p>
+
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background: var(--accent); color:white;">
+    <th style="padding:0.4rem; text-align:left;">Technique</th>
+    <th style="padding:0.4rem; text-align:left;">What It Does</th>
+    <th style="padding:0.4rem; text-align:left;">Intuition</th>
+  </tr>
+  <tr style="border-bottom:1px solid var(--border);">
+    <td style="padding:0.4rem;"><strong>L2 Regularization</strong> (weight decay)</td>
+    <td style="padding:0.4rem;">Adds penalty: λ · Σ(w²) to the loss</td>
+    <td style="padding:0.4rem;">Large weights are penalized → network learns simpler patterns</td>
+  </tr>
+  <tr style="border-bottom:1px solid var(--border);">
+    <td style="padding:0.4rem;"><strong>Dropout</strong></td>
+    <td style="padding:0.4rem;">Randomly deactivates p% of neurons per batch</td>
+    <td style="padding:0.4rem;">Network can't rely on any single neuron → learns redundant, robust features</td>
+  </tr>
+  <tr>
+    <td style="padding:0.4rem;"><strong>Data Augmentation</strong></td>
+    <td style="padding:0.4rem;">Creates modified versions of training data</td>
+    <td style="padding:0.4rem;">Cropped/rotated images = effectively more data, teaches invariance</td>
+  </tr>
+</table>
+
+<h2>Tool 3: Hyperparameter Tuning</h2>
+
+<p>Hyperparameters are configuration choices made <em>before</em> training starts. They are not learned. The most important ones:</p>
+
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background: var(--accent); color:white;">
+    <th style="padding:0.4rem; text-align:left;">Hyperparameter</th>
+    <th style="padding:0.4rem; text-align:left;">Typical Range</th>
+    <th style="padding:0.4rem; text-align:left;">Effect</th>
+  </tr>
+  <tr style="border-bottom:1px solid var(--border);">
+    <td style="padding:0.4rem;">Learning Rate</td>
+    <td style="padding:0.4rem;">1e-2 to 1e-5</td>
+    <td style="padding:0.4rem;">Step size. Most important knob.</td>
+  </tr>
+  <tr style="border-bottom:1px solid var(--border);">
+    <td style="padding:0.4rem;">Batch Size</td>
+    <td style="padding:0.4rem;">8 to 512</td>
+    <td style="padding:0.4rem;">Smaller = noisier gradients (regularizing effect). Larger = faster but may overfit.</td>
+  </tr>
+  <tr style="border-bottom:1px solid var(--border);">
+    <td style="padding:0.4rem;">Hidden Layers</td>
+    <td style="padding:0.4rem;">1 to 100+</td>
+    <td style="padding:0.4rem;">More depth = more capacity = more overfitting risk.</td>
+  </tr>
+  <tr>
+    <td style="padding:0.4rem;">Neurons per Layer</td>
+    <td style="padding:0.4rem;">16 to 4096</td>
+    <td style="padding:0.4rem;">Same trade-off as depth.</td>
+  </tr>
+</table>
+
+<div class="tip-box">
+<strong>Practical advice:</strong> First, make the model overfit on a small subset of data (to verify it can learn). Then add regularization to control the overfitting. Then scale up data. This diagnostic order is much faster than tuning everything at once.
+</div>
+
+<h2>Common Failure Modes</h2>
+
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background: var(--accent); color:white;">
+    <th style="padding:0.4rem; text-align:left;">Symptom</th>
+    <th style="padding:0.4rem; text-align:left;">Likely Cause</th>
+    <th style="padding:0.4rem; text-align:left;">Fix</th>
+  </tr>
+  <tr style="border-bottom:1px solid var(--border);">
+    <td style="padding:0.4rem;">Loss is NaN</td>
+    <td style="padding:0.4rem;">Learning rate too high</td>
+    <td style="padding:0.4rem;">Reduce LR by 10×</td>
+  </tr>
+  <tr style="border-bottom:1px solid var(--border);">
+    <td style="padding:0.4rem;">Loss barely moves</td>
+    <td style="padding:0.4rem;">LR too low, or bad initialization</td>
+    <td style="padding:0.4rem;">Increase LR, check gradient magnitudes</td>
+  </tr>
+  <tr style="border-bottom:1px solid var(--border);">
+    <td style="padding:0.4rem;">Train loss ↓, val loss ↑</td>
+    <td style="padding:0.4rem;">Overfitting</td>
+    <td style="padding:0.4rem;">Regularization, more data, early stopping</td>
+  </tr>
+  <tr>
+    <td style="padding:0.4rem;">Train loss ↓ but val same as random</td>
+    <td style="padding:0.4rem;">Data leakage or train/test mismatch</td>
+    <td style="padding:0.4rem;">Check data splits, check for duplicates</td>
+  </tr>
+</table>
+
+<h2>Quiz</h2>
+
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">1. You see training loss decreasing but validation loss increasing. What is happening?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="under" onclick="check1('under')"> Underfitting</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="over" onclick="check1('over')"> Overfitting</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="normal" onclick="check1('normal')"> Normal — this is expected</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="bug" onclick="check1('bug')"> A bug in the data pipeline</label>
+
+  <div class="quiz-question" style="margin-top:1.5rem;">2. What does dropout do during training?</div>
+  <div class="quiz-feedback" id="q2-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q2" value="delete" onclick="check2('delete')"> Deletes unimportant training examples</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="deactivate" onclick="check2('deactivate')"> Randomly deactivates a fraction of neurons per batch</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="reduce" onclick="check2('reduce')"> Reduces the learning rate over time</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="shrink" onclick="check2('shrink')"> Shrinks large weights toward zero</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Your training loss is decreasing but validation loss is increasing. What's happening and what do you do?"</p>
+<p><strong>A:</strong> That's overfitting — the model is memorizing training data but failing to generalize. Fixes: add regularization (dropout, L2 weight decay), increase training data (or augment it), reduce model capacity (fewer layers/neurons), or use early stopping (stop training when validation loss plateaus). First diagnostic step: check if the divergence point is early (you need regularization) or late (you need early stopping).</p>
+
+<h2>Further Reading</h2>
+
+<ul>
+  <li><a href="http://neuralnetworksanddeeplearning.com/chap3.html">Michael Nielsen, Chapter 3: "Improving How Neural Networks Learn"</a> — regularization, weight initialization, and more</li>
+  <li><a href="https://cs231n.github.io/neural-networks-3/">CS231n: "ConvNet Notes — Hyperparameter Tuning"</a> — practical guide from Stanford</li>
+  <li><a href="https://arxiv.org/abs/1207.0580">"Dropout: A Simple Way to Prevent Neural Networks from Overfitting" (Srivastava et al., 2014)</a> — the original paper</li>
+</ul>
+
+<div class="footer">
+  <p>Next lesson: <a href="../modern-architecture/01-representing-meaning.html">Representing Meaning</a> — from words to vectors (embeddings).</p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="04-backpropagation.html">Previous: Backpropagation</a></p>
+</div>
+
+<script>
+function check1(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'over') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Decreasing training loss with increasing validation loss is the classic overfitting pattern. The model is memorizing the training data but failing to generalize.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. This is the classic overfitting pattern — the model is memorizing the training data but failing to generalize to the validation set. Stop training and regularize.'; }
+}
+function check2(v) {
+  const fb = document.getElementById('q2-fb');
+  if (v === 'deactivate') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Dropout randomly deactivates a fraction (typically 50%) of neurons during each training batch. This forces the network to learn redundant, robust features since no single neuron can be relied upon.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Dropout randomly deactivates a fraction of neurons during training. It\'s a regularization technique — the network learns redundant features because any neuron might be turned off.'; }
+}
+</script>
+
+</body>
+</html>

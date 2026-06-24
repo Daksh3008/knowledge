@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>System Design 2: HLD for AI Applications</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .arch-box { margin:1rem 0; padding:1rem; background:white; border:1px solid var(--border); border-radius:8px; }
+  .arch-box table { width:100%; border-collapse: collapse; }
+  .arch-box th { background:var(--accent); color:white; padding:0.4rem; text-align:left; }
+  .arch-box td { padding:0.4rem; border-bottom:1px solid var(--border); font-size:0.9rem; }
+</style>
+</head>
+<body>
+
+<h1>HLD for AI Applications</h1>
+<p><strong>System Design 2</strong> — High-level design patterns for AI systems: architecture choices, trade-offs, and real-world examples.</p>
+
+<div class="note"><strong>You'll get:</strong> The ability to whiteboard an AI system architecture in interviews. You'll understand when to use each pattern and why.</div>
+
+<h2>Pattern 1: Direct API Proxy</h2>
+<p><strong>Simplest setup:</strong> Your app → LLM API → response. One cache layer in front.</p>
+<p><strong>Pros:</strong> Minimal infra, fast to build. <strong>Cons:</strong> No RAG, no agent logic, vendor lock-in. <strong>When:</strong> Prototypes, simple Q&A, single-turn tasks.</p>
+
+<h2>Pattern 2: RAG Pipeline</h2>
+<p><strong>Architecture:</strong> App → Router → Retriever (Vector DB + Embedding model) → Prompt Builder → LLM → Response. Cache layer before LLM.</p>
+<p><strong>Pros:</strong> Grounded answers, fresh knowledge, no retraining. <strong>Cons:</strong> Multi-hop latency, chunking quality matters. <strong>When:</strong> Customer support, document QA, knowledge bases.</p>
+
+<h2>Pattern 3: Agent System</h2>
+<p><strong>Architecture:</strong> App → Agent Orchestrator → [LLM + Tools + Memory] → Response. Tools include search, calculator, API calls, etc.</p>
+<p><strong>Pros:</strong> Autonomous, handles complex multi-step tasks. <strong>Cons:</strong> Expensive (token usage), unpredictable (loops), latency varies. <strong>When:</strong> Code generation, data analysis, research assistants.</p>
+
+<h2>Pattern 4: Multi-Agent (Supervisor + Workers)</h2>
+<p><strong>Architecture:</strong> App → Supervisor Agent → [Worker Agent 1, Worker Agent 2, ...] → Aggregator → Response.</p>
+<p><strong>Pros:</strong> Specialization, parallel execution, modular. <strong>Cons:</strong> Coordination overhead, debugging nightmare, 2-3× token cost. <strong>When:</strong> Complex document analysis, multi-step research, software development.</p>
+
+<div class="arch-box">
+<table>
+  <tr><th>Dimension</th><th>Direct API</th><th>RAG</th><th>Single Agent</th><th>Multi-Agent</th></tr>
+  <tr><td>Latency</td><td>~1s</td><td>~2-3s</td><td>~5-15s</td><td>~15-60s</td></tr>
+  <tr><td>Cost/query</td><td>Low</td><td>Medium</td><td>High</td><td>Very high</td></tr>
+  <tr><td>Accuracy</td><td>Low (hallucinates)</td><td>High (grounded)</td><td>High (tools + reasoning)</td><td>Highest (specialized agents)</td></tr>
+  <tr><td>Complexity</td><td>Trivial</td><td>Moderate</td><td>Moderate-high</td><td>High</td></tr>
+</table>
+</div>
+
+<h2>Interview Framework: Design a System</h2>
+<p>Use this structure for interview answers:</p>
+<ol>
+  <li><strong>Clarify:</strong> "What scale? What are the non-functional requirements? What models are available?"</li>
+  <li><strong>Choose pattern:</strong> Start simple. Justify why this pattern fits the requirements.</li>
+  <li><strong>Components:</strong> "I need an embedding service, a vector DB, a cache, the LLM, and an orchestrator."</li>
+  <li><strong>Data flow:</strong> Walk through a request: user query → embed → search → build prompt → LLM → validate → respond.</li>
+  <li><strong>Scale:</strong> "At 10K QPS, the vector DB needs sharding. The LLM API needs rate limiting and retry."</li>
+  <li><strong>Deep dive:</strong> "The bottleneck is the embedding model. I would pre-compute embeddings for static content and cache query embeddings."</li>
+</ol>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Design a system that answers questions about a company's internal documentation."</p>
+<p><strong>A:</strong> Start with RAG pattern. Embed docs (chunked at 512 tokens, 128 overlap). Store in pgvector (12M existing docs → ~2GB embeddings, fits in RAM). User query → embed → top-5 retrieval → rerank → build prompt → LLM generates answer. Cache frequent queries (semantic cache, threshold 0.92). Bottleneck: embedding latency. Mitigation: pre-embed all docs, use async embedding for queries, cache query embeddings. Scale: 1K DAU, p99 response < 3s.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Which pattern is most appropriate for a customer support chatbot that needs grounded answers from a 50K-article knowledge base?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="direct" onclick="check('direct')"> Direct API proxy</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="rag" onclick="check('rag')"> RAG pipeline</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="agent" onclick="check('agent')"> Single agent</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="multi" onclick="check('multi')"> Multi-agent</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="03-ai-infrastructure-deep-dive.html">AI Infrastructure Deep Dive</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-intro-to-system-design.html">Previous: Intro to System Design</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'rag') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! A RAG pipeline is ideal for knowledge-base Q&A — it grounds answers in retrieved documents, scales to 50K+ articles, and requires no retraining when articles change.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. For a knowledge base with many articles, RAG is the right pattern — it retrieves relevant docs and grounds the LLM\'s answer in them.'; }
+}
+</script>
+</body>
+</html>

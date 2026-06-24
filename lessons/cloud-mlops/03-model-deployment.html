@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cloud & MLOps 3: Model Deployment Patterns</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+</style>
+</head>
+<body>
+<h1>Model Deployment Patterns</h1>
+<p><strong>Cloud & MLOps 3</strong> — How to serve models in production: real-time, batch, streaming, A/B testing, and deployment strategies.</p>
+<div class="note"><strong>You'll get:</strong> A practical understanding of deployment patterns — when to use real-time vs. batch, how to A/B test models, and how to roll back safely.</div>
+
+<h2>Deployment Modes</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Mode</th><th style="padding:0.4rem; text-align:left;">Latency</th><th style="padding:0.4rem; text-align:left;">Cost</th><th style="padding:0.4rem; text-align:left;">When to Use</th></tr>
+  <tr><td><strong>Real-time (online)</strong></td><td>&lt;500ms</td><td>High (always-on endpoints)</td><td>User-facing apps needing immediate responses</td></tr>
+  <tr><td><strong>Batch (offline)</strong></td><td>Minutes-hours</td><td>Low (spot instances)</td><td>Nightly recommendations, report generation</td></tr>
+  <tr><td><strong>Streaming</strong></td><td>Seconds</td><td>Medium</td><td>Fraud detection, real-time moderation</td></tr>
+  <tr><td><strong>Serverless</strong></td><td>1-5s (+cold start)</td><td>Pay-per-invocation</td><td>Low-traffic or bursty workloads</td></tr>
+</table>
+
+<h2>Deployment Strategies</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Strategy</th><th style="padding:0.4rem; text-align:left;">How It Works</th><th style="padding:0.4rem; text-align:left;">Risk</th></tr>
+  <tr><td><strong>Blue/Green</strong></td><td>Two identical environments (blue = live, green = new). Switch traffic instantly.</td><td>Low — instant rollback by switching back</td></tr>
+  <tr><td><strong>Canary</strong></td><td>Route small % of traffic to new model. Increase gradually if metrics hold.</td><td>Low — you catch problems with real traffic before full rollout</td></tr>
+  <tr><td><strong>A/B Testing</strong></td><td>Two models run simultaneously, users randomly assigned. Compare metrics.</td><td>Low — you have statistical evidence before committing</td></tr>
+  <tr><td><strong>Shadow</strong></td><td>New model runs in parallel with live model but its outputs aren't served to users. Logged for analysis.</td><td>Lowest — no user impact, pure evaluation</td></tr>
+  <tr><td><strong>Rolling</strong></td><td>Gradually replace running instances with new version.</td><td>Medium — partial exposure during rollout</td></tr>
+</table>
+
+<h2>A/B Testing for ML</h2>
+<p>A/B testing in ML is harder than in traditional software because:</p>
+<ul>
+  <li><strong>Metrics take time:</strong> A recommendation model's impact on revenue may take days to measure</li>
+  <li><strong>Multiple metrics:</strong> New model may improve accuracy but increase latency — need to track both</li>
+  <li><strong>User carryover:</strong> User behavior from the old model influences the new model's results</li>
+  <li><strong>Interference:</strong> Two models competing for the same user base can interfere (e.g., recommendations)</li>
+</ul>
+<p><strong>Best practice:</strong> Run A/B tests for at least one full business cycle (1-2 weeks). Track business metrics (revenue, retention) not just ML metrics (accuracy). Use A/A tests (same model vs itself) to establish baseline variance.</p>
+
+<h2>Model Rollback</h2>
+<p>Keep the last N model versions deployed (or loadable). Automate rollback triggers: if error rate spikes > 5% OR latency p99 > threshold OR eval score drops > 10% → auto-rollback to previous version. Every model version should be immutable (once deployed, it's not modified — you always deploy new versions).</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How would you deploy a new ML model with minimal risk?"<br>
+<strong>A:</strong> Use shadow deployment first — run the new model in parallel with production and compare outputs. Then canary release — route 1% of traffic, then 5%, then 25%, then 100%, monitoring metrics at each step. Have automated rollback triggers (error rate, latency, eval score). If possible, run an A/B test with statistical significance before the full rollout. Always keep the previous version ready for instant rollback (blue/green).</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the key advantage of canary deployments over blue/green?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="simple" onclick="check('simple')"> Simpler to implement</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="exposure" onclick="check('exposure')"> You expose the new model to real user traffic gradually, limiting blast radius if something goes wrong</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="cost" onclick="check('cost')"> It costs less</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="fast" onclick="check('fast')"> It's faster to deploy</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://martinfowler.com/bliki/CanaryRelease.html">Martin Fowler: Canary Release</a></li>
+  <li><a href="https://neptune.ai/blog/ab-testing-in-ml">A/B Testing for ML Models</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="04-ml-monitoring.html">ML Monitoring (Data Drift, Model Decay)</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="02-ml-pipelines.html">Previous: ML Pipelines</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'exposure') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Canary deployments gradually increase traffic to the new version. If something goes wrong at 5%, only 5% of users were affected. Blue/green switches all traffic instantly — the blast radius is larger if the new version has a problem.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The advantage is gradual exposure — you start with 1% traffic and only proceed if metrics are healthy. This limits the blast radius compared to blue/green\'s instant full switch.'; }
+}
+</script>
+</body>
+</html>

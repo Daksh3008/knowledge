@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modern Architecture 5: Positional Encoding</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+  .formula-box { font-family: 'IBM Plex Mono', monospace; background: var(--code-bg); padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; text-align: center; font-size: 0.95rem; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<h1>Positional Encoding</h1>
+
+<p><strong>Modern Architecture 5</strong> — How transformers know the order of tokens, from sinusoidal PE to RoPE to ALiBi.</p>
+
+<div class="note">
+<strong>What you'll get:</strong> Why self-attention is permutation-invariant (it doesn't know word order), and the three approaches to fix it. RoPE is the standard — you'll understand why.
+</div>
+
+<h2>The Problem: Attention Is Orderless</h2>
+<p>Self-attention computes "how much should token i look at token j" based only on their content. "The cat sat on the mat" and "mat the on sat cat the" produce identical attention scores — because the QK dot product ignores position.</p>
+<p><strong>Positional encoding</strong> injects order information into the token representations before attention happens.</p>
+
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Method</th><th style="padding:0.4rem; text-align:left;">How It Works</th><th style="padding:0.4rem; text-align:left;">Used By</th></tr>
+  <tr><td style="padding:0.4rem;"><strong>Sinusoidal PE</strong></td><td style="padding:0.4rem;">Add fixed sine/cosine waves of different frequencies to each position</td><td style="padding:0.4rem;">Original Transformer</td></tr>
+  <tr><td style="padding:0.4rem;"><strong>Learned PE</strong></td><td style="padding:0.4rem;">Learn an embedding for each position index (like word embeddings for positions)</td><td style="padding:0.4rem;">GPT-2, BERT</td></tr>
+  <tr><td style="padding:0.4rem;"><strong>RoPE</strong></td><td style="padding:0.4rem;">Rotate the query/key vectors by an angle proportional to position</td><td style="padding:0.4rem;"><strong>Llama, Mistral, GPT-4, most modern LLMs</strong></td></tr>
+  <tr><td style="padding:0.4rem;"><strong>ALiBi</strong></td><td style="padding:0.4rem;">Add a position-dependent bias to attention scores (no learned parameters)</td><td style="padding:0.4rem;">Some efficient models</td></tr>
+</table>
+
+<h2>Why RoPE Won</h2>
+<p><strong>Rotary Position Embedding</strong> (RoPE) has three key properties:</p>
+<ol>
+  <li><strong>Relative position:</strong> Attention depends on the distance between tokens, not their absolute positions. "cat" and "mat" 5 apart → same attention pattern regardless of where in the document.</li>
+  <li><strong>Decay with distance:</strong> Far-apart tokens naturally get lower attention scores, which matches linguistic intuition.</li>
+  <li><strong>Extrapolatable:</strong> Can be extended to longer sequences than the model was trained on (positional interpolation).</li>
+</ol>
+
+<h2>Extending the Context Window</h2>
+<p>Models are trained with a fixed context (e.g., 4K tokens). To extend it (e.g., 128K), we use RoPE modifications:</p>
+<ul>
+  <li><strong>Positional Interpolation (PI):</strong> Scale down position indices so the max trained position covers the new range</li>
+  <li><strong>NTK-aware scaling:</strong> Scale different frequency bands of RoPE differently — high frequencies (local attention) change less than low frequencies (global attention)</li>
+  <li><strong>YaRN:</strong> Combines NTK scaling with attention temperature tuning. State-of-the-art for context extension.</li>
+</ul>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why is RoPE's "relative position" property important?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="simpler" onclick="check('simpler')"> It's simpler to implement</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="invariant" onclick="check('invariant')"> Attention should depend on distance between words, not where they are in the document — "cat" 5 words before "mat" has the same pattern anywhere</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="faster" onclick="check('faster')"> It computes faster than sinusoidal PE</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="smaller" onclick="check('smaller')"> It uses fewer parameters</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why do transformers need positional encoding?"</p>
+<p><strong>A:</strong> Self-attention is permutation-invariant — it computes the same attention scores regardless of token order. "The cat sat" and "sat cat the" produce identical attention patterns because Q·K dot products don't consider position. Positional encoding injects order information so the model knows which word came before which. RoPE, the modern standard, encodes relative position by rotating Q/K vectors — so attention depends on distance between tokens, not absolute position.</p>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2104.09864">"RoFormer: Enhanced Transformer with Rotary Position Embedding" (Su et al., 2021)</a></li>
+  <li><a href="https://arxiv.org/abs/2108.12409">"ALiBi: Train Short, Test Long" (Press et al., 2021)</a></li>
+  <li><a href="https://arxiv.org/abs/2310.06825">"NTK-aware Scaled RoPE" — context extension technique</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="06-mixture-of-experts.html">Mixture of Experts</a> · <a href="../../reference/glossary.html">Glossary</a> · <a href="04-kv-cache-and-inference.html">Previous: KV-Cache</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'invariant') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Relative position means attention depends on distance between tokens, not absolute position. "The cat... the mat" has the same relationship anywhere in a document — relative position captures this, absolute position does not.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The key advantage of relative position is that the relationship between two tokens depends on their distance, not their absolute positions in the document. This is how language actually works.'; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 14: Evaluation</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .eval-table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  .eval-table th { background: var(--accent); color: white; padding: 0.4rem; text-align: left; }
+  .eval-table td { padding: 0.4rem; border-bottom: 1px solid var(--border); }
+  .formula-box { font-family: 'IBM Plex Mono', monospace; background: var(--code-bg); padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; text-align: center; font-size: 0.95rem; line-height: 1.6; }
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+</style>
+</head>
+<body>
+
+<h1>Evaluation</h1>
+
+<p><strong>Lesson 14 of ?</strong> — How to measure whether your AI system is actually good — and avoid being fooled by a few impressive demos.</p>
+
+<div class="note">
+<strong>What you'll get:</strong> A practical framework for evaluating LLMs and AI systems. You'll learn the difference between academic benchmarks and real-world eval, and how to build an evaluation pipeline that catches regressions before they reach users.
+</div>
+
+<h2>The Eval Problem</h2>
+
+<p>Traditional software has clear pass/fail: the function returns the right value or it doesn't. LLM outputs are <strong>open-ended</strong> — there's no single "right answer." "Write a poem about AI" has infinite valid responses.</p>
+
+<p>This makes evaluation the hardest practical problem in LLM engineering. Many teams ship broken systems because they only tested on a handful of cherry-picked examples.</p>
+
+<h2>Three Levels of Evaluation</h2>
+
+<table class="eval-table">
+  <tr><th>Level</th><th>What It Measures</th><th>Example</th></tr>
+  <tr><td><strong>1. Model-level</strong></td><td>How good is the base model?</td><td>MMLU (knowledge), HumanEval (code), HELM (general)</td></tr>
+  <tr><td><strong>2. Task-level</strong></td><td>How good is my system at my specific task?</td><td>Custom eval set of 500 QA pairs with human-judged correctness</td></tr>
+  <tr><td><strong>3. Production-level</strong></td><td>How does it perform with real users?</td><td>User satisfaction, task completion rate, A/B test metrics</td></tr>
+</table>
+
+<h2>Model-Level Benchmarks</h2>
+
+<p>Standardized benchmarks let you compare models and track progress:</p>
+
+<table class="eval-table">
+  <tr><th>Benchmark</th><th>What It Tests</th><th>Format</th></tr>
+  <tr><td><strong>MMLU</strong></td><td>Knowledge across 57 subjects (STEM, humanities, etc.)</td><td>Multiple choice</td></tr>
+  <tr><td><strong>HumanEval</strong></td><td>Code generation from docstrings</td><td>Functional correctness</td></tr>
+  <tr><td><strong>GSM8K</strong></td><td>Grade-school math word problems</td><td>Numeric answer</td></tr>
+  <tr><td><strong>BIG-Bench</strong></td><td>200+ diverse tasks (reasoning, humor, translation, etc.)</td><td>Mixed</td></tr>
+  <tr><td><strong>HELM</strong></td><td>Holistic evaluation across 42 scenarios</td><td>Standardized metrics</td></tr>
+</table>
+
+<div class="note">
+<strong>Caveat:</strong> Benchmarks are <strong>leaked</strong> — models are often trained on the exact same questions. A high MMLU score doesn't guarantee good real-world performance. Always supplement with your own task-specific evaluation.
+</div>
+
+<h2>Task-Level Evaluation: Build Your Own Eval Set</h2>
+
+<p>Your eval set should mirror real usage. Steps:</p>
+
+<ol>
+  <li><strong>Collect 200-1000 real or realistic prompts</strong> that represent the full range of user inputs</li>
+  <li><strong>Define your criteria</strong> — what makes a good response? (accuracy, completeness, format compliance, safety)</li>
+  <li><strong>Create a golden dataset</strong> — for each prompt, have a human write the "ideal" answer (or criteria for scoring)</li>
+  <li><strong>Run your system</strong> against the eval set and score each response</li>
+</ol>
+
+<p>Scoring methods (in increasing order of automation):</p>
+<ul>
+  <li><strong>Human annotation:</strong> Experts rate each output. Most accurate, most expensive, slowest.</li>
+  <li><strong>LLM-as-judge:</strong> Use a strong LLM (GPT-4, Claude) to rate outputs against criteria. Surprisingly reliable — correlates with human judgment at 80-90%.</li>
+  <li><strong>Automated metrics:</strong> Exact match, BLEU, ROUGE, BERTScore. Useful for structured outputs (classification, extraction) but poor for creative tasks.</li>
+</ul>
+
+<h2>Key Metrics</h2>
+
+<table class="eval-table">
+  <tr><th>Metric</th><th>What It Captures</th><th>Best For</th></tr>
+  <tr><td><strong>Accuracy / F1</strong></td><td>How often is the output correct?</td><td>Classification, extraction</td></tr>
+  <tr><td><strong>Precision</strong></td><td>When the model says something, is it right?</td><td>Safety-critical (better to say "I don't know" than be wrong)</td></tr>
+  <tr><td><strong>Recall</strong></td><td>Does the model capture all relevant info?</td><td>Summarization, extraction (don't miss key facts)</td></tr>
+  <tr><td><strong>Hallucination rate</strong></td><td>How often does the model say false things?</td><td>RAG systems, factual QA</td></tr>
+  <tr><td><strong>Latency (TTFT + TPOT)</strong></td><td>Time to first token + time per output token</td><td>Real-time applications</td></tr>
+  <tr><td><strong>Cost per query</strong></td><td>Tokens used per request × price</td><td>Production budgeting</td></tr>
+</table>
+
+<h2>The Eval Loop: Catch Regressions</h2>
+
+<p>The most important eval practice: run your test set on <strong>every change</strong>. AI systems are fragile — a prompt tweak that fixes one case often breaks three others.</p>
+
+<div class="formula-box">
+  <strong>Dev workflow:</strong><br>
+  1. Change prompt or model → run eval set<br>
+  2. Compare scores against baseline<br>
+  3. If any metric drops significantly → investigate before shipping<br>
+  4. Add any interesting failure case to your eval set
+</div>
+
+<p>Over time, your eval set grows to cover an ever-wider range of inputs, making your system increasingly robust. This is the single highest-leverage investment you can make in LLM quality.</p>
+
+<h2>Production Monitoring</h2>
+
+<p>Once live, you need <strong>online evaluation</strong>:</p>
+<ul>
+  <li><strong>User feedback:</strong> Thumbs up/down, ratings, follow-up patterns</li>
+  <li><strong>Trace analysis:</strong> Log every prompt, response, and tool call. Inspect failures.</li>
+  <li><strong>Automated guardrails:</strong> Check every output for PII, toxicity, or known failure patterns</li>
+  <li><strong>A/B testing:</strong> Compare two prompts/models on real traffic before full rollout</li>
+</ul>
+
+<h2>Quiz</h2>
+
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">1. Why can't you rely solely on academic benchmarks like MMLU to evaluate an LLM for your application?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="leaked" onclick="check1('leaked')"> Benchmarks may be leaked (data contamination) and don't measure your specific task</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="hard" onclick="check1('hard')"> They're too hard to run</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="boring" onclick="check1('boring')"> They're boring — real applications need interesting metrics</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="wrong" onclick="check1('wrong')"> They're always wrong about real-world performance</label>
+
+  <div class="quiz-question" style="margin-top:1.5rem;">2. What is "LLM-as-judge"?</div>
+  <div class="quiz-feedback" id="q2-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q2" value="court" onclick="check2('court')"> A courtroom simulation benchmark</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="rating" onclick="check2('rating')"> Using a strong LLM to rate and score outputs against defined criteria</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="safety" onclick="check2('safety')"> Using an LLM to enforce safety rules</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="debate" onclick="check2('debate')"> Having two LLMs debate each other</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How would you evaluate an LLM-powered application before shipping it to production?"</p>
+<p><strong>A:</strong> Three levels: 1) Offline — build a task-specific eval set of 200-500 realistic prompts with golden answers. Use LLM-as-judge (GPT-4 rates outputs) or human annotation for scoring. 2) A/B test — compare new version vs. production on live traffic with metrics like user satisfaction, task completion rate, and cost per query. 3) Monitoring — track latency, cost, hallucination rate, and user feedback continuously. The most important practice: every time you find a failure case in production, add it to your eval set so it never happens again.</p>
+
+<h2>Further Reading</h2>
+
+<ul>
+  <li><a href="https://crfm.stanford.edu/helm/latest/">HELM (Holistic Evaluation of Language Models)</a> — Stanford's comprehensive eval framework</li>
+  <li><a href="https://arxiv.org/abs/2306.05685">"Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena" (Zheng et al., 2023)</a> — the LLM-as-judge approach</li>
+  <li><a href="https://github.com/openai/evals">OpenAI Evals</a> — open-source evaluation framework</li>
+</ul>
+
+<div class="footer">
+  <p>Next lesson: <a href="03-system-design-for-ai.html">System Design for AI</a> — architecture patterns for production AI applications.</p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-agents.html">Previous: Agents</a></p>
+</div>
+
+<script>
+function check1(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'leaked') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Benchmarks have data contamination (trained on the test set) and measure general knowledge, not your specific task. Always supplement with your own task-specific eval set.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The issue is data contamination (models train on test data) and task mismatch. Academic benchmarks measure general capabilities, not whether your system works for your specific use case.'; }
+}
+function check2(v) {
+  const fb = document.getElementById('q2-fb');
+  if (v === 'rating') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! LLM-as-judge uses a strong model (e.g., GPT-4) to rate outputs against defined criteria. It correlates with human judgment at 80-90% and is much faster/cheaper than human eval.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. LLM-as-judge means using a strong LLM to automatically rate outputs against criteria like accuracy, helpfulness, and format compliance. It\'s a scalable alternative to human annotation.'; }
+}
+</script>
+
+</body>
+</html>

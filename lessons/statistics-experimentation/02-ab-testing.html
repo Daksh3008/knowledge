@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Statistics 2: A/B Testing for ML</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>A/B Testing for ML</h1>
+<p><strong>Statistics 2</strong> — Designing and analyzing A/B tests for ML models: sample size calculation, novelty effect, peeking, and practical significance.</p>
+<div class="note"><strong>Why this matters:</strong> Every model change needs to be validated against real users. A/B testing is how you prove your new model actually improves business metrics — not just offline accuracy.</div>
+
+<h2>A/B Testing Framework</h2>
+<ol>
+  <li><strong>Define the metric:</strong> What's the one number that tells us the new model is better? (revenue per user, CTR, retention rate, task completion)</li>
+  <li><strong>Calculate sample size:</strong> How many users do we need to detect a meaningful effect?</li>
+  <li><strong>Randomize:</strong> Randomly assign users to control (old model) or treatment (new model)</li>
+  <li><strong>Run the experiment:</strong> Wait until the required sample is reached. No peeking!</li>
+  <li><strong>Analyze:</strong> Compare metrics, compute p-value, check practical significance</li>
+</ol>
+
+<h2>Sample Size Calculation</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+n = (Z<sub>α/2</sub> + Z<sub>β</sub>)² × (σ²₁ + σ²₂) / (μ₁ - μ₂)²<br><br>
+Where:<br>
+Z<sub>α/2</sub> = 1.96 (for α=0.05, 95% confidence)<br>
+Z<sub>β</sub> = 0.84 (for β=0.20, 80% power)<br>
+σ² = variance of the metric<br>
+μ₁ - μ₂ = minimum detectable effect (MDE)<br><br>
+<strong>Rule of thumb:</strong> For a 1% conversion rate improvement with 80% power, need ~10K users per variant.
+</div>
+
+<h2>Common Pitfalls</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Pitfall</th><th style="padding:0.4rem;text-align:left;">Why It's Dangerous</th><th style="padding:0.4rem;text-align:left;">Fix</th></tr>
+  <tr><td><strong>Peeking</strong></td><td>Checking results daily and stopping when p<0.05 — inflates false positive rate to 30-50%</td><td>Set a fixed sample size in advance. Don't check until the end.</td></tr>
+  <tr><td><strong>Novelty effect</strong></td><td>Users engage more with the new model because it's new, not because it's better</td><td>Run the test long enough (2+ weeks). The effect should stabilize.</td></tr>
+  <tr><td><strong>Primacy/recency</strong></td><td>New users adapt to new model; old users are disrupted by change</td><td>Stratify by user tenure. Analyze cohorts separately.</td></tr>
+  <tr><td><strong>Network effects</strong></td><td>Model A helps user X, which affects user Y (who is in the Model B group)</td><td>Use cluster-randomized trials (randomize by geography, not by user)</td></tr>
+  <tr><td><strong>Interference</strong></td><td>Two models compete for the same resources (e.g., recommendations)</td><td>Use time-based switches or holdback groups</td></tr>
+</table>
+
+<h2>Measuring ML-Specific Metrics Online</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">What to Measure</th><th style="padding:0.4rem;text-align:left;">How</th></tr>
+  <tr><td><strong>User satisfaction</strong></td><td>Thumbs up/down, rating widget, NPS survey</td></tr>
+  <tr><td><strong>Behavioral signals</strong></td><td>Did the user rephrase the question? Did they abandon the session? Follow-up rate.</td></tr>
+  <tr><td><strong>Task completion</strong></td><td>Did the user achieve their goal (purchase, answer found, ticket resolved)?</td></tr>
+  <tr><td><strong>Business metrics</strong></td><td>Revenue per user, retention, support tickets reduced, time to resolution</td></tr>
+</table>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">You check your A/B test every day and stop when p < 0.05. What happens to your false positive rate?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="same" onclick="check('same')"> It stays at 5%</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="increases" onclick="check('increases')"> It inflates to 30-50% — you'll find "significance" eventually by chance if you keep checking</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="decreases" onclick="check('decreases')"> It decreases because you're more careful</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="zero" onclick="check('zero')"> It drops to zero — p-value ensures correctness</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="03-confidence-intervals.html">Confidence Intervals</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-hypothesis-testing.html">Previous: Hypothesis Testing</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='increases'){fb.className='quiz-feedback correct';fb.textContent='Correct! This is "peeking" — if you check daily and stop at p<0.05, your false positive rate balloons. By day 20, you have a ~50% chance of seeing p<0.05 even if there\'s no real effect. Solution: pre-register your sample size and don\'t analyze until the end.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Peeking at results and stopping early dramatically inflates false positives. You need to decide the sample size beforehand and not analyze until all data is collected.';}
+}
+</script>
+</body></html>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Statistics 4: Bayesian Inference Deep Dive</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Bayesian Inference Deep Dive</h1>
+<p><strong>Statistics 4</strong> — Bayes' theorem, priors, posteriors, conjugate distributions, and practical applications in ML.</p>
+<div class="note"><strong>Why this matters:</strong> Bayesian methods are used throughout ML: Bayesian A/B testing, Bayesian optimization for hyperparameter tuning, probabilistic programming, and uncertainty estimation.</div>
+
+<h2>Bayes' Theorem</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;text-align:center;">
+P(θ | D) = P(D | θ) × P(θ) / P(D)<br><br>
+Posterior = Likelihood × Prior / Evidence
+</div>
+<ul>
+  <li><strong>Prior P(θ):</strong> What we believe about θ before seeing data</li>
+  <li><strong>Likelihood P(D|θ):</strong> How likely is the data given a particular θ</li>
+  <li><strong>Posterior P(θ|D):</strong> Updated belief after seeing data</li>
+  <li><strong>Evidence P(D):</strong> Probability of the data (just a normalizing constant)</li>
+</ul>
+
+<h2>Priors in Practice</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Type</th><th style="padding:0.4rem;text-align:left;">Description</th><th style="padding:0.4rem;text-align:left;">When to Use</th></tr>
+  <tr><td><strong>Uniform (uninformative)</strong></td><td>All values equally likely</td><td>No prior knowledge, let data speak</td></tr>
+  <tr><td><strong>Conjugate</strong></td><td>Prior and posterior are the same distribution family</td><td>Computational convenience (closed-form solution)</td></tr>
+  <tr><td><strong>Weakly informative</strong></td><td>Broad but plausible bounds (e.g., conversion rate between 0.01 and 0.5)</td><td>Default choice — adds mild regularization</td></tr>
+  <tr><td><strong>Empirical Bayes</strong></td><td>Prior estimated from data (e.g., hierarchical model)</td><td>Multiple related groups (different product categories)</td></tr>
+</table>
+
+<h2>Bayesian A/B Testing (Example)</h2>
+<p>Model A: 120 conversions out of 1000 users (12.0%). Model B: 140 out of 1000 (14.0%).</p>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+Prior: Beta(1, 1) — uniform, no prior belief<br>
+Posterior A: Beta(121, 881) → mean = 121/(121+881) = 12.1%<br>
+Posterior B: Beta(141, 861) → mean = 141/(141+861) = 14.1%<br><br>
+P(B > A) = probability B's posterior > A's (via Monte Carlo) = ~91%<br>
+Expected lift = 14.1% - 12.1% = 2.0 percentage points<br>
+90% credible interval for B's conversion rate: [12.0%, 16.3%]
+</div>
+
+<h2>Bayesian Optimization (Hyperparameter Tuning)</h2>
+<p>Instead of grid search (try all combinations) or random search, Bayesian optimization builds a probabilistic model of the objective function (accuracy as a function of hyperparameters). It chooses the next hyperparameters to try by balancing <strong>exploration</strong> (try uncertain regions) and <strong>exploitation</strong> (try regions known to be good).</p>
+<p>Tools: Optuna, Hyperopt, scikit-optimize. Typically finds better hyperparameters in fewer iterations than grid/random search.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">In Bayesian A/B testing, what does P(B > A) = 91% mean?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="significant" onclick="check('significant')"> B is significantly better than A at the 5% level</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="prob" onclick="check('prob')"> Given the data, there's a 91% probability that B's true conversion rate is higher than A's — a direct, intuitive probability</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="confidence" onclick="check('confidence')"> We're 91% confident the test is correct</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="effect" onclick="check('effect')"> B has a 91% lift over A</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="05-experimental-design.html">Experimental Design</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="03-confidence-intervals.html">Previous: Confidence Intervals</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='prob'){fb.className='quiz-feedback correct';fb.textContent='Correct! This is the key advantage of Bayesian A/B testing — you get a direct probabilistic statement. "P(B > A) = 91%" is intuitive: there\'s a 91% chance B is better. No arcane p-values or "fail to reject the null."'}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. P(B > A) = 91% is a direct probability that B is better, computed from the posterior distributions. This is the intuitive interpretation that frequentist statistics doesn\'t provide.';}
+}
+</script>
+</body></html>

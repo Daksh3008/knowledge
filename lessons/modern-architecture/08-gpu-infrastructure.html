@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Modern Architecture 8: GPU Infrastructure</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>GPU Infrastructure</h1>
+<p><strong>Modern Architecture 8</strong> — GPU types, memory hierarchy, interconnects (NVLink, InfiniBand), GPU topology, and how they determine training and inference performance.</p>
+<div class="note"><strong>Why this matters:</strong> Senior engineers plan GPU infrastructure. Understanding GPU architecture explains why training a 70B model needs specific hardware configurations and why inference latency varies by GPU type.</div>
+
+<h2>Current GPU Landscape</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">GPU</th><th style="padding:0.4rem;text-align:left;">Memory</th><th style="padding:0.4rem;text-align:left;">Memory BW</th><th style="padding:0.4rem;text-align:left;">Compute (FP16)</th><th style="padding:0.4rem;text-align:left;">Interconnect</th><th style="padding:0.4rem;text-align:left;">Best For</th></tr>
+  <tr><td><strong>A100 80GB</strong></td><td>80 GB HBM2e</td><td>2 TB/s</td><td>312 TFLOPS</td><td>NVLink 600 GB/s</td><td>Training (current workhorse)</td></tr>
+  <tr><td><strong>H100 (Hopper)</strong></td><td>80 GB HBM3</td><td>3.35 TB/s</td><td>989 TFLOPS</td><td>NVLink 900 GB/s</td><td>Training (new standard)</td></tr>
+  <tr><td><strong>H200</strong></td><td>141 GB HBM3e</td><td>4.8 TB/s</td><td>989 TFLOPS</td><td>NVLink 900 GB/s</td><td>Large model inference (141GB = 70B in FP16)</td></tr>
+  <tr><td><strong>B200 (Blackwell)</strong></td><td>192 GB HBM3e</td><td>8 TB/s</td><td>2250 TFLOPS</td><td>NVLink 1.8 TB/s</td><td>Next-gen training/inference</td></tr>
+  <tr><td><strong>L40S</strong></td><td>48 GB GDDR6</td><td>864 GB/s</td><td>183 TFLOPS</td><td>PCIe 4.0</td><td>Inference (cost-effective)</td></tr>
+  <tr><td><strong>RTX 4090</strong></td><td>24 GB GDDR6X</td><td>1 TB/s</td><td>82 TFLOPS</td><td>PCIe 4.0</td><td>Dev machine, small model fine-tuning</td></tr>
+</table>
+
+<h2>Memory Hierarchy & Bottlenecks</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:white;border:1px solid var(--border);border-radius:6px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+SRAM (on-chip): ~20MB @ ~20 TB/s → Attention, small operations<br>
+&nbsp;&nbsp;↓<br>
+HBM (GPU memory): ~80GB @ ~2-4 TB/s → Model weights, KV-cache<br>
+&nbsp;&nbsp;↓<br>
+PCIe / NVLink (inter-GPU): ~50-900 GB/s → Gradient sync, tensor parallelism<br>
+&nbsp;&nbsp;↓<br>
+InfiniBand (inter-node): ~50-400 GB/s → Multi-node training<br>
+&nbsp;&nbsp;↓<br>
+Network (inter-cluster): ~25-100 Gbps → Data loading, checkpointing
+</div>
+<p><strong>The bottleneck is usually memory bandwidth</strong> (HBM speed), not compute (FLOPS). LLM inference is memory-bound — you're moving large weight matrices through limited bandwidth. This is why H200's 4.8 TB/s matters more than its 989 TFLOPS.</p>
+
+<h2>NVLink vs. InfiniBand vs. PCIe</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Interconnect</th><th style="padding:0.4rem;text-align:left;">Bandwidth</th><th style="padding:0.4rem;text-align:left;">Latency</th><th style="padding:0.4rem;text-align:left;">Used For</th></tr>
+  <tr><td><strong>NVLink (GPU-GPU)</strong></td><td>600-900 GB/s</td><td>~1μs</td><td>Tensor parallelism within a node</td></tr>
+  <tr><td><strong>InfiniBand (Node-Node)</strong></td><td>50-400 GB/s (NDR)</td><td>~1-3μs</td><td>Data parallelism across nodes</td></tr>
+  <tr><td><strong>PCIe 4.0/5.0</strong></td><td>32-64 GB/s</td><td>~5-10μs</td><td>GPU-to-CPU, GPU-to-storage</td></tr>
+  <tr><td><strong>Ethernet (TCP/RDMA)</strong></td><td>25-100 Gbps (~3-12 GB/s)</td><td>~50-500μs</td><td>Cluster management, data loading</td></tr>
+</table>
+
+<h2>GPU Topology for Training</h2>
+<p>An 8-GPU DGX node with NVSwitch connects all GPUs at full NVLink bandwidth (any GPU can talk to any other at 600 GB/s). In a multi-node cluster, GPUs within a node use NVLink; GPUs across nodes use InfiniBand. The topology determines optimal parallelism strategy:</p>
+<ul>
+  <li><strong>Tensor parallelism:</strong> Split layers across GPUs in the same NVLink domain (fast).</li>
+  <li><strong>Data/FSDP parallelism:</strong> Split batches across InfiniBand-connected nodes (slower but still fast).</li>
+  <li><strong>Pipeline parallelism:</strong> Split layers across PCIe-connected GPUs (use when others aren't enough).</li>
+</ul>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "You need to serve a 70B model. Which GPU do you choose and why?"<br>
+<strong>A:</strong> A 70B model in FP16 = 140GB — doesn't fit on one A100 (80GB). Options: 1) H200 (141GB) — fits one GPU, no model parallelism. Best latency, lowest complexity. 2) Two A100s with tensor parallelism — each stores half the parameters. Requires NVLink between them. Higher latency (communication overhead) but more available. 3) AWQ 4-bit quantization on one A100 — 70B → ~35GB, fits easily. Small quality loss (~1%). For production, I'd start with H200 for simplicity or quantized A100 for cost.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why is LLM inference considered memory-bandwidth-bound rather than compute-bound?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="compute" onclick="check('compute')"> The compute is much slower than memory</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="weights" onclick="check('weights')"> Each generated token requires loading the full model weights from HBM into compute units — the bottleneck is how fast you can move the weights, not how fast you can compute with them</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="cache" onclick="check('cache')"> The KV-cache takes most of the memory bandwidth</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="network" onclick="check('network')"> Network bandwidth between GPUs is the bottleneck</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="../cloud-mlops/08-distributed-training.html">Distributed Training</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="07-attention-variants.html">Previous: Attention Variants</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='weights'){fb.className='quiz-feedback correct';fb.textContent='Correct! Every generated token needs a forward pass through the entire model, which means loading all model weights from HBM to compute units. For a 70B model at 4-bit = 35GB, that\'s 35GB of data movement per token. HBM bandwidth (~2-4TB/s) is the bottleneck, not compute FLOPS (~300-1000 TFLOPS).';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The bottleneck is loading model weights from memory to compute units for each token. Compute units are idle waiting for data. Higher memory bandwidth directly improves inference speed.';}
+}
+</script>
+</body></html>

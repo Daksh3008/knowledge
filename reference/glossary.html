@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Foundations Glossary</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+
+<h1>AI Foundations Glossary</h1>
+
+<p>Key terms throughout this learning path. Return here whenever you encounter an unfamiliar term.</p>
+
+<h2>Neural Network Fundamentals</h2>
+
+<div class="definition">
+<strong>Neuron</strong> — The basic computational unit. Takes weighted inputs, adds a bias, applies an activation function, produces an output. <a href="../lessons/foundations/01-the-neuron.html">Lesson 1.1</a>
+</div>
+<div class="definition">
+<strong>Perceptron</strong> — The simplest neural network: a single neuron making a binary decision (Rosenblatt, 1957).
+</div>
+<div class="definition">
+<strong>Weight</strong> — A learnable parameter scaling an input. Higher weight = more influence.
+</div>
+<div class="definition">
+<strong>Bias</strong> — A learnable shift parameter. Lets the neuron fire even when all inputs are zero.
+</div>
+<div class="definition">
+<strong>Activation Function</strong> — A non-linear function applied to the weighted sum. Without it, stacked layers collapse to a single layer. Common: ReLU, Sigmoid, Tanh, GELU.
+</div>
+<div class="definition">
+<strong>ReLU</strong> — Rectified Linear Unit: f(x) = max(0, x). The default hidden-layer activation. Avoids vanishing gradients.
+</div>
+<div class="definition">
+<strong>GELU</strong> — Gaussian Error Linear Unit. A smooth approximation of ReLU used in most modern LLMs (GPT, BERT, Llama).
+</div>
+<div class="definition">
+<strong>Sigmoid</strong> — Squashes values to (0, 1). Used in output layers for binary classification.
+</div>
+<div class="definition">
+<strong>Layer</strong> — A collection of neurons receiving the same inputs. "Deep" = many layers.
+</div>
+<div class="definition">
+<strong>Hidden Layer</strong> — Any layer between input and output. Learns intermediate representations.
+</div>
+<div class="definition">
+<strong>Forward Pass</strong> — Propagating input through the network: Input → hidden layers → output.
+</div>
+<div class="definition">
+<strong>Loss Function</strong> — Measures how wrong the output is. Minimized during training. Common: MSE (regression), Cross-Entropy (classification).
+</div>
+<div class="definition">
+<strong>Gradient Descent</strong> — The optimization algorithm: repeatedly adjust weights downhill on the loss landscape.
+</div>
+<div class="definition">
+<strong>Backpropagation</strong> — Computes gradients by applying the chain rule backwards through the network. The algorithm that made deep learning feasible. <a href="../lessons/foundations/04-backpropagation.html">Lesson 1.4</a>
+</div>
+<div class="definition">
+<strong>Learning Rate</strong> — Step size for gradient descent. Too high: diverges. Too low: painfully slow.
+</div>
+<div class="definition">
+<strong>Epoch</strong> — One complete pass through the entire training dataset.
+</div>
+<div class="definition">
+<strong>Overfitting</strong> — Model memorizes training data but fails to generalize. Low train loss, high test loss.
+</div>
+<div class="definition">
+<strong>Underfitting</strong> — Model too simple to capture patterns. High error on both train and test.
+</div>
+<div class="definition">
+<strong>Regularization</strong> — Any technique that reduces overfitting (dropout, L2, data augmentation, early stopping). <a href="../lessons/foundations/05-training-in-practice.html">Lesson 1.5</a>
+</div>
+<div class="definition">
+<strong>Dropout</strong> — Randomly deactivates a fraction of neurons per batch. Forces the network to learn redundant features.
+</div>
+
+<h3>Deeper: Initialization & Normalization</h3>
+
+<div class="definition">
+<strong>Xavier/Glorot Initialization</strong> — Weight init for tanh/sigmoid activations. Keeps activation variance constant across layers. W ~ Uniform(±√(6/(fan_in+fan_out))).
+</div>
+<div class="definition">
+<strong>He Initialization</strong> — Weight init for ReLU activations. Doubles the variance to compensate for ReLU zeroing half the neurons. W ~ Normal(0, √(2/fan_in)).
+</div>
+<div class="definition">
+<strong>Batch Normalization (BatchNorm)</strong> — Normalize each feature across the batch. Stabilizes training for CNNs. Less effective for transformers.
+</div>
+<div class="definition">
+<strong>Layer Normalization (LayerNorm)</strong> — Normalize each sample across its features. The standard for transformers — independent of batch size and stable for sequences.
+</div>
+
+<h3>Deeper: Optimizers</h3>
+
+<div class="definition">
+<strong>SGD</strong> — Stochastic Gradient Descent. Plain gradient descent with one LR for all parameters.
+</div>
+<div class="definition">
+<strong>Momentum</strong> — Accumulates gradient velocity to smooth oscillations and accelerate in consistent directions.
+</div>
+<div class="definition">
+<strong>Adam</strong> — Combines Momentum + RMSProp. Adaptive learning rate per parameter. The default for most deep learning. <a href="../lessons/foundations/07-optimizers.html">Lesson 1.7</a>
+</div>
+<div class="definition">
+<strong>AdamW</strong> — Adam with decoupled weight decay. Fixes a subtle interaction between Adam's adaptive LR and L2 regularization. The standard for transformer/LLM training.
+</div>
+<div class="definition">
+<strong>Learning Rate Schedule</strong> — How the LR changes over training. Common: cosine decay, linear warmup, constant + cooldown.
+</div>
+
+<h2>Modern Architecture (Transformers)</h2>
+
+<div class="definition">
+<strong>Transformer</strong> — Architecture powering all modern LLMs. Key innovation: self-attention mechanism. Introduced in "Attention Is All You Need" (Vaswani et al., 2017). <a href="../lessons/modern-architecture/03-the-transformer.html">Lesson 2.3</a>
+</div>
+<div class="definition">
+<strong>Attention</strong> — Each token learns which other tokens to "look at" by computing Query-Key-Value scores across the sequence.
+</div>
+<div class="definition">
+<strong>Self-Attention</strong> — Attention where Q, K, V all come from the same sequence (tokens attending to each other).
+</div>
+<div class="definition">
+<strong>Multi-Head Attention</strong> — Multiple parallel attention mechanisms, each learning different relationship types (syntax, coreference, location).
+</div>
+<div class="definition">
+<strong>QKV (Query-Key-Value)</strong> — Q = "what am I looking for?" K = "what do I contain?" V = "what do I offer?" The three projections in every attention layer.
+</div>
+<div class="definition">
+<strong>Causal Mask</strong> — Triangular mask preventing tokens from attending to future tokens. Makes decoder-only models autoregressive.
+</div>
+<div class="definition">
+<strong>Encoder-Decoder</strong> — Original transformer architecture. Encoder reads input bidirectionally; decoder generates output. Used by T5, BART.
+</div>
+<div class="definition">
+<strong>Decoder-Only</strong> — The dominant architecture (GPT, Llama, Claude, Gemini). Causal masking allows parallel training and autoregressive generation.
+</div>
+<div class="definition">
+<strong>Token</strong> — A unit of text (word fragment) processed by the LLM. "Hello" ≈ 1 token; "unbelievable" ≈ 3 tokens.
+</div>
+<div class="definition">
+<strong>Embedding</strong> — A dense vector representing a token's meaning. Similar tokens cluster together. Learned during training. <a href="../lessons/modern-architecture/01-representing-meaning.html">Lesson 2.1</a>
+</div>
+<div class="definition">
+<strong>RNN</strong> — Recurrent Neural Network. Processes sequences by updating a hidden state at each step. Suffers from vanishing gradients and sequential bottleneck. <a href="../lessons/modern-architecture/02-why-we-needed-the-transformer.html">Lesson 2.2</a>
+</div>
+<div class="definition">
+<strong>LSTM</strong> — Long Short-Term Memory. RNN with gating mechanism (forget, input, output) to mitigate vanishing gradients. State of the art 2014-2017.
+</div>
+<div class="definition">
+<strong>Vanishing Gradient</strong> — Gradients shrink exponentially as they backpropagate through time/ depth. Killed simple RNNs and motivates residual connections.
+</div>
+<div class="definition">
+<strong>Residual Connection (Skip Connection)</strong> — Adds the layer's input to its output. Lets gradients flow directly through deep networks, bypassing attention/FFN layers.
+</div>
+<div class="definition">
+<strong>Feed-Forward Network (FFN)</strong> — The MLP sub-layer in each transformer block. Typically: up-project → activation → down-project. Where most parameters live.
+</div>
+
+<h3>Deeper: Inference Optimization</h3>
+
+<div class="definition">
+<strong>KV-Cache</strong> — Stores Key and Value vectors from previous tokens to avoid recomputing them at each generation step. Makes inference O(n) per step instead of O(n²). <a href="../lessons/modern-architecture/04-kv-cache-and-inference.html">Lesson 2.4</a>
+</div>
+<div class="definition">
+<strong>Grouped-Query Attention (GQA)</strong> — Shares KV heads across groups of query heads. Reduces KV-cache size while preserving quality. Used by Llama 2/3.
+</div>
+<div class="definition">
+<strong>Multi-Query Attention (MQA)</strong> — All query heads share one KV head. 10× cache reduction, small quality loss.
+</div>
+<div class="definition">
+<strong>Speculative Decoding</strong> — Uses a fast draft model to propose K tokens, verifies them in parallel with the target model. 2-3× speedup with zero quality loss.
+</div>
+<div class="definition">
+<strong>PagedAttention (vLLM)</strong> — Manages KV-cache like virtual memory pages. Eliminates fragmentation, enables efficient batching.
+</div>
+
+<h3>Deeper: Positional Encoding</h3>
+
+<div class="definition">
+<strong>Positional Encoding</strong> — Injects order information into token representations since attention is permutation-invariant. <a href="../lessons/modern-architecture/05-positional-encoding.html">Lesson 2.5</a>
+</div>
+<div class="definition">
+<strong>Sinusoidal PE</strong> — Fixed sine/cosine waves of different frequencies added to each position. Used in the original transformer.
+</div>
+<div class="definition">
+<strong>RoPE (Rotary Position Embedding)</strong> — Rotates Q/K vectors by an angle proportional to position. Captures relative position. The standard for modern LLMs (Llama, Mistral, GPT-4).
+</div>
+<div class="definition">
+<strong>ALiBi</strong> — Adds a position-dependent bias to attention scores. No learned parameters. Good for extrapolation to longer sequences.
+</div>
+<div class="definition">
+<strong>NTK-aware Scaling</strong> — Context window extension technique. Scales different RoPE frequency bands differently — high frequencies (local) change less than low frequencies (global).
+</div>
+
+<h3>Deeper: Scaling & Efficiency</h3>
+
+<div class="definition">
+<strong>Mixture of Experts (MoE)</strong> — Splits FFN layers into multiple "expert" sub-networks. Each token activates only a subset (e.g., 2 of 8). Enables trillion-parameter models at reasonable compute. <a href="../lessons/modern-architecture/06-mixture-of-experts.html">Lesson 2.6</a>
+</div>
+<div class="definition">
+<strong>Router</strong> — A tiny learned network in MoE that decides which expert(s) each token should use.
+</div>
+<div class="definition">
+<strong>Load Balancing Loss</strong> — Auxiliary loss in MoE that prevents all tokens from choosing the same expert. Ensures all experts are trained.
+</div>
+
+<h2>LLMs: Training & Usage</h2>
+
+<div class="definition">
+<strong>LLM</strong> — Large Language Model. A transformer trained on massive text to predict the next token. Examples: GPT-4, Claude, Gemini, Llama.
+</div>
+<div class="definition">
+<strong>Pre-training</strong> — First phase: predict the next token on internet-scale data. The model learns language, facts, and reasoning from this single objective. <a href="../lessons/llms/01-how-llms-are-built.html">Lesson 3.1</a>
+</div>
+<div class="definition">
+<strong>Scaling Laws</strong> — Performance improves predictably with more parameters and data (log-log linear). Chinchilla optimal: ~20 tokens per parameter.
+</div>
+<div class="definition">
+<strong>Fine-tuning</strong> — Second phase: train the pre-trained model on high-quality instruction-response pairs to teach instruction following.
+</div>
+<div class="definition">
+<strong>RLHF</strong> — Reinforcement Learning from Human Feedback. Aligns the model with human preferences (safety, helpfulness, honesty).
+</div>
+<div class="definition">
+<strong>Reward Model</strong> — A separate model trained to predict human preferences. Used during RLHF to score the LLM's outputs.
+</div>
+<div class="definition">
+<strong>PPO</strong> — Proximal Policy Optimization. The RL algorithm used in RLHF to update the LLM while staying close to the original model.
+</div>
+<div class="definition">
+<strong>Tokenization</strong> — Converting text into token IDs using Byte-Pair Encoding (BPE). Common words = 1 token, rare words = multiple tokens. <a href="../lessons/llms/02-using-llms.html">Lesson 3.2</a>
+</div>
+<div class="definition">
+<strong>Temperature</strong> — Controls randomness in generation. Low (0-0.3): deterministic, factual. High (0.7-1.5): creative, diverse.
+</div>
+<div class="definition">
+<strong>Top-p (Nucleus Sampling)</strong> — Only sample from tokens whose cumulative probability reaches p. Cuts off the unlikely tail.
+</div>
+<div class="definition">
+<strong>Top-k</strong> — Only consider the k most likely tokens. Simpler than top-p, less adaptive.
+</div>
+<div class="definition">
+<strong>System Prompt</strong> — A foundational instruction setting the model's role and behavior. Separate from user messages.
+</div>
+<div class="definition">
+<strong>Few-Shot Prompting</strong> — Providing examples of the desired input → output pattern in the prompt.
+</div>
+<div class="definition">
+<strong>Chain-of-Thought (CoT)</strong> — Asking the model to reason step by step. Allocates more computation to reasoning, significantly improving accuracy.
+</div>
+<div class="definition">
+<strong>RAG</strong> — Retrieval Augmented Generation. Retrieves relevant documents and injects them as context. Keeps knowledge fresh without retraining. <a href="../lessons/llms/03-rag.html">Lesson 3.3</a>
+</div>
+<div class="definition">
+<strong>Chunking</strong> — Splitting documents into pieces (256-1024 tokens) for RAG. Strategy (semantic vs fixed-length) significantly impacts retrieval quality.
+</div>
+<div class="definition">
+<strong>Vector Search</strong> — Finding nearest neighbors in embedding space using cosine similarity. Typically uses ANN algorithms (HNSW, IVF).
+</div>
+<div class="definition">
+<strong>Hybrid Search</strong> — Combines vector search (semantic) with keyword search/BM25 (exact match). Catches both semantic similarity and term matching.
+</div>
+<div class="definition">
+<strong>Reranking</strong> — After initial retrieval, a cross-encoder model re-scores chunks by relevance. Adds ~100ms but significantly improves quality.
+</div>
+<div class="definition">
+<strong>Hallucination</strong> — LLM generates plausible-sounding false information. A fundamental challenge of next-token prediction.
+</div>
+
+<h3>Deeper: Fine-Tuning</h3>
+
+<div class="definition">
+<strong>LoRA</strong> — Low-Rank Adaptation. Fine-tunes by learning low-rank weight updates (BA where r ≪ d). 100-1000× fewer trainable params, ~95% of full fine-tuning quality. <a href="../lessons/llms/04-lora-fine-tuning.html">Lesson 3.4</a>
+</div>
+<div class="definition">
+<strong>QLoRA</strong> — LoRA + 4-bit quantization of base model. Fine-tunes a 70B model on a single 48GB GPU. Combines NormalFloat quantization with LoRA adapters.
+</div>
+<div class="definition">
+<strong>Quantization</strong> — Reducing precision of model weights (16-bit → 8-bit → 4-bit). Reduces memory and speeds up inference with minimal quality loss.
+</div>
+<div class="definition">
+<strong>Catastrophic Forgetting</strong> — When fine-tuning on a new task overwrites knowledge from pre-training. Mitigated by LoRA (which preserves original weights).
+
+<h3>Deeper: Security</h3>
+
+<div class="definition">
+<strong>Prompt Injection</strong> — Input that overrides the LLM's instructions. Direct: user bypasses system prompt. Indirect: malicious content in retrieved documents. <a href="../lessons/llms/05-prompt-injection-and-security.html">Lesson 3.5</a>
+</div>
+<div class="definition">
+<strong>Jailbreaking</strong> — Bypassing safety guardrails via clever prompts (roleplay, hypotheticals, encoding tricks).
+</div>
+<div class="definition">
+<strong>Guardrails</strong> — Separate systems that check inputs and outputs for safety, PII, format compliance, and quality.
+
+<h3>Deeper: Structured Output</h3>
+
+<div class="definition">
+<strong>Structured Output</strong> — Making LLMs output valid JSON matching a schema. Three approaches: prompt-based, constrained decoding, function calling. <a href="../lessons/llms/06-structured-output.html">Lesson 3.6</a>
+</div>
+<div class="definition">
+<strong>Constrained Decoding</strong> — Masks invalid tokens during generation to guarantee schema-compliant output. Tools: outlines, jsonformer.
+</div>
+<div class="definition">
+<strong>Function Calling</strong> — Native model capability to output structured tool requests. Passed as API parameter, not part of the prompt.
+</div>
+</div>
+
+<h2>Agents & Production</h2>
+
+<div class="definition">
+<strong>Agent</strong> — An LLM with access to tools and a reasoning loop. Model → tool call → observation → model → ... → answer. <a href="../lessons/agents-production/01-agents.html">Lesson 4.1</a>
+</div>
+<div class="definition">
+<strong>ReAct</strong> — Reasoning + Acting. The standard agent framework: Thought → Action → Observation → repeat.
+</div>
+<div class="definition">
+<strong>Tool Calling</strong> — The LLM outputs a structured request (tool name + arguments) which the runtime intercepts and executes.
+</div>
+<div class="definition">
+<strong>Plan-and-Execute</strong> — Agent pattern that generates a global plan first, then executes step-by-step. Prevents reactive loops. <a href="../lessons/agents-production/04-advanced-agent-patterns.html">Lesson 4.4</a>
+</div>
+<div class="definition">
+<strong>Reflection (Self-Critique)</strong> — Agent reviews its own output for flaws and iterates. Catches hallucinations and reasoning gaps.
+</div>
+<div class="definition">
+<strong>Human-in-the-Loop (HITL)</strong> — Agent pauses before high-stakes actions and requests human approval. Critical for production.
+</div>
+<div class="definition">
+<strong>Multi-Agent System</strong> — Multiple specialized agents coordinated by a supervisor. Each agent has narrow tools and context.
+</div>
+<div class="definition">
+<strong>Evaluation (Eval)</strong> — Measuring LLM quality. Three levels: model benchmarks (MMLU), task-specific eval sets, production monitoring. <a href="../lessons/agents-production/02-evaluation.html">Lesson 4.2</a>
+</div>
+<div class="definition">
+<strong>LLM-as-Judge</strong> — Using a strong LLM (e.g., GPT-4) to rate outputs against criteria. 80-90% correlation with human judgment.
+</div>
+<div class="definition">
+<strong>MMLU</strong> — Massive Multitask Language Understanding. A benchmark testing knowledge across 57 subjects. One of the most widely reported model metrics.
+</div>
+<div class="definition">
+<strong>HumanEval</strong> — Benchmark for code generation. Tests functional correctness of generated code.
+</div>
+<div class="definition">
+<strong>Semantic Caching</strong> — Caching LLM responses based on embedding similarity. Catches semantically similar queries, not just exact matches. <a href="../lessons/agents-production/03-system-design-for-ai.html">Lesson 4.3</a>
+</div>
+<div class="definition">
+<strong>Model Router</strong> — Routes simple queries to cheap/fast models and complex queries to frontier models. 5-10× cost savings.
+</div>
+<div class="definition">
+<strong>KV-Cache for Serving</strong> — (See Modern Architecture) — The primary memory bottleneck for serving many concurrent users. GQA and PagedAttention are the main mitigations.
+</div>
+<div class="definition">
+<strong>Observability</strong> — Tracing prompts, responses, latency, cost, retrieval, and tool calls across every request. <a href="../lessons/agents-production/05-llm-observability.html">Lesson 4.5</a>
+</div>
+<div class="definition">
+<strong>LangFuse / LangSmith</strong> — LLM observability platforms. Provide tracing, prompt management, cost tracking, and evaluation.
+</div>
+
+<h2>LangChain Framework</h2>
+
+<div class="definition">
+<strong>LangChain</strong> — Python/JS framework for building LLM applications. v1.x centers on <code>create_agent</code>, middleware, content blocks. <a href="../lessons/langchain/01-welcome-to-langchain.html">Overview</a>
+</div>
+<div class="definition">
+<strong><code>create_agent</code></strong> — Central function in LangChain v1.x. One-call agent creation with model, tools, and system prompt.
+</div>
+<div class="definition">
+<strong>Middleware</strong> — Hooks into the agent loop at specific points (before model, after model, around tool calls). The customization mechanism.
+</div>
+<div class="definition">
+<strong>Content Blocks</strong> — Provider-agnostic format for LLM message content (text, reasoning, tool calls, images).
+</div>
+
+<div class="footer">
+  <p><a href="../lessons/index.html">Curriculum Index</a> · <a href="../lessons/foundations/01-the-neuron.html">Start Learning</a></p>
+</div>
+
+</body>
+</html>

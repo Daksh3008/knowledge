@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Cloud & MLOps 6: Experiment Tracking</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Experiment Tracking</h1>
+<p><strong>Cloud & MLOps 6</strong> — How to track, compare, and manage ML experiments: MLflow, Weights & Biases, and building a culture of reproducible experimentation.</p>
+<div class="note"><strong>Why this matters:</strong> Without experiment tracking, you can't answer: "Which hyperparameters produced our best model?" "What was the accuracy 3 weeks ago?" "Which experiment used this dataset?" This is the #1 MLOps practice.</div>
+
+<h2>What to Track Per Experiment</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Category</th><th style="padding:0.4rem;text-align:left;">Examples</th></tr>
+  <tr><td><strong>Hyperparameters</strong></td><td>learning_rate, batch_size, n_layers, dropout, optimizer, model_architecture</td></tr>
+  <tr><td><strong>Metrics</strong></td><td>train_loss, val_loss, accuracy, F1, AUC, precision, recall, perplexity</td></tr>
+  <tr><td><strong>Artifacts</strong></td><td>model weights, tokenizer, training/test datasets, feature config</td></tr>
+  <tr><td><strong>Environment</strong></td><td>Python version, packages (requirements.txt), CUDA version, GPU type</td></tr>
+  <tr><td><strong>Code state</strong></td><td>Git commit hash, branch name, diff from main (uncommitted changes)</td></tr>
+  <tr><td><strong>Data info</strong></td><td>Dataset hash, row count, feature list, train/test split random seed</td></tr>
+</table>
+
+<h2>MLflow</h2>
+<p>The most widely used experiment tracker. Core features:</p>
+<ul>
+  <li><strong>Tracking:</strong> Log params, metrics, artifacts per run. Compare runs in UI.</li>
+  <li><strong>Projects:</strong> Package ML code with Conda/Docker for reproducibility.</li>
+  <li><strong>Model Registry:</strong> Version, stage (staging/production/archived), and deploy models.</li>
+  <li><strong>Model Serving:</strong> Deploy MLflow models as REST APIs.</li>
+</ul>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+import mlflow<br>
+mlflow.set_experiment("fraud-detection-v3")<br><br>
+with mlflow.start_run():<br>
+&nbsp;&nbsp;mlflow.log_param("learning_rate", 0.001)<br>
+&nbsp;&nbsp;mlflow.log_param("model_type", "xgboost")<br>
+&nbsp;&nbsp;mlflow.log_metric("val_auc", 0.943)<br>
+&nbsp;&nbsp;mlflow.log_artifact("model.pkl")<br>
+&nbsp;&nbsp;mlflow.log_artifact("confusion_matrix.png")<br>
+&nbsp;&nbsp;mlflow.set_tag("git_commit", "abc123")
+</div>
+
+<h2>Weights & Biases (W&B)</h2>
+<p>W&B is the more polished alternative to MLflow. Key advantages:</p>
+<ul>
+  <li><strong>Real-time charts:</strong> See training curves update live (not after the run completes)</li>
+  <li><strong>Hyperparameter sweeps:</strong> Built-in bayesian/grid/random search</li>
+  <li><strong>Report sharing:</strong> Create dashboards and share with non-technical stakeholders</li>
+  <li><strong>Dataset/Model versioning:</strong> Track data and model lineage</li>
+  <li><strong>LLM monitoring:</strong> Trace prompts, responses, and costs (W&B Prompts)</li>
+</ul>
+
+<h2>Building a Culture of Experimentation</h2>
+<ul>
+  <li><strong>Every run is logged:</strong> Even failed experiments. A failed run with params logged is more valuable than a successful run without.</li>
+  <li><strong>One experiment per hypothesis:</strong> Change one thing at a time. If you change LR AND batch size, you don't know which caused the improvement.</li>
+  <li><strong>Track negative results:</strong> "We tried X and it didn't work" is valuable knowledge. Document it.</li>
+  <li><strong>Reproducibility checklist:</strong> Random seed fixed? Code versioned? Data versioned? Environment captured?</li>
+</ul>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">An experiment produced AUC=0.94. Three weeks later, nobody can reproduce it. What was likely missing from the tracking?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="metric" onclick="check('metric')"> The AUC metric</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="seed" onclick="check('seed')"> The random seed was not fixed — or the data version / git commit / environment were not captured</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="hardware" onclick="check('hardware')"> The GPU type</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="time" onclick="check('time')"> The training time</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="07-cicd-for-ml.html">CI/CD for ML</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="05-docker-and-k8s-for-ml.html">Previous: Docker & K8s</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='seed'){fb.className='quiz-feedback correct';fb.textContent='Correct! The most common reproducibility failure: no fixed random seed (data split order), uncommitted code changes, or a different data version. Track: seed, git commit + diff, data hash, and full environment (requirements.txt or container image).'}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Most reproducibility failures come from unfixed seeds, uncommitted code, different data versions, or environment differences. Fix the seed, version everything.';}
+}
+</script>
+</body></html>

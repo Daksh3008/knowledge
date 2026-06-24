@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Data Engineering 6: Data Quality & Lineage</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Data Quality &amp; Lineage</h1>
+<p><strong>Data Engineering 6</strong> — Ensuring trustworthy data for ML: validation frameworks, data contracts, lineage tracking, and the tools that maintain data reliability.</p>
+<div class="note"><strong>Why this matters:</strong> Bad data = bad models. Senior engineers build systems that catch data issues before they reach training or inference pipelines. Data quality is the #1 cause of ML production failures.</div>
+
+<h2>Data Quality Dimensions</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Dimension</th><th style="padding:0.4rem;text-align:left;">What It Checks</th><th style="padding:0.4rem;text-align:left;">Example</th></tr>
+  <tr><td><strong>Completeness</strong></td><td>No missing values in critical fields</td><td>user_id is never null</td></tr>
+  <tr><td><strong>Uniqueness</strong></td><td>No duplicate records</td><td>Each order_id appears exactly once</td></tr>
+  <tr><td><strong>Validity</strong></td><td>Values match expected format/range</td><td>age between 0 and 120, email matches regex</td></tr>
+  <tr><td><strong>Consistency</strong></td><td>Related fields agree with each other</td><td>order_date <= ship_date, country matches region</td></tr>
+  <tr><td><strong>Timeliness</strong></td><td>Data arrives within expected latency</td><td>Batch data arrives by 6 AM daily</td></tr>
+  <tr><td><strong>Freshness</strong></td><td>Data used for training is current enough</td><td>Training data includes data from last 30 days</td></tr>
+</table>
+
+<h2>Great Expectations</h2>
+<p>Define <strong>expectations</strong> (data tests) as code:</p>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+import great_expectations as ge<br>
+df = ge.read_csv("orders.csv")<br><br>
+df.expect_column_values_to_not_be_null("order_id")<br>
+df.expect_column_values_to_be_between("amount", 0, 10000)<br>
+df.expect_column_median_to_be_between("amount", 20, 100)<br>
+df.expect_table_row_count_to_be_between(1000, 1000000)
+</div>
+<p>Run expectations in CI (on sample data), in staging (on full data), and in production (on every new batch). Failed expectations → stop pipeline, alert owner, create ticket.</p>
+
+<h2>Data Contracts</h2>
+<p>A <strong>data contract</strong> is an agreement between data producers (source systems) and data consumers (ML pipelines) about the shape and quality of data:</p>
+<ul>
+  <li><strong>Schema:</strong> Field names, types, nullability, constraints</li>
+  <li><strong>SLAs:</strong> Freshness (data arrives by 6 AM daily), completeness (>99.9%), latency (<5 min for streaming)</li>
+  <li><strong>Topic/table ownership:</strong> Who to contact when expectations fail</li>
+  <li><strong>Backward compatibility:</strong> How schema changes are communicated and deployed</li>
+</ul>
+
+<h2>Data Lineage</h2>
+<p>Lineage tracks the <strong>data pipeline</strong> from source → transformation → feature → model → prediction:</p>
+<ul>
+  <li><strong>Why it matters for debugging:</strong> "Why did the model predict X?" → trace back to see which features and source data influenced it</li>
+  <li><strong>Why it matters for retraining:</strong> "Which training datasets included this bad data?" → identify which models need retraining</li>
+  <li><strong>Why it matters for compliance:</strong> "Answer questions about data provenance" → required for regulated industries</li>
+</ul>
+<p>Tools: <strong>Marquez</strong> (open-source), <strong>DataHub</strong> (metadata platform), <strong>dbt</strong> (built-in lineage for SQL transformations).</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">A model's accuracy drops suddenly. You suspect a data issue. Data lineage helps you do what?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="fix" onclick="check('fix')"> Automatically fix the data</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="trace" onclick="check('trace')"> Trace which source data feeds into the model's features — find the upstream source of the bad data and identify which other models are affected</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="prevent" onclick="check('prevent')"> Prevent the accuracy drop from happening</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="rollback" onclick="check('rollback')"> Roll back the model to the previous version</label>
+</form>
+
+<div class="footer">
+  <p>Topic complete. → <a href="../statistics-experimentation/01-hypothesis-testing.html">Next: Statistics &amp; Experimentation</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="05-data-warehousing-and-lakehouses.html">Previous: Warehousing</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='trace'){fb.className='quiz-feedback correct';fb.textContent='Correct! Lineage lets you trace which source tables, transformations, and feature pipelines contribute to a model. When accuracy drops, you can identify the root cause (a bad source table, a broken transformation) and assess blast radius (which other models use the same data).';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Lineage helps you trace the data pipeline backwards from the model to its sources, so you can identify which source data or transformation caused the accuracy drop and which other models are affected.';}
+}
+</script>
+</body></html>

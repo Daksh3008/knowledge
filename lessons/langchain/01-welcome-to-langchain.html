@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 1: Welcome to LangChain</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body>
+
+<h1>Welcome to LangChain</h1>
+
+<p><strong>Lesson 1 of ?</strong> — A bird's-eye view of LangChain: what it is, why it exists, and how it evolved from v0.1 to today (v1.3.0).</p>
+
+<div class="note">
+<strong>What you'll get from this lesson:</strong> A mental map of the entire LangChain landscape. After this, you'll understand <em>why</em> each version happened — which makes learning the details much easier.
+</div>
+
+<h2>What problem does LangChain solve?</h2>
+
+<p>LLMs (Large Language Models) like GPT-4, Claude, or Gemini are incredibly powerful — but they're just stateless text generators. To build a useful application, you need to:</p>
+
+<ul>
+  <li><strong>Prompt engineer</strong>: Craft the right inputs to get useful outputs</li>
+  <li><strong>Chain calls</strong>: Make multiple LLM calls where output of one feeds into another</li>
+  <li><strong>Provide context</strong>: Feed in relevant documents (RAG — Retrieval Augmented Generation)</li>
+  <li><strong>Give tools</strong>: Let the LLM search the web, do math, call APIs</li>
+  <li><strong>Manage state</strong>: Remember conversation history, track long-running tasks</li>
+</ul>
+
+<p><strong>LangChain is a framework that provides all of this in a unified, composable way.</strong></p>
+
+<div class="definition">
+<strong>LangChain</strong>: A Python (and JS/TS) framework for building applications powered by large language models. It provides standard interfaces for LLMs, prompts, tools, memory, and agents.
+</div>
+
+<h2>The Big Picture: Packages in the Ecosystem</h2>
+
+<p>Today (v1.3.0), here's how the ecosystem is organized:</p>
+
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background: var(--accent); color:white;">
+    <th style="padding:0.5rem; text-align:left;">Package</th>
+    <th style="padding:0.5rem; text-align:left;">Purpose</th>
+  </tr>
+  <tr style="border-bottom:1px solid var(--border);">
+    <td style="padding:0.5rem;"><code>langchain</code></td>
+    <td style="padding:0.5rem;">Core framework: <code>create_agent</code>, middleware, tools, messages, model init</td>
+  </tr>
+  <tr style="border-bottom:1px solid var(--border);">
+    <td style="padding:0.5rem;"><code>langchain-core</code></td>
+    <td style="padding:0.5rem;">Base abstractions: <code>BaseChatModel</code>, <code>BaseTool</code>, <code>BaseMessage</code></td>
+  </tr>
+  <tr style="border-bottom:1px solid var(--border);">
+    <td style="padding:0.5rem;"><code>langgraph</code></td>
+    <td style="padding:0.5rem;">Graph-based state machines for building agents and multi-step workflows</td>
+  </tr>
+  <tr style="border-bottom:1px solid var(--border);">
+    <td style="padding:0.5rem;"><code>langchain-classic</code></td>
+    <td style="padding:0.5rem;">Legacy chains, retrievers, hub — moved here in v1.0</td>
+  </tr>
+  <tr>
+    <td style="padding:0.5rem;"><code>langchain-{provider}</code></td>
+    <td style="padding:0.5rem;">Integration packages: <code>langchain-openai</code>, <code>langchain-anthropic</code>, etc.</td>
+  </tr>
+</table>
+
+<h2>The Evolution: v0.1 to v1.3</h2>
+
+<div class="timeline">
+
+  <div class="timeline-item">
+    <div class="timeline-date">Early 2023</div>
+    <div><span class="timeline-version">v0.1</span> <span class="tag tag-blue">original</span></div>
+    <p><strong>Chains era.</strong> The original release. Core primitives: <code>LLMChain</code>, <code>PromptTemplate</code>, simple tools, <code>SimpleSequentialChain</code>. Everything was a "chain" — a linear sequence of LLM calls. <strong>Good for:</strong> simple Q&A, summarization. <strong>Pain point:</strong> hard to express branching, looping, or anything non-linear.</p>
+  </div>
+
+  <div class="timeline-item">
+    <div class="timeline-date">Mid 2023</div>
+    <div><span class="timeline-version">v0.2</span> <span class="tag tag-orange">LCEL</span></div>
+    <p><strong>Expression Language era.</strong> LangChain Expression Language (LCEL) introduced a <code>|</code> pipe syntax for composing chains. The <code>Runnable</code> interface unified everything: <code>RunnableSequence</code>, <code>RunnableParallel</code>, <code>RunnablePassthrough</code>. Streaming support arrived. <strong>Good for:</strong> composable, streaming pipelines. <strong>Pain point:</strong> still built around chains, not agents.</p>
+  </div>
+
+  <div class="timeline-item">
+    <div class="timeline-date">2024</div>
+    <div><span class="timeline-version">v0.3</span> <span class="tag tag-green">LangGraph</span></div>
+    <p><strong>Graph era.</strong> LangGraph split into its own package. Agents became first-class via <code>create_react_agent</code>. State graphs, cycles, conditional edges — you could now build loops (agent calls model → model calls tool → result feeds back). Persistence (checkpointing), streaming, and human-in-the-loop arrived. <strong>Good for:</strong> real agents. <strong>Pain point:</strong> two frameworks to learn (LCEL + LangGraph), import paths were messy.</p>
+  </div>
+
+  <div class="timeline-item">
+    <div class="timeline-date">Oct 2025</div>
+    <div><span class="timeline-version">v1.0</span> <span class="tag tag-blue">major rewrite</span></div>
+    <p><strong>Agents era (modern).</strong> Massive simplification: <code>create_agent</code> replaced <code>create_react_agent</code>. Middleware system introduced for hooks (before agent, before model, after model, wrap tool call). Standard content blocks (<code>content_blocks</code>) for provider-agnostic access to reasoning, tool calls, etc. Legacy code moved to <code>langchain-classic</code>. The namespace was reduced from ~50 modules to 5.</p>
+  </div>
+
+  <div class="timeline-item">
+    <div class="timeline-date">Nov 2025</div>
+    <div><span class="timeline-version">v1.1</span> <span class="tag tag-orange">profiles</span></div>
+    <p>Model profiles (capabilities per model). Summarization middleware. <code>ProviderStrategy</code> for structured output. <code>SystemMessage</code> support in <code>create_agent</code>. Model retry middleware. Content moderation middleware.</p>
+  </div>
+
+  <div class="timeline-item">
+    <div class="timeline-date">Dec 2025</div>
+    <div><span class="timeline-version">v1.2</span> <span class="tag tag-orange">tool extras</span></div>
+    <p>Provider-specific tool parameters via <code>extras</code>. Strict schema adherence for structured output.</p>
+  </div>
+
+  <div class="timeline-item">
+    <div class="timeline-date">May 2026</div>
+    <div><span class="timeline-version">v1.3</span> <span class="tag tag-green">current</span></div>
+    <p>v3 event streaming API. <code>deepagents</code> v0.6 (experimental subagents with code execution, <code>DeltaChannel</code> for efficient checkpoints, <code>ContextHubBackend</code>).</p>
+  </div>
+
+</div>
+
+<h2>Why learn the history?</h2>
+
+<ul>
+  <li><strong>Tutorials are out of date.</strong> Many blog posts and StackOverflow answers reference v0.x APIs. You need to recognize old patterns to translate them.</li>
+  <li><strong>Understanding why</strong> v1 simplified to <code>create_agent</code> + middleware helps you reason about when to use which tool.</li>
+  <li><strong>Codebases are mixed.</strong> You'll encounter v0.2 LCEL pipelines, v0.3 LangGraph agents, and v1.0+ code — sometimes in the same project.</li>
+  <li><strong>Interviews.</strong> LangChain's evolution mirrors the industry's shift from "chains" to "agents" — a common interview topic.</li>
+</ul>
+
+<h2>The core mental model (v1.x)</h2>
+
+<p>In modern LangChain, everything revoles around three ideas:</p>
+
+<ol>
+  <li><strong><code>create_agent</code></strong> — one function to create an agent: give it a model, tools, and a system prompt, and it handles the loop (model → tool → model → tool → ... done)</li>
+  <li><strong>Middleware</strong> — hooks into that loop: before/after the model call, around tool calls, at agent start/end. This is how you customize behavior (PII redaction, summarization, human approval)</li>
+  <li><strong>Content blocks</strong> — a standard way to access LLM outputs (text, reasoning, tool calls, images) regardless of which provider you're using</li>
+</ol>
+
+<div class="note">
+<strong>Note:</strong> The curriculum has expanded significantly beyond LangChain. Start with <a href="../foundations/01-the-neuron.html">Foundations 1: The Neuron</a> to build foundations, then return here when you're ready to build with LangChain.
+</div>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What was the key architectural shift from LangChain v0.x to v1.x, and why?"</p>
+<p><strong>A:</strong> The shift was from chains to agents. v0.x was built around chains — fixed sequences of LLM calls (LCEL pipeline). v1.x centers on <code>create_agent</code> — a single function that creates an agent loop with tool calling, middleware, and content blocks. This mirrors the industry's realization that most real applications need agents (dynamic decision-making) rather than chains (fixed workflows). v1 also massively simplified the namespace from ~50 modules to 5 core ones, moving legacy chains to <code>langchain-classic</code>.</p>
+
+<h2>Further Reading</h2>
+
+<ul>
+  <li><a href="https://docs.langchain.com/oss/python/releases/changelog">Official Changelog</a> — full version history</li>
+  <li><a href="https://docs.langchain.com/oss/python/releases/langchain-v1">LangChain v1 Release Notes</a></li>
+  <li><a href="https://docs.langchain.com/oss/python/migrate/langchain-v1">v1 Migration Guide</a></li>
+  <li><a href="https://blog.langchain.com/langchain-langchain-1-0-alpha-releases/">LangChain 1.0 announcement</a></li>
+</ul>
+
+<div class="footer">
+  <p>Have questions? Ask your agent (me!) — I can elaborate on anything that's unclear.</p>
+  <p>Lesson 1 of 15 — <a href="../../reference/glossary.html">Glossary</a> · <a href="../foundations/01-the-neuron.html">Next: The Neuron</a></p>
+</div>
+
+</body>
+</html>

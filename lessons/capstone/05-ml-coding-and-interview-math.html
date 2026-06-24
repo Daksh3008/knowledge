@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Capstone 5: ML Coding & Interview Math</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>ML Coding &amp; Interview Math</h1>
+<p><strong>Capstone 5</strong> — The coding and math questions that appear in ML interviews: implementing algorithms from scratch, probability puzzles, and estimation problems.</p>
+<div class="note"><strong>Why this matters:</strong> ML interviews often include a "coding ML from scratch" round and a "statistics/probability" round. These are separate from system design and behavioral rounds.</div>
+
+<h2>ML Algorithms to Code From Scratch</h2>
+<p>Common interview requests: "Implement k-means clustering," "Write linear regression from scratch," "Implement a decision tree."</p>
+
+<div style="margin:1rem 0;padding:0.8rem;background:var(--code-bg);border-radius:6px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+# K-Means from scratch — the most commonly asked<br>
+def k_means(X, k, max_iters=100):<br>
+&nbsp;&nbsp;# 1. Initialize centroids randomly from data points<br>
+&nbsp;&nbsp;centroids = X[np.random.choice(len(X), k, replace=False)]<br>
+&nbsp;&nbsp;for _ in range(max_iters):<br>
+&nbsp;&nbsp;&nbsp;&nbsp;# 2. Assign each point to nearest centroid<br>
+&nbsp;&nbsp;&nbsp;&nbsp;distances = np.linalg.norm(X[:, None] - centroids[None, :], axis=2)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;labels = np.argmin(distances, axis=1)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;# 3. Recompute centroids<br>
+&nbsp;&nbsp;&nbsp;&nbsp;new_centroids = np.array([X[labels == i].mean(axis=0) for i in range(k)])<br>
+&nbsp;&nbsp;&nbsp;&nbsp;# 4. Check convergence<br>
+&nbsp;&nbsp;&nbsp;&nbsp;if np.all(centroids == new_centroids): break<br>
+&nbsp;&nbsp;&nbsp;&nbsp;centroids = new_centroids<br>
+&nbsp;&nbsp;return labels, centroids
+</div>
+
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Algorithm</th><th style="padding:0.4rem;text-align:left;">Key Implementation Details</th></tr>
+  <tr><td><strong>Linear Regression</strong></td><td>Closed form: θ = (X^T X)^(-1) X^T y. Or gradient descent: θ = θ - α * (1/m) * X^T (Xθ - y)</td></tr>
+  <tr><td><strong>Logistic Regression</strong></td><td>Gradient descent on cross-entropy loss. Sigmoid: σ(z) = 1/(1+e^(-z)). Gradient: X^T (σ(Xθ) - y)</td></tr>
+  <tr><td><strong>K-Means</strong></td><td>Initialize (k-means++ for better init), assign, update centroids, check convergence</td></tr>
+  <tr><td><strong>Decision Tree</strong></td><td>Gini/entropy for splits, recursive partitioning, max depth stopping criterion</td></tr>
+  <tr><td><strong>PCA</strong></td><td>Center data → covariance matrix → eigenvectors → top-k components. SVD is numerically more stable.</td></tr>
+  <tr><td><strong>Softmax Regression</strong></td><td>Multi-class logistic regression. Softmax: e^(z_i) / Σ e^(z_j). Cross-entropy loss.</td></tr>
+</table>
+
+<h2>Probability & Statistics Puzzles</h2>
+
+<div style="margin:1rem 0;padding:0.8rem;background:white;border:1px solid var(--border);border-radius:6px;">
+<p><strong>Q: "You flip two coins. At least one is heads. What's the probability both are heads?"</strong></p>
+<p><strong>A:</strong> Sample space: {HH, HT, TH, TT}. "At least one is heads" removes TT. Remaining: {HH, HT, TH}. Both heads = HH = 1/3. Common mistake: answering 1/2 because "one is heads" feels like "the other is 50/50" — but you don't know which one is heads.</p>
+</div>
+
+<div style="margin:1rem 0;padding:0.8rem;background:white;border:1px solid var(--border);border-radius:6px;">
+<p><strong>Q: "A test for a disease is 99% accurate. 1% of the population has the disease. You test positive. What's the probability you actually have it?"</strong></p>
+<p><strong>A:</strong> Use Bayes: P(D|+) = P(+|D)P(D) / P(+) = (0.99 × 0.01) / (0.99×0.01 + 0.01×0.99) = 0.0099 / 0.0198 = 0.5 = 50%. Intuition: false positives (1% of 99% = 0.99%) are roughly as common as true positives (99% of 1% = 0.99%).</p>
+</div>
+
+<h2>Estimation (Fermi) Problems</h2>
+<p>These test your ability to break down vague questions and make reasonable assumptions:</p>
+
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Question</th><th style="padding:0.4rem;text-align:left;">Estimation Approach</th></tr>
+  <tr><td>"How many LLM queries per day does ChatGPT serve?"</td><td>100M MAU × 10 queries/day avg = 1B queries/day. Validate: 1B queries × 1000 tokens = 1T tokens. At $0.03/1K tokens = $30M/day = $11B/year. Seems plausible for OpenAI.</td></tr>
+  <tr><td>"How much training data does GPT-4 need?"</td><td>Approach: Chinchilla-optimal = 20 tokens per parameter. GPT-4 estimated 1.7T params → ~34T training tokens. At 300B words/T = ~100T words ≈ 10× the entire English Wikipedia (5B words) → mostly from Common Crawl.</td></tr>
+</table>
+
+<h2>Algorithm Design for ML Interviews</h2>
+<p>Standard LeetCode-style questions are still asked at most companies (FAANG, etc.):</p>
+<ul>
+  <li><strong>Arrays & Strings:</strong> Two-pointer, sliding window, prefix sums</li>
+  <li><strong>Trees & Graphs:</strong> BFS/DFS, shortest path, topological sort</li>
+  <li><strong>Dynamic Programming:</strong> Knapsack, LCS, edit distance</li>
+  <li><strong>Hash tables:</strong> O(1) lookups, frequency counting</li>
+</ul>
+<p>Practice on LeetCode Medium. Focus on <strong>arrays, strings, and trees</strong> — most common in ML interviews.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Implement a function that computes the softmax and the cross-entropy loss."</p>
+<p><strong>A:</strong> (in Python) NumPy: softmax = exp(x - max(x)) / sum(exp(x - max(x))). The max subtraction prevents overflow. Cross-entropy = -sum(y_true * log(y_pred)). Numeric stability: clip y_pred to [1e-15, 1-1e-15] to avoid log(0).</p>
+<p><strong>Q:</strong> "You have a dataset where 99% of samples are class A, 1% are class B. You build a classifier and get 99% accuracy. Is this good?"</p>
+<p><strong>A:</strong> No — a trivial classifier that always predicts A gets 99% accuracy. You need precision/recall/F1 on class B. Baseline: compare against the "always A" heuristic. For imbalanced data, use AUC, precision-recall curves, or weighted metrics.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">In the "two coins, at least one is heads" problem, why isn't the answer 1/2?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="independent" onclick="check('independent')"> The two coin flips aren't independent</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="sample" onclick="check('sample')"> You don't know WHICH coin is heads — there are 3 equally likely possibilities (HH, HT, TH), and only HH counts. 1/3, not 1/2.</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="conditional" onclick="check('conditional')"> Conditional probability doesn't apply here</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="biased" onclick="check('biased')"> Coins are biased toward tails</label>
+</form>
+
+<h2>Further Practice</h2>
+<ul>
+  <li><a href="https://leetcode.com/">LeetCode</a> — practice coding problems (Medium difficulty)</li>
+  <li><a href="https://www.kaggle.com/competitions">Kaggle</a> — practice end-to-end ML implementation</li>
+  <li><a href="https://probabilityandstatsproblems.wordpress.com/">Probability and Statistics Interview Problems</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: Review <a href="../index.html">complete curriculum</a> or start from <a href="../foundations/01-the-neuron.html">Lesson 1.1</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="04-behavioral-interviews.html">Previous: Behavioral Interviews</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='sample'){fb.className='quiz-feedback correct';fb.textContent='Correct! The symmetry is the key insight. HT and TH are distinct outcomes. After conditioning on "at least one heads," the sample space has three equally likely outcomes. Only one of them is HH. The answer is 1/3.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The reason is that you don\'t know which coin is heads. The sample space after conditioning is {HH, HT, TH} — three outcomes, only one favorable. 1/3.';}
+}
+</script>
+</body></html>

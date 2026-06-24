@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Foundations 6: Weight Init & Normalization</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+  .formula-box { font-family: 'IBM Plex Mono', monospace; background: var(--code-bg); padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; text-align: center; font-size: 0.95rem; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<h1>Weight Initialization & Normalization</h1>
+
+<p><strong>Foundations 6</strong> — Why deep networks are hard to train, and the two techniques that make them work: smart weight initialization and normalization layers.</p>
+
+<div class="note">
+<strong>What you'll get:</strong> An understanding of two silent killers of deep networks — vanishing/exploding activations and internal covariate shift — and the standard fixes (Xavier/Glorot init, He init, BatchNorm, LayerNorm).
+</div>
+
+<h2>The Problem: Layers Magnify Each Other</h2>
+
+<p>In a 50-layer network, the forward pass multiplies by 50 weight matrices. If weights are too large, activations explode to infinity. If too small, activations vanish to zero. Either way, the network is untrainable.</p>
+
+<p>This is the <strong>activation scaling problem</strong>: deep networks are incredibly sensitive to the initial distribution of weights.</p>
+
+<h2>Solution 1: Smart Initialization</h2>
+
+<p>Two standard initializations solve most of the scaling problem by setting weights based on the number of inputs (fan_in) and outputs (fan_out):</p>
+
+<div class="formula-box">
+<strong>Xavier/Glorot Init</strong> (tanh, sigmoid):<br>
+W ~ Uniform(-√(6/(fan_in + fan_out)), √(6/(fan_in + fan_out)))<br><br>
+<strong>He Init</strong> (ReLU):<br>
+W ~ Normal(0, √(2/fan_in))
+</div>
+
+<p><strong>Xavier</strong> keeps the variance of activations constant across layers for tanh/sigmoid. <strong>He</strong> accounts for the fact that ReLU zeroes out half the neurons, so it needs 2× the variance to compensate.</p>
+
+<h2>Solution 2: Normalization Layers</h2>
+
+<p>Normalization layers sit inside the network and actively prevent activations from drifting:</p>
+
+<div class="formula-box">
+<strong>BatchNorm</strong>: normalize each feature across the batch<br>
+μ<sub>B</sub> = mean of batch → x̂ = (x - μ<sub>B</sub>) / σ<sub>B</sub><br><br>
+<strong>LayerNorm</strong>: normalize each sample across its features<br>
+μ<sub>L</sub> = mean of features → x̂ = (x - μ<sub>L</sub>) / σ<sub>L</sub>
+</div>
+
+<p><strong>BatchNorm</strong> was the breakthrough for CNNs (computer vision). <strong>LayerNorm</strong> is what every transformer uses — it's more stable for sequence data because it doesn't depend on batch statistics.</p>
+
+<p>Both add learnable scale (γ) and shift (β) parameters so the network can undo the normalization if needed. This means: "normalize to unit variance, but let the network decide if it wants to un-normalize."</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why does He init use 2× the variance of Xavier init?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="bigger" onclick="check('bigger')"> He init is for bigger networks</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="relu" onclick="check('relu')"> ReLU zeroes half the neurons, so remaining ones need double the variance</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="faster" onclick="check('faster')"> He init makes training converge faster</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="gradient" onclick="check('gradient')"> He init improves gradient flow</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why does initialization matter for very deep networks?"</p>
+<p><strong>A:</strong> In a 50-layer network, small initialization errors compound exponentially — if weights are too large, activations explode; too small, they vanish. Smart init (Xavier for tanh, He for ReLU) keeps activation variance constant across layers, preventing both explosion and vanishing. Without proper init, deep networks simply can't train — gradients never flow through the first layers.</p>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="http://proceedings.mlr.press/v9/glorot10a/glorot10a.pdf">"Understanding the Difficulty of Training Deep Feedforward Neural Networks" (Glorot & Bengio, 2010)</a></li>
+  <li><a href="https://arxiv.org/abs/1502.03167">"Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift" (Ioffe & Szegedy, 2015)</a></li>
+  <li><a href="https://arxiv.org/abs/1607.06450">"Layer Normalization" (Ba et al., 2016)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="07-optimizers.html">Optimizers</a> · <a href="../../reference/glossary.html">Glossary</a> · <a href="05-training-in-practice.html">Previous: Training in Practice</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'relu') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! ReLU kills (sets to 0) roughly half the activations. He init doubles the variance so the remaining live activations carry the same total signal as Xavier would for tanh.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. ReLU zeroes roughly half its neurons. He init compensates by doubling the variance so the surviving neurons carry the full signal.'; }
+}
+</script>
+</body>
+</html>

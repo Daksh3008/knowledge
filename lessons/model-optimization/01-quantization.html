@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Model Optimization 1: Quantization</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Quantization</h1>
+<p><strong>Model Optimization 1</strong> — How to compress large models to fit on fewer GPUs with minimal quality loss.</p>
+<div class="note"><strong>You'll get:</strong> Understanding of quantization techniques — from FP16 to INT8 to INT4 — and the practical trade-offs between model size, speed, and quality.</div>
+
+<h2>Why Quantize?</h2>
+<div class="formula-box">
+FP32 (full precision): 4 bytes per weight → 70B model = 280 GB<br>
+FP16 (half precision): 2 bytes per weight → 70B model = 140 GB<br>
+INT8: 1 byte per weight → 70B model = 70 GB<br>
+INT4: 0.5 bytes per weight → 70B model = 35 GB<br><br>
+<strong>One A100 80GB GPU can hold a 70B model only at INT4.</strong>
+</div>
+<p>Quantization reduces memory by using fewer bits to represent each weight. The challenge: fewer bits = less precision = potential quality loss.</p>
+
+<h2>Quantization Methods</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Method</th><th style="padding:0.4rem; text-align:left;">How It Works</th><th style="padding:0.4rem; text-align:left;">Quality</th><th style="padding:0.4rem; text-align:left;">Common Use</th></tr>
+  <tr><td><strong>GPTQ</strong></td><td>Post-training quantization. Calibrates on a small dataset to minimize quantization error per layer.</td><td>High (INT4: ~1% loss)</td><td>GPU inference, batch processing</td></tr>
+  <tr><td><strong>AWQ</strong></td><td>Weight-only quantization. Protects "salient" weights (important channels) by scaling them before quantization.</td><td>Very high (INT4: ~0.5% loss)</td><td>GPU inference, better than GPTQ for generation</td></tr>
+  <tr><td><strong>GGUF (llama.cpp)</strong></td><td>CPU-optimized quantization. Supports many bit-widths (Q2_K to Q8_0).</td><td>Varies (Q4_K_M: ~2% loss)</td><td>CPU inference, local/edge deployment</td></tr>
+  <tr><td><strong>bitsandbytes (QLoRA)</strong></td><td>NF4 (NormalFloat4) — designed for normally distributed weights. Used in QLoRA for fine-tuning.</td><td>High (~2-3% loss vs FP16)</td><td>Fine-tuning on consumer GPUs</td></tr>
+</table>
+
+<h2>Quantization-Aware Training (QAT)</h2>
+<p>Post-training quantization (GPTQ, AWQ) applies quantization after training. QAT <strong>simulates</strong> quantization during training — the model learns to be robust to quantization noise. Results in higher quality at very low bit-widths (INT4, INT3) but requires access to the training pipeline. Used by most production models (quantization is built into their final training stages).</p>
+
+<h2>The Quantization Quality Curve</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Bit-width</th><th style="padding:0.4rem; text-align:left;">Memory (70B)</th><th style="padding:0.4rem; text-align:left;">Quality vs FP16</th><th style="padding:0.4rem; text-align:left;">Verdict</th></tr>
+  <tr><td><strong>FP16</strong></td><td>140 GB</td><td>Baseline</td><td>Gold standard, needs 2× A100</td></tr>
+  <tr><td><strong>INT8</strong></td><td>70 GB</td><td>~0.1% loss (imperceptible)</td><td>Excellent for deployment</td></tr>
+  <tr><td><strong>INT4 (AWQ)</strong></td><td>35 GB</td><td>~0.5-1% loss</td><td>Sweet spot for single GPU</td></tr>
+  <tr><td><strong>INT4 (GPTQ)</strong></td><td>35 GB</td><td>~1-2% loss</td><td>Good trade-off</td></tr>
+  <tr><td><strong>INT3</strong></td><td>~26 GB</td><td>~3-5% loss</td><td>Noticeable quality drop</td></tr>
+  <tr><td><strong>INT2</strong></td><td>~18 GB</td><td>~10%+ loss</td><td>Only for extreme edge cases</td></tr>
+</table>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How does quantization affect model quality and when would you use it?"<br>
+<strong>A:</strong> Quantization reduces memory and can improve throughput (smaller weights = less data to move). At INT8, quality loss is negligible (~0.1%). At INT4 with AWQ, loss is ~0.5-1% — acceptable for most applications. Use quantization when: you need to fit a model on fewer GPUs (70B on one A100), you're deploying to edge devices, or you need higher throughput. Don't quantize for research/fine-tuning where you need maximum quality. Use QAT if you can access the training pipeline for best results.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why does AWQ generally outperform GPTQ at the same bit-width?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="newer" onclick="check('newer')"> AWQ is newer</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="salient" onclick="check('salient')"> AWQ identifies and protects "salient" weights (important channels) by scaling before quantizing, while GPTQ treats all weights equally</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="faster" onclick="check('faster')"> AWQ is faster to compute</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="smaller" onclick="check('smaller')"> AWQ produces smaller models</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2210.17323">GPTQ Paper</a></li>
+  <li><a href="https://arxiv.org/abs/2306.00978">AWQ Paper</a></li>
+  <li><a href="https://github.com/ggerganov/llama.cpp">llama.cpp (GGUF)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="02-distillation.html">Knowledge Distillation</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'salient') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! AWQ identifies which weight channels are "salient" (important for output quality) and protects them by scaling before quantization. This preserves more information where it matters most, resulting in better quality at the same bit-width.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. AWQ\'s advantage comes from per-channel scaling that protects important weights. Not all weights are equal — some channels contribute more to output quality, and AWQ preserves those preferentially.'; }
+}
+</script>
+</body>
+</html>

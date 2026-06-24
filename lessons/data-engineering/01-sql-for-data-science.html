@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Data Engineering 1: SQL for Data Science</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>SQL for Data Science &amp; ML</h1>
+<p><strong>Data Engineering 1</strong> — SQL skills that separate junior from senior: window functions, CTEs, query optimization, and analytical SQL patterns.</p>
+<div class="note"><strong>Why this matters:</strong> Most ML work starts with SQL — exploring data, building features, evaluating models. Senior engineers can write complex analytical queries without ORMs or Python processing.</div>
+
+<h2>Essential SQL Patterns for ML</h2>
+
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Pattern</th><th style="padding:0.4rem;text-align:left;">SQL Feature</th><th style="padding:0.4rem;text-align:left;">ML Use Case</th></tr>
+  <tr><td><strong>Feature aggregation</strong></td><td>GROUP BY + window functions</td><td>Compute user-level features (avg spend, count of orders in last 30 days)</td></tr>
+  <tr><td><strong>Time-series features</strong></td><td>LAG, LEAD, ROWS BETWEEN</td><td>Trend: "revenue this month vs last month"</td></tr>
+  <tr><td><strong>Sessionization</strong></td><td>SUM() OVER with boolean flags</td><td>Group user actions into sessions, extract session-level features</td></tr>
+  <tr><td><strong>Pivoting</strong></td><td>CASE WHEN + GROUP BY</td><td>Create one-hot encoded features from categorical columns</td></tr>
+  <tr><td><strong>Sampling</strong></td><td>TABLESAMPLE, RANDOM() ORDER BY LIMIT</td><td>Create balanced training sets</td></tr>
+  <tr><td><strong>Deduplication</strong></td><td>ROW_NUMBER() OVER (PARTITION BY ...)</td><td>Remove duplicate records while keeping earliest/latest</td></tr>
+</table>
+
+<h2>Window Functions Deep Dive</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+-- Feature: user's 7-day rolling average order value<br>
+SELECT user_id, order_date, order_amount,<br>
+&nbsp;&nbsp;AVG(order_amount) OVER (<br>
+&nbsp;&nbsp;&nbsp;&nbsp;PARTITION BY user_id<br>
+&nbsp;&nbsp;&nbsp;&nbsp;ORDER BY order_date<br>
+&nbsp;&nbsp;&nbsp;&nbsp;ROWS BETWEEN 6 PRECEDING AND CURRENT ROW<br>
+&nbsp;&nbsp;) AS rolling_7d_avg<br>
+FROM orders
+</div>
+
+<h2>Query Performance</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Problem</th><th style="padding:0.4rem;text-align:left;">Fix</th></tr>
+  <tr><td>Full table scan on large table</td><td>Add index on WHERE/JOIN columns. Use EXPLAIN ANALYZE to check.</td></tr>
+  <tr><td>N+1 queries in application</td><td>Use JOIN or subquery instead of looping in Python</td></tr>
+  <tr><td>SELECT * on wide table</td><td>Select only needed columns</td></tr>
+  <tr><td>UDFs on large datasets</td><td>Use native SQL functions instead of Python UDFs (10-100× faster)</td></tr>
+  <tr><td>OR conditions on indexed columns</td><td>Use UNION ALL instead</td></tr>
+</table>
+
+<h2>Feature Engineering in SQL</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+-- Create training dataset with features<br>
+CREATE TABLE training_features AS<br>
+SELECT u.user_id,<br>
+&nbsp;&nbsp;COUNT(o.order_id) AS lifetime_orders,<br>
+&nbsp;&nbsp;AVG(o.amount) AS avg_order_value,<br>
+&nbsp;&nbsp;SUM(o.amount) AS total_spend,<br>
+&nbsp;&nbsp;MAX(o.order_date) AS last_order_date,<br>
+&nbsp;&nbsp;EXTRACT(DAY FROM NOW() - MAX(o.order_date)) AS days_since_last_order,<br>
+&nbsp;&nbsp;COUNT(CASE WHEN o.amount > 100 THEN 1 END) AS premium_orders<br>
+FROM users u<br>
+LEFT JOIN orders o ON u.user_id = o.user_id<br>
+WHERE o.order_date >= '2024-01-01'<br>
+GROUP BY u.user_id
+</div>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">You need to find each user's most recent order without nested queries. Which SQL feature do you use?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="group" onclick="check('group')"> GROUP BY + MAX</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="rownumber" onclick="check('rownumber')"> ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY order_date DESC)</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="distinct" onclick="check('distinct')"> SELECT DISTINCT</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="having" onclick="check('having')"> HAVING clause</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="02-spark-and-pyspark.html">Spark &amp; PySpark</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='rownumber'){fb.className='quiz-feedback correct';fb.textContent='Correct! ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY order_date DESC) assigns 1 to each user\'s latest order. Filter WHERE row_num = 1 to get each user\'s most recent order. GROUP BY + MAX can get the date, but not the full row.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. ROW_NUMBER() with PARTITION BY user_id and ORDER BY DESC is the cleanest approach. GROUP BY + MAX gets the latest date, but ROW_NUMBER() gets the full row.';}
+}
+</script>
+</body></html>

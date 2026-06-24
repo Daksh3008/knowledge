@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 13: Agents</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .pipeline { margin: 1.5rem 0; padding: 1rem; background: white; border: 1px solid var(--border); border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 0.5rem; flex-wrap: wrap; }
+  .pipe-stage { padding: 0.5rem 1rem; border-radius: 6px; color: white; font-weight: 600; font-size: 0.85rem; text-align: center; }
+  .pipe-arrow { color: var(--muted); font-size: 1.2rem; }
+  .loop-demo { margin: 1.5rem 0; padding: 1.5rem; background: white; border: 1px solid var(--border); border-radius: 8px; text-align: center; }
+  .loop-demo .item { display: inline-block; padding: 0.4rem 0.8rem; margin: 0.2rem; border-radius: 6px; font-size: 0.85rem; }
+  .react-example { margin: 1rem 0; padding: 0.8rem; background: var(--code-bg); border-radius: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 0.8rem; line-height: 1.5; }
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+</style>
+</head>
+<body>
+
+<h1>Agents</h1>
+
+<p><strong>Lesson 13 of ?</strong> — The architecture that turns LLMs from passive text generators into autonomous problem-solvers.</p>
+
+<div class="note">
+<strong>What you'll get:</strong> A clear picture of what an "AI agent" is, how the reasoning loop works, and the key patterns (tool use, ReAct, memory, multi-agent) that make agents useful in production.
+</div>
+
+<h2>What Is an Agent?</h2>
+
+<p>An LLM alone is a <strong>text generator</strong>: prompt → response. An <strong>agent</strong> is a loop: the LLM can call tools, observe results, and decide what to do next. This feedback loop is what makes it "agentic."</p>
+
+<div class="loop-demo">
+  <div style="display:flex; justify-content:center; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+    <span class="item" style="background:var(--accent); color:white;">LLM</span>
+    <span style="color:var(--muted);">→</span>
+    <span class="item" style="background:var(--orange); color:white;">Tool Call</span>
+    <span style="color:var(--muted);">→</span>
+    <span class="item" style="background:var(--muted); color:white;">Observation</span>
+    <span style="color:var(--muted);">→</span>
+    <span class="item" style="background:var(--accent); color:white;">LLM</span>
+    <span style="color:var(--muted);">→</span>
+    <span class="item" style="background:var(--green); color:white;">Final Answer</span>
+  </div>
+  <p style="margin-top:0.8rem; font-size:0.85rem; color:var(--muted);">The agent loop: the model decides whether to respond or call a tool, loops until it's ready to answer.</p>
+</div>
+
+<p>An agent is defined by <strong>three things</strong>:</p>
+<ol>
+  <li><strong>The model:</strong> The LLM driving the loop (GPT-4, Claude, Gemini, etc.)</li>
+  <li><strong>Tools:</strong> Functions the model can invoke (search, calculator, API calls, file I/O)</li>
+  <li><strong>Instructions:</strong> The system prompt that governs behavior ("You are a helpful assistant that can search the web and do math")</li>
+</ol>
+
+<h2>Tool Calling: The Key Mechanism</h2>
+
+<p>When an LLM decides to use a tool, it doesn't "run code" internally. Instead, the model outputs a <strong>structured tool request</strong> — the tool name and arguments — as part of its response. The runtime intercepts this, executes the tool, and feeds the result back to the model.</p>
+
+<div class="react-example">
+<strong>Model output (tool call):</strong><br>
+I need to calculate the compound interest. Let me use the calculator.<br>
+<strong>&lt;tool_call&gt;</strong><br>
+{"name": "calculator", "arguments": {"expression": "10000 * (1 + 0.05)^5"}}<br>
+<strong>&lt;/tool_call&gt;</strong><br><br>
+<strong>Runtime executes tool → returns:</strong><br>
+<strong>&lt;tool_result&gt;</strong><br>
+{"result": 12762.82}<br>
+<strong>&lt;/tool_result&gt;</strong><br><br>
+<strong>Model continues:</strong><br>
+The investment will be worth $12,762.82 after 5 years at 5% interest.
+</div>
+
+<p>The model doesn't need to know <em>how</em> the tool works — only what it does, what arguments it needs, and what it returns. The tool definition (name, description, input schema) is passed as part of the system prompt.</p>
+
+<h2>The ReAct Pattern</h2>
+
+<p>The most common agent framework is <strong>ReAct</strong> (Reasoning + Acting), introduced by Yao et al. (2022). The model alternates between:</p>
+
+<div class="react-example">
+<strong>Thought:</strong> I need to find the current stock price of AAPL.<br>
+<strong>Action:</strong> search("AAPL stock price 2026")<br>
+<strong>Observation:</strong> Apple (AAPL) is trading at $245.30 (June 24, 2026)<br>
+<strong>Thought:</strong> Now I can calculate the P/E ratio.<br>
+<strong>Action:</strong> calculator("245.30 / 6.52")<br>
+<strong>Observation:</strong> 37.62<br>
+<strong>Thought:</strong> The P/E ratio is 37.62. I have all the information needed.<br>
+<strong>Final Answer:</strong> Apple's current P/E ratio is approximately 37.6.
+</div>
+
+<p>The "Thought" step is crucial — it's the model's internal reasoning, which helps it plan, correct mistakes, and decide what to do next. This is chain-of-thought reasoning applied to tool use.</p>
+
+<h2>Memory and State</h2>
+
+<p>A truly useful agent needs memory:</p>
+<ul>
+  <li><strong>Short-term memory:</strong> The conversation history within the context window. All previous tool calls, observations, and messages are included in each new prompt.</li>
+  <li><strong>Long-term memory:</strong> Information persisted across sessions. Stored in a vector database and retrieved when relevant. This is RAG applied to the agent's own history.</li>
+</ul>
+
+<p>Managing context is the hard part. Every tool call and observation consumes tokens. Long-running agents hit the context window limit. Strategies:</p>
+<ul>
+  <li><strong>Summarization:</strong> Periodically summarize old conversation history into a condensed form</li>
+  <li><strong>Sliding window:</strong> Keep only the last N messages</li>
+  <li><strong>Selective retrieval:</strong> Store past interactions in a vector DB, retrieve only relevant ones</li>
+</ul>
+
+<h2>Multi-Agent Systems</h2>
+
+<p>Complex tasks can be decomposed across multiple agents, each with a specialized role:</p>
+
+<div class="pipeline">
+  <span class="pipe-stage" style="background:var(--accent);">Orchestrator<br><span style="font-weight:400;font-size:0.7rem;">decomposes task</span></span>
+  <span class="pipe-arrow">→</span>
+  <span class="pipe-stage" style="background:var(--orange);">Researcher<br><span style="font-weight:400;font-size:0.7rem;">gathers info</span></span>
+  <span class="pipe-arrow">→</span>
+  <span class="pipe-stage" style="background:var(--green);">Writer<br><span style="font-weight:400;font-size:0.7rem;">drafts response</span></span>
+  <span class="pipe-arrow">→</span>
+  <span class="pipe-stage" style="background:var(--muted);">Reviewer<br><span style="font-weight:400;font-size:0.7rem;">checks quality</span></span>
+</div>
+
+<p>Multi-agent architectures are powerful but introduce coordination challenges: shared state, deadlocks, conflicting instructions, and exponential token use. Start with a single agent and only split when you have a clear reason (different tools, different context needs, human-in-the-loop gates).</p>
+
+<div class="note">
+<strong>Practical advice:</strong> Most applications don't need multi-agent systems. A single well-designed agent with good tools beats a complicated multi-agent setup 80% of the time. Add complexity only when the single-agent approach hits a clear ceiling.
+</div>
+
+<h2>Agents vs. Chains</h2>
+
+<p>A <strong>chain</strong> is a fixed sequence of steps (A → B → C). An <strong>agent</strong> decides which steps to take based on intermediate results. The difference is <strong>control flow</strong>:</p>
+
+<ul>
+  <li><strong>Chain:</strong> "Search → Summarize → Output." Always does all three in order.</li>
+  <li><strong>Agent:</strong> "Search → Check if enough info → If yes, summarize → If no, search again." Adapts dynamically.</li>
+</ul>
+
+<p>Use chains when the workflow is fixed and known. Use agents when the path is unpredictable (the model needs to figure out what to do as it goes).</p>
+
+<h2>Quiz</h2>
+
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">1. What makes an LLM an "agent" rather than just a text generator?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="tools" onclick="check1('tools')"> It has access to tools and can call them in a reasoning loop</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="large" onclick="check1('large')"> It's a very large model</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="fine" onclick="check1('fine')"> It was fine-tuned on agent tasks</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="memory" onclick="check1('memory')"> It has a large context window</label>
+
+  <div class="quiz-question" style="margin-top:1.5rem;">2. What is the "Thought" step in ReAct used for?</div>
+  <div class="quiz-feedback" id="q2-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q2" value="decor" onclick="check2('decor')"> Decoration — it makes the output look better</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="reason" onclick="check2('reason')"> Internal reasoning — the model plans and reflects before acting</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="store" onclick="check2('store')"> Storing data for later use</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="train" onclick="check2('train')"> Training data augmentation</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What's the difference between a chain and an agent?"</p>
+<p><strong>A:</strong> The difference is control flow. A chain is a fixed sequence: A → B → C always runs in order. An agent uses the LLM to dynamically decide what to do next based on intermediate results. Chains are predictable and debuggable; agents are flexible but unpredictable. Use chains when the workflow is well-understood (always search, then summarize), and agents when the path varies per request (the model needs to figure out what tools to use).</p>
+
+<h2>Further Reading</h2>
+
+<ul>
+  <li><a href="https://arxiv.org/abs/2210.03629">"ReAct: Synergizing Reasoning and Acting in Language Models" (Yao et al., 2022)</a> — the foundational agent paper</li>
+  <li><a href="https://docs.langchain.com/oss/python">LangChain v1 Docs</a> — <code>create_agent</code> is the modern way to build agents</li>
+  <li><a href="https://arxiv.org/abs/2308.08155">"AutoGen: Enabling Next-Gen LLM Applications via Multi-Agent Conversation" (Microsoft, 2023)</a> — multi-agent framework</li>
+</ul>
+
+<div class="footer">
+  <p>Next lesson: <a href="02-evaluation.html">Evaluation</a> — how to measure LLM performance.</p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="../llms/03-rag.html">Previous: RAG</a></p>
+</div>
+
+<script>
+function check1(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'tools') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! An agent is an LLM with access to tools and a reasoning loop. It doesn\'t just generate text — it decides which tools to call, observes results, and iterates until it has a complete answer.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The defining feature of an agent is the tool-use reasoning loop. Without tools, even the largest model is just a text generator. Without the loop, tool calls are one-shot and can\'t recover from errors.'; }
+}
+function check2(v) {
+  const fb = document.getElementById('q2-fb');
+  if (v === 'reason') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! The Thought step is the model\'s internal reasoning — planning what to do, interpreting observations, and correcting mistakes. It\'s chain-of-thought applied to tool use.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The Thought step is the model\'s internal reasoning. It lets the model plan, reflect, and correct course before deciding on the next action.'; }
+}
+</script>
+
+</body>
+</html>

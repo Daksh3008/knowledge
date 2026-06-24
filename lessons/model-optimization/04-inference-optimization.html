@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Model Optimization 4: Inference Optimization</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+</style>
+</head>
+<body>
+<h1>Inference Optimization</h1>
+<p><strong>Model Optimization 4</strong> — The runtime techniques that make LLM inference fast: vLLM, TensorRT-LLM, FlashAttention, continuous batching, and more.</p>
+<div class="note"><strong>You'll get:</strong> A comprehensive view of the inference optimization stack — from kernel-level attention optimizations to serving-level batching strategies.</div>
+
+<h2>The Inference Stack</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Layer</th><th style="padding:0.4rem; text-align:left;">Optimization</th><th style="padding:0.4rem; text-align:left;">Speedup</th></tr>
+  <tr><td><strong>Kernel</strong></td><td>FlashAttention, PagedAttention</td><td>2-10× (attention)</td></tr>
+  <tr><td><strong>Model</strong></td><td>TensorRT-LLM compilation, quantization</td><td>2-4×</td></tr>
+  <tr><td><strong>Serving</strong></td><td>Continuous batching, speculative decoding</td><td>2-10× (throughput)</td></tr>
+  <tr><td><strong>System</strong></td><td>KV-cache management, GPU memory optimization</td><td>2-3× (concurrent users)</td></tr>
+</table>
+
+<h2>FlashAttention</h2>
+<p><strong>Problem:</strong> Standard attention computes N×N attention scores (O(N²) memory) and writes them to HBM (GPU global memory) — the main bottleneck.</p>
+<p><strong>Solution:</strong> FlashAttention computes the attention output <strong>without materializing the full N×N attention matrix</strong>. It tiles the computation across SRAM (fast on-chip memory), never writing intermediate results to HBM. This gives 2-10× speedup on attention, which is the dominant cost for long sequences.</p>
+
+<h2>vLLM & PagedAttention</h2>
+<p>vLLM's key innovation: manage KV-cache like <strong>virtual memory</strong> (paging). Instead of pre-allocating contiguous memory for the entire max context length (which wastes space), vLLM allocates fixed-size "pages" of KV-cache on demand. This eliminates fragmentation and enables:</p>
+<ul>
+  <li><strong>Near-zero waste:</strong> Only allocate cache for actual tokens, not max possible</li>
+  <li><strong>Copy-on-write:</strong> Multiple requests sharing the same prefix (e.g., system prompt) share KV-cache pages</li>
+  <li><strong>Efficient batching:</strong> Higher GPU utilization through continuous batching</li>
+</ul>
+
+<h2>Continuous Batching</h2>
+<p>Traditional batching: wait for N requests → batch → process → return all. Wasted time waiting.</p>
+<p>Continuous batching: the server starts processing each request as it arrives. When one request finishes, a new request enters the batch immediately. The batch is <strong>dynamic</strong> — requests at different generation stages are processed together. This increases GPU utilization from ~30% to ~70-90%.</p>
+
+<h2>TensorRT-LLM</h2>
+<p>NVIDIA's optimized LLM inference library. Key features:</p>
+<ul>
+  <li><strong>Graph optimization:</strong> Fuses operations (layer norm into attention, activations into matmul)</li>
+  <li><strong>In-flight batching:</strong> Continuous batching with optimal GPU kernel scheduling</li>
+  <li><strong>Multi-GPU tensor parallelism:</strong> Distribute one model across multiple GPUs</li>
+  <li><strong>INT4/INT8 quantization:</strong> Hardware-optimized kernels for quantized models</li>
+</ul>
+<p>Typically 2-4× faster than naive PyTorch inference.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What problem does FlashAttention solve that makes it faster than standard attention?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="compute" onclick="check('compute')"> It reduces floating point operations</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="memory" onclick="check('memory')"> It avoids materializing the full N×N attention matrix in slow HBM by tiling the computation in fast SRAM</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="algorithm" onclick="check('algorithm')"> It uses an entirely different attention algorithm</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="batch" onclick="check('batch')"> It batches attention computations</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2205.14135">FlashAttention Paper</a></li>
+  <li><a href="https://github.com/vllm-project/vllm">vLLM</a></li>
+  <li><a href="https://github.com/NVIDIA/TensorRT-LLM">TensorRT-LLM</a></li>
+</ul>
+
+<div class="footer">
+  <p>Topic complete. — All lessons across all topics now created.</p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="03-pruning-and-sparsity.html">Previous: Pruning</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'memory') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! FlashAttention\'s key insight is that the bottleneck is memory (HBM bandwidth), not compute. By tiling the attention computation across fast SRAM and never writing the full N×N attention matrix to HBM, it achieves 2-10× speedup while computing the exact same attention output.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. FlashAttention doesn\'t change the attention algorithm — it computes the same output more efficiently by never materializing the full attention matrix in slow HBM. It tiles the computation to fit in fast on-chip SRAM.'; }
+}
+</script>
+</body>
+</html>

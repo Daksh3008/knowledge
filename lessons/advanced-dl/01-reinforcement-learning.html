@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Advanced DL 1: Reinforcement Learning Basics</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Reinforcement Learning Basics</h1>
+<p><strong>Advanced DL 1</strong> — RL fundamentals: MDP, Q-learning, policy gradients, and the connection to RLHF (how LLMs are aligned).</p>
+<div class="note"><strong>Why this matters:</strong> RL is behind RLHF (how ChatGPT learned to be helpful), game-playing AIs (AlphaGo), robotics, and recommendation systems. Understanding RL gives you deeper insight into how modern LLMs are trained.</div>
+
+<h2>The RL Framework</h2>
+<p><strong>Agent:</strong> The decision-maker (LLM choosing a response). <strong>Environment:</strong> The external world (user's reaction to the LLM's response). <strong>State:</strong> What the agent observes (conversation history). <strong>Action:</strong> What the agent does (generates a response). <strong>Reward:</strong> Feedback signal (user approval, task completion).</p>
+
+<p>The agent's goal: learn a <strong>policy</strong> π(a|s) — the probability of taking action a in state s — that maximizes cumulative reward.</p>
+
+<h2>Q-Learning (Value-Based)</h2>
+<p>Learn a Q-function Q(s,a) = expected cumulative reward for taking action a in state s. The optimal policy: choose the action with the highest Q-value.</p>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+Q(s,a) ← Q(s,a) + α × [r + γ × max<sub>a'</sub> Q(s',a') - Q(s,a)]
+</div>
+<p><strong>Exploration vs. Exploitation:</strong> ε-greedy — with probability ε, take a random action (explore). Otherwise, take the best action (exploit).</p>
+
+<h2>Policy Gradients (Policy-Based)</h2>
+<p>Instead of learning Q-values, directly optimize the policy π(a|s) using gradient ascent on expected reward:</p>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+∇J(θ) = E[∇log π<sub>θ</sub>(a|s) × R] — increase probability of actions that led to high reward
+</div>
+<p>This is the foundation of RLHF: the LLM's policy is updated to maximize the reward model's score using PPO (a stable policy gradient variant).</p>
+
+<h2>RL ↔ RLHF Connection</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">RL Concept</th><th style="padding:0.4rem;text-align:left;">RLHF Implementation</th></tr>
+  <tr><td>Agent</td><td>The LLM being trained</td></tr>
+  <tr><td>State</td><td>Prompt + conversation history</td></tr>
+  <tr><td>Action</td><td>Generated response (sequence of tokens)</td></tr>
+  <tr><td>Reward</td><td>Reward model score (trained on human preferences)</td></tr>
+  <tr><td>Policy</td><td>The LLM's token generation probabilities</td></tr>
+  <tr><td>PPO</td><td>Stable policy gradient algorithm that updates the LLM while staying close to the original (KL penalty prevents reward hacking)</td></tr>
+</table>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">In RLHF, what prevents the LLM from "gaming" the reward model by producing extreme outputs?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="clip" onclick="check('clip')"> Gradient clipping</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="kl" onclick="check('kl')"> KL penalty — PPO penalizes the model's divergence from its original policy, so it can't exploit the reward model without drifting too far</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="dropout" onclick="check('dropout')"> Dropout during training</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="norm" onclick="check('norm')"> Output normalization</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="02-model-explainability.html">Model Explainability (SHAP, LIME)</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='kl'){fb.className='quiz-feedback correct';fb.textContent='Correct! PPO adds a KL divergence penalty between the updated model and the original model. This prevents the model from finding weird outputs that score high on the reward model but are unlike normal language — it\'s constrained to stay close to the base model.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The KL penalty in PPO prevents reward hacking by keeping the updated model close to the original. Without it, the model could optimize for reward in ways that break language quality.';}
+}
+</script>
+</body></html>

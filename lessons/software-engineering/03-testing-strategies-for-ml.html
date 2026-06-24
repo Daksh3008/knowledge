@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Software Eng 3: Testing Strategies for ML</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Testing Strategies for ML Systems</h1>
+<p><strong>Software Engineering 3</strong> — How to test ML systems: data tests, model tests, infrastructure tests, and the test pyramid for AI.</p>
+<div class="note"><strong>Why this matters:</strong> ML systems fail silently. Traditional testing catches code bugs but not data bugs or model degradation. Senior engineers build testing strategies that catch all three.</div>
+
+<h2>The ML Test Pyramid</h2>
+<div style="margin:1rem 0;padding:1rem;background:white;border:1px solid var(--border);border-radius:8px;text-align:center;">
+  <span style="display:block;padding:0.2rem 0;background:#fef3c7;border-radius:4px;margin:0.1rem;font-size:0.85rem;">E2E / Integration Tests (few)</span>
+  <span style="display:block;padding:0.3rem 0;background:#dbeafe;border-radius:4px;margin:0.1rem;font-size:0.85rem;">Model Evaluation Tests (model quality, bias, robustness)</span>
+  <span style="display:block;padding:0.5rem 0;background:#d1fae5;border-radius:4px;margin:0.1rem;font-size:0.85rem;">Data Tests (schema, distributions, freshness, duplicates)</span>
+  <span style="display:block;padding:0.8rem 0;background:#e2e8f0;border-radius:4px;margin:0.1rem;font-size:0.85rem;">Unit Tests (feature engineering, data transformations, API handlers, tool functions)</span>
+</div>
+
+<h2>What to Test</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Layer</th><th style="padding:0.4rem;text-align:left;">What to Test</th><th style="padding:0.4rem;text-align:left;">Example</th></tr>
+  <tr><td><strong>Data</strong></td><td>Schema conformance, no missing values, ranges, no duplicates, freshness</td><td>"feature X should be between 0 and 1" → assert in CI</td></tr>
+  <tr><td><strong>Features</strong></td><td>Feature engineering produces correct values, handles edge cases</td><td>"last_7_days_avg is correct when user has 0 days of history"</td></tr>
+  <tr><td><strong>Model</strong></td><td>Accuracy, precision, recall on held-out test set; no regression vs previous</td><td>"new model has AUC within 1% of previous on golden dataset"</td></tr>
+  <tr><td><strong>Inference</strong></td><td>API returns correct format, handles bad input, latency SLA</td><td>"POST /predict with missing features returns 400"</td></tr>
+  <tr><td><strong>Integration</strong></td><td>End-to-end: ingest data → train → deploy → predict</td><td>"model makes consistent predictions after re-deployment"</td></tr>
+</table>
+
+<h2>Data Tests (Great Expectations)</h2>
+<p>Data is the most failure-prone part of ML systems. Use <strong>Great Expectations</strong> to define expectations on your data:</p>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+expect_column_values_to_not_be_null("user_id")<br>
+expect_column_values_to_be_between("age", 0, 120)<br>
+expect_column_distinct_values_to_be_in_set("country", ["US","UK","IN",...])<br>
+expect_table_row_count_to_be_between(min_rows=1000, max_rows=10000000)
+</div>
+<p>Run these on every new data batch. If any expectation fails, stop the pipeline and alert.</p>
+
+<h2>Model Validation Tests</h2>
+<p>Before deploying a model, run a validation suite:</p>
+<ul>
+  <li><strong>Functional:</strong> Does the model return predictions in the right format?</li>
+  <li><strong>Performance:</strong> Is accuracy/F1 within X% of the previous model?</li>
+  <li><strong>Bias:</strong> Does the model perform equally across demographic groups?</li>
+  <li><strong>Robustness:</strong> Does performance hold with noisy/missing inputs?</li>
+  <li><strong>Latency:</strong> Is p99 latency under the SLA?</li>
+</ul>
+<p>Any failure → block deployment. These tests should run automatically in CI.</p>
+
+<h2>Contract Tests for ML APIs</h2>
+<p>When your model serves other services, define a <strong>contract</strong> (input schema, output schema, error codes). Test that both sides adhere to it:</p>
+<ul>
+  <li><strong>Provider tests:</strong> The model service returns correct responses for valid inputs</li>
+  <li><strong>Consumer tests:</strong> The downstream service handles all possible responses (including errors)</li>
+</ul>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">A model passes all unit/integration tests but fails in production with degraded accuracy. What layer of testing was missing?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="unit" onclick="check('unit')"> More unit tests</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="data" onclick="check('data')"> Data tests (production data distribution may differ from training data — data drift isn't caught by code tests)</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="integration" onclick="check('integration')"> Integration tests</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="e2e" onclick="check('e2e')"> End-to-end tests</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="04-design-patterns-for-ai.html">Design Patterns for AI</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="02-system-design-general.html">Previous: General System Design</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='data'){fb.className='quiz-feedback correct';fb.textContent='Correct! Code tests only catch code bugs. Production failure with passing code tests = data problem. Missing: data distribution tests (data drift checks) that compare production data distributions to training data.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The failure is likely data-related — production data differs from training data. You need data tests that validate production data distributions against training data expectations.';}
+}
+</script>
+</body></html>

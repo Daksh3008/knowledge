@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Data Engineering 4: Airflow & Orchestration</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Airflow &amp; Orchestration</h1>
+<p><strong>Data Engineering 4</strong> — Scheduling and orchestrating ML pipelines with Airflow: DAGs, operators, sensors, and production patterns.</p>
+<div class="note"><strong>Why this matters:</strong> ML pipelines don't run themselves. You need to schedule training jobs, feature computation, and model evaluation. Airflow is the industry standard for orchestration.</div>
+
+<h2>Airflow Concepts</h2>
+<p><strong>DAG:</strong> Directed Acyclic Graph — defines the pipeline structure (order of tasks). A Python file that creates a DAG object.</p>
+<p><strong>Task:</strong> An instance of an Operator. The unit of work in a DAG.</p>
+<p><strong>Operator:</strong> The template for a task. PythonOperator (run Python code), BashOperator (run shell command), DockerOperator (run a container), KubernetesPodOperator (run a K8s pod).</p>
+<p><strong>Sensor:</strong> A special operator that waits for an external event (file appears, API responds, SQL query returns data).</p>
+
+<h2>ML Pipeline DAG Example</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+with DAG("ml_pipeline", schedule="0 6 * * *", catchup=False) as dag:<br>
+&nbsp;&nbsp;check_data = DataQualitySensor(task_id="check_data", conn_id="postgres")<br>
+&nbsp;&nbsp;features = PythonOperator(task_id="compute_features", python_callable=compute_features)<br>
+&nbsp;&nbsp;train = PythonOperator(task_id="train_model", python_callable=train,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;execution_timeout=timedelta(hours=2))<br>
+&nbsp;&nbsp;evaluate = PythonOperator(task_id="evaluate_model", python_callable=evaluate)<br>
+&nbsp;&nbsp;deploy = DockerOperator(task_id="deploy_model", image="deploy:latest",<br>
+&nbsp;&nbsp;&nbsp;&nbsp;command=["deploy.sh", "{{ task_instance.xcom_pull('train') }}"])<br><br>
+&nbsp;&nbsp;check_data >> features >> train >> evaluate >> deploy
+</div>
+
+<h2>Production Patterns</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Pattern</th><th style="padding:0.4rem;text-align:left;">How</th></tr>
+  <tr><td><strong>Backfilling</strong></td><td>Airflow can run a DAG for past dates (catchup=True). Useful for re-processing historical data with new feature logic.</td></tr>
+  <tr><td><strong>Retries</strong></td><td>Set retries=3, retry_delay=timedelta(minutes=5) on tasks that fail transiently (API calls, data loads).</td></tr>
+  <tr><td><strong>SLAs</strong></td><td>Set an SLA on the DAG (must complete by 9 AM). Airflow alerts if missed.</td></tr>
+  <tr><td><strong>Branching</strong></td><td>BranchPythonOperator to conditionally execute paths (if AUC > 0.9 → deploy; else → retrain with different params).</td></tr>
+  <tr><td><strong>XComs</strong></td><td>Pass small values between tasks: model_id, accuracy score, dataset hash.</td></tr>
+</table>
+
+<h2>Airflow vs. Alternatives</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Tool</th><th style="padding:0.4rem;text-align:left;">Type</th><th style="padding:0.4rem;text-align:left;">Best For</th></tr>
+  <tr><td><strong>Airflow</strong></td><td>DAG-based scheduler</td><td>Complex dependencies, heterogeneous tasks (SQL + Python + Docker), enterprise</td></tr>
+  <tr><td><strong>Prefect</strong></td><td>Python-native orchestration</td><td>Python-heavy pipelines, better dev experience than Airflow, automatic retries</td></tr>
+  <tr><td><strong>Dagster</strong></td><td>Asset-based orchestration</td><td>ML pipelines where data assets are first-class (software-defined assets)</td></tr>
+  <tr><td><strong>ZenML</strong></td><td>ML-specific orchestrator</td><td>ML pipelines with built-in experiment tracking, model registry, and multi-cloud</td></tr>
+</table>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Your training job is scheduled for 2 AM but the data isn't ready until 3:30 AM. What Airflow mechanism handles this?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="delay" onclick="check('delay')"> Add a delay parameter to the DAG</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="sensor" onclick="check('sensor')"> A Sensor task that waits for the data to be available before the training job starts</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="retry" onclick="check('retry')"> Task retries will keep trying until data appears</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="catchup" onclick="check('catchup')"> Catchup mode will rerun it when data arrives</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="05-data-warehousing-and-lakehouses.html">Data Warehousing &amp; Lakehouses</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="03-kafka-and-streaming.html">Previous: Kafka</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='sensor'){fb.className='quiz-feedback correct';fb.textContent='Correct! A Sensor (e.g., ExternalTableSensor, S3KeySensor) waits for the data to arrive and only then proceeds to downstream tasks. This is the standard pattern for data dependencies.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. A Sensor is the right tool — it polls for data availability and blocks downstream tasks until the data is ready. Retries would fail repeatedly if the data simply doesn\'t exist yet.';}
+}
+</script>
+</body></html>

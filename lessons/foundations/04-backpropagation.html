@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 5: Backpropagation</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .formula-box { font-family: 'IBM Plex Mono', monospace; background: var(--code-bg); padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; text-align: center; font-size: 0.95rem; line-height: 1.6; }
+  .math-hl { color: var(--accent); font-weight: 600; }
+  .chain-viz { margin: 1.5rem 0; padding: 1.2rem; background: white; border: 1px solid var(--border); border-radius: 8px; text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 1rem; }
+  .chain-viz span { display: inline-block; margin: 0 0.3rem; }
+  .chain-viz .fn { background: var(--accent-light); padding: 0.2rem 0.6rem; border-radius: 4px; color: var(--accent); font-weight: 600; }
+  .chain-viz .arrow { color: var(--muted); }
+  .two-pass { display: flex; gap: 1rem; margin: 1rem 0; }
+  .pass-card { flex: 1; padding: 0.8rem; background: white; border: 1px solid var(--border); border-radius: 6px; }
+  .pass-card h3 { margin-top: 0; font-size: 0.95rem; }
+  .pass-card p { font-size: 0.85rem; }
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+</style>
+</head>
+<body>
+
+<h1>Backpropagation</h1>
+
+<p><strong>Lesson 5 of ?</strong> — The algorithm that made deep learning possible: how to efficiently compute gradients through a network with millions of parameters.</p>
+
+<div class="note">
+<strong>What you'll get:</strong> An intuitive understanding of backpropagation — the "backward pass." You'll see why it's efficient, why it was a breakthrough, and why it's not magic (just the chain rule applied cleverly).
+</div>
+
+<h2>The Problem: How Does a Hidden Layer Know It's Wrong?</h2>
+
+<p>Gradient descent needs the gradient — how much each weight contributed to the error. For the output layer, this is straightforward: we compare the output to the target and measure the difference.</p>
+
+<p>But for a <em>hidden</em> layer, the question is harder. The hidden layer's output isn't directly compared to anything. It feeds into the next layer, which feeds into the next, which produces the final output. <strong>How does a hidden neuron know whether it was too high or too low?</strong></p>
+
+<p>The answer: it <strong>doesn't</strong>, directly. We have to propagate the error <em>backward</em> through the network, distributing blame to each neuron proportionally to its influence.</p>
+
+<h2>The Chain Rule: The Engine of Backpropagation</h2>
+
+<p>Backpropagation is just the chain rule from calculus, applied efficiently. The chain rule says:</p>
+
+<div class="formula-box">
+  If z = f(y) and y = g(x), then:<br>
+  dz/dx = <span class="math-hl">dz/dy</span> · <span class="math-hl">dy/dx</span>
+</div>
+
+<p>In a network: the loss depends on the output layer, which depends on the hidden layer, which depends on the weights. So:</p>
+
+<div class="formula-box">
+  ∂Loss / ∂W<sub>hidden</sub> = <span class="math-hl">∂Loss / ∂Output</span> · <span class="math-hl">∂Output / ∂Hidden</span> · <span class="math-hl">∂Hidden / ∂W<sub>hidden</sub></span>
+</div>
+
+<p>The chain rule lets us decompose a complex derivative into a product of simpler derivatives, each corresponding to one layer in the network.</p>
+
+<h2>The Two Passes</h2>
+
+<p>Backpropagation has exactly two phases:</p>
+
+<div class="two-pass">
+  <div class="pass-card">
+    <h3>1. Forward Pass</h3>
+    <p>Input data flows forward through the network.<br><br>
+    Each layer computes: output = activation(W · input + b).<br><br>
+    The final output produces a loss value.<br><br>
+    <strong>We cache all intermediate values</strong> (every layer's output before and after activation). These are needed for the backward pass.</p>
+  </div>
+  <div class="pass-card">
+    <h3>2. Backward Pass</h3>
+    <p>The loss gradient flows backward.<br><br>
+    Starting from the output: "How much did I contribute to the loss?"<br><br>
+    Each layer receives gradients from the layer above, multiplies them by its own local gradient, and passes them down.<br><br>
+    <strong>The result:</strong> ∂Loss/∂W for every weight in the network.</p>
+  </div>
+</div>
+
+<h2>Visualizing the Credit Assignment</h2>
+
+<p>Think of a network as a chain of functions:</p>
+
+<div class="chain-viz">
+  <span>x</span>
+  <span class="arrow">→</span>
+  <span class="fn">Layer 1</span>
+  <span class="arrow">→</span>
+  <span class="fn">Layer 2</span>
+  <span class="arrow">→</span>
+  <span class="fn">Layer 3</span>
+  <span class="arrow">→</span>
+  <span class="fn">Loss</span>
+</div>
+
+<p>The <strong>forward pass</strong> computes the functions left to right (x → loss).<br>
+The <strong>backward pass</strong> computes the gradients right to left (dloss/dW₁, dloss/dW₂, dloss/dW₃).</p>
+
+<p>Each layer's backward computation depends only on:
+<ol>
+  <li>The gradient it receives from the layer above (from the right)</li>
+  <li>The values it cached during the forward pass</li>
+</ol>
+
+<p>This locality is what makes it efficient — each layer is independent during backprop, and the computation is O(n) in the number of parameters (each weight is involved in exactly one gradient calculation per batch).</p>
+
+<h2>Why It Was a Breakthrough</h2>
+
+<p>Before backpropagation became standard in the 1980s (Rumelhart, Hinton, Williams, 1986), people tried to train neural networks with more intuitive methods:</p>
+
+<ul>
+  <li><strong>Random perturbation:</strong> Wiggle each weight, see if loss goes down. O(n) forward passes per update. Scale: terrible.</li>
+  <li><strong>Evolutionary strategies:</strong> Evolve entire weight populations. Works, but extremely sample-inefficient.</li>
+</ul>
+
+<p>Backpropagation computes all gradients in <strong>one forward + one backward pass</strong> regardless of the number of parameters. With matrix operations on a GPU, this is blazingly fast. Without backprop, GPT-4 would take millions of years to train.</p>
+
+<div class="note">
+<strong>Key insight:</strong> The backward pass is not fundamentally different from the forward pass. Both are matrix multiplications. The forward pass multiplies by W. The backward pass multiplies by W<sup>T</sup> (the transpose). This symmetry makes GPU implementations highly efficient.
+</div>
+
+<h2>Backprop in One Line</h2>
+
+<p>If you remember nothing else:</p>
+
+<div class="formula-box">
+  <strong>Forward:</strong> z = W · x + b &nbsp;→&nbsp; a = ReLU(z)<br>
+  <strong>Backward:</strong> dL/dW = dL/da · <span class="math-hl">da/dz</span> · <span class="math-hl">dz/dW</span> = dL/da · ReLU'(z) · x<sup>T</sup>
+</div>
+
+<p>Where da/dz depends only on the activation function (ReLU'(z) = 0 if z ≤ 0, 1 if z > 0), and dz/dW = x (the layer's input).</p>
+
+<h2>Quiz</h2>
+
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">1. Backpropagation is an efficient implementation of:</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="newton" onclick="check1('newton')"> Newton's method</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="chain" onclick="check1('chain')"> The chain rule of calculus</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="bayes" onclick="check1('bayes')"> Bayes' theorem</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="random" onclick="check1('random')"> Random sampling</label>
+
+  <div class="quiz-question" style="margin-top:1.5rem;">2. Why does the forward pass need to cache intermediate values (activations)?</div>
+  <div class="quiz-feedback" id="q2-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q2" value="debug" onclick="check2('debug')"> For debugging and visualization</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="backward" onclick="check2('backward')"> The backward pass needs them to compute gradients</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="save" onclick="check2('save')"> To save them for the next forward pass</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="free" onclick="check2('free')"> It doesn't — that's a myth</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Explain backpropagation in two sentences."</p>
+<p><strong>A:</strong> Backpropagation computes how much each weight contributed to the error by applying the chain rule backwards through the network. The gradient at each layer is the product of the gradient from the layer above and the local derivative of that layer's activation function — it's just efficient application of calculus, not magic.</p>
+
+<h2>Further Reading</h2>
+
+<ul>
+  <li><a href="http://neuralnetworksanddeeplearning.com/chap2.html">Michael Nielsen, Chapter 2: "How Backpropagation Works"</a> — the definitive free explanation</li>
+  <li><a href="https://www.youtube.com/watch?v=Ilg3gGewQ5U">3Blue1Brown: "Backpropagation Calculus"</a> — visual walkthrough</li>
+  <li><a href="https://github.com/karpathy/micrograd">Andrej Karpathy: micrograd</a> — a tiny autograd engine in 100 lines of Python. The best way to <em>really</em> understand backprop.</li>
+</ul>
+
+<div class="footer">
+  <p>Next lesson: <a href="05-training-in-practice.html">Training in Practice</a> — overfitting, regularization, and hyperparameters.</p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="03-how-networks-learn.html">Previous: How Networks Learn</a></p>
+</div>
+
+<script>
+function check1(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'chain') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Backpropagation is the chain rule applied efficiently to neural networks. Each layer\'s gradient is computed by multiplying the gradient from above by its local derivative.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Backpropagation is an efficient application of the chain rule from calculus. It decomposes the total derivative into a product of per-layer derivatives.'; }
+}
+function check2(v) {
+  const fb = document.getElementById('q2-fb');
+  if (v === 'backward') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! The backward pass needs the cached activations to compute local gradients. For example, the gradient of ReLU(z) depends on the value of z — which we only have if we saved it during the forward pass.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The backward pass needs the intermediate values because local gradients (like d(ReLU(z))/dz) depend on the value of z, which was computed during the forward pass.'; }
+}
+</script>
+
+</body>
+</html>

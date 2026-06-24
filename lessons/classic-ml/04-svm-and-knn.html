@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classic ML 4: SVM & k-NN</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>SVM &amp; k-Nearest Neighbors</h1>
+<p><strong>Classic ML 4</strong> — Support Vector Machines (with kernels) and k-NN — two very different but important algorithms.</p>
+<div class="note"><strong>You'll get:</strong> Understanding of SVM (the "max margin" classifier) and the kernel trick, plus the simple but powerful k-nearest neighbors algorithm.</div>
+
+<h2>Support Vector Machine (SVM)</h2>
+<p>SVM finds the <strong>hyperplane</strong> that best separates two classes. "Best" = maximum margin — the widest possible gap between the hyperplane and the nearest points from each class (the <strong>support vectors</strong>).</p>
+<div class="formula-box">Margin = 2 / ||w||<br>Maximizing margin = minimizing ||w|| subject to correct classification</div>
+<p><strong>Hard margin:</strong> Requires perfectly separable data (rare in practice).</p>
+<p><strong>Soft margin:</strong> Allows some misclassifications via the C parameter. High C = hard margin (penalize every mistake). Low C = soft margin (allow some mistakes for a wider margin). C is the most important hyperparameter.</p>
+
+<h2>The Kernel Trick</h2>
+<p>SVM can learn <strong>nonlinear</strong> decision boundaries by implicitly mapping data to a higher-dimensional space where it becomes linearly separable — without actually computing the mapping.</p>
+<p>Common kernels: linear (no mapping), polynomial, RBF (radial basis function, the default), sigmoid. RBF introduces a γ parameter: high γ = complex boundary (risk of overfitting), low γ = smooth boundary.</p>
+<p><strong>Why it's called a trick:</strong> The kernel computes dot products in the high-dimensional space as a function of the original space — dramatically cheaper than the explicit mapping.</p>
+
+<h2>k-Nearest Neighbors (k-NN)</h2>
+<p>The simplest ML algorithm: store all training data. For a new point, find the k closest training points and vote (classification) or average (regression).</p>
+<p><strong>No training phase</strong> — just store the data. All computation happens at inference (lazy learning). Distance metric: Euclidean (default), Manhattan, cosine.</p>
+<p><strong>k parameter:</strong> Low k (1-3) = complex boundary, overfits. High k (20+) = smooth boundary. Choose via cross-validation.</p>
+<p><strong>Cons:</strong> Doesn't scale to high dimensions (curse of dimensionality — in 100D, everything is far from everything). Slow inference (must compute distance to every training point). Needs feature scaling.</p>
+
+<h2>SVM vs. Logistic Regression</h2>
+<p>SVM focuses on points near the boundary (support vectors) — it maximizes the margin. Logistic regression considers all points — it maximizes likelihood. SVM with RBF kernel is more flexible for complex boundaries. Logistic regression gives calibrated probabilities; SVM gives distance to boundary (not a true probability).</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What's the kernel trick in one sentence?"<br>
+<strong>A:</strong> The kernel trick lets SVM learn nonlinear boundaries by computing dot products in a high-dimensional space using only the original features — it maps data implicitly without the computational cost of the explicit transformation.</p>
+<p><strong>Q:</strong> "When would you use k-NN vs. a neural network?"<br>
+<strong>A:</strong> k-NN for small datasets (<10K points), low dimensions (<20 features), when interpretability isn't needed and inference speed doesn't matter. Neural networks for large datasets, high-dimensional data (images, text), and when you need fast inference at scale.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What does the C parameter in soft-margin SVM control?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="width" onclick="check('width')"> The width of the RBF kernel</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="penalty" onclick="check('penalty')"> The penalty for misclassification — high C = fewer mistakes allowed, lower C = wider margin but more mistakes</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="learning" onclick="check('learning')"> The learning rate for training</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="trees" onclick="check('trees')"> The number of support vectors</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://www.youtube.com/watch?v=efR1C6CvhmE">StatQuest: SVM</a></li>
+  <li><a href="https://scikit-learn.org/stable/modules/svm.html">scikit-learn SVM Guide</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="05-clustering.html">Clustering (K-Means, DBSCAN)</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="03-tree-methods.html">Previous: Tree Methods</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'penalty') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! C controls the penalty for misclassification. High C = try to classify everything correctly (narrower margin, risk of overfit). Low C = allow more mistakes for a wider margin (more regularization).'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. C is the misclassification penalty. High C = hard margin (minimize errors). Low C = soft margin (maximize margin even if some points are misclassified).'; }
+}
+</script>
+</body>
+</html>

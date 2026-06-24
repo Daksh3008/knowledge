@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Data Engineering 2: Spark & PySpark</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Spark &amp; PySpark for ML</h1>
+<p><strong>Data Engineering 2</strong> — Distributed data processing with Spark: DataFrames, Spark SQL, MLlib, and optimization for large-scale ML workloads.</p>
+<div class="note"><strong>Why this matters:</strong> Most production ML systems process terabytes of data. Pandas can't handle that. Spark is the standard for distributed data processing in the industry.</div>
+
+<h2>Spark Architecture (Condensed)</h2>
+<p><strong>Driver:</strong> The master node. Runs your Python code, plans the execution DAG, and distributes work to executors.</p>
+<p><strong>Executors:</strong> Worker nodes. Each has a CPU core and memory. They process data partitions in parallel.</p>
+<p><strong>DataFrames:</strong> Distributed collection of rows with named columns. The primary API (like Pandas, but distributed).</p>
+<p><strong>Lazy evaluation:</strong> Spark builds a DAG of transformations but doesn't execute until an action (like .count() or .write()) is called. This enables query optimization.</p>
+
+<h2>PySpark Cheatsheet</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+from pyspark.sql import SparkSession<br>
+spark = SparkSession.builder.appName("ml").getOrCreate()<br><br>
+# Read — handles CSV, Parquet, Delta, JSON, JDBC<br>
+df = spark.read.parquet("s3://bucket/features/")<br><br>
+# Transformations (lazy)<br>
+clean = df.filter(col("age") > 0).fillna({"income": 0})<br>
+features = clean.withColumn("log_income", log("income"))<br><br>
+# Aggregation<br>
+user_stats = features.groupBy("user_id").agg(<br>
+&nbsp;&nbsp;avg("spend").alias("avg_spend"),<br>
+&nbsp;&nbsp;count("*").alias("order_count")<br>
+)<br><br>
+# Machine Learning (MLlib)<br>
+from pyspark.ml.feature import VectorAssembler, StandardScaler<br>
+from pyspark.ml.classification import RandomForestClassifier
+</div>
+
+<h2>Spark Optimization</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Issue</th><th style="padding:0.4rem;text-align:left;">Cause</th><th style="padding:0.4rem;text-align:left;">Fix</th></tr>
+  <tr><td><strong>Skew</strong></td><td>One partition is much larger than others</td><td>Salting: add random key to redistribute, or repartition by a high-cardinality column</td></tr>
+  <tr><td><strong>Shuffle</strong></td><td>Data movement between executors (GROUP BY, JOIN)</td><td>Reduce shuffle by filtering before join, broadcasting small tables</td></tr>
+  <tr><td><strong>Spill</strong></td><td>Executor memory is full → data goes to disk</td><td>Increase executor memory or repartition to more partitions</td></tr>
+  <tr><td><strong>Small files</strong></td><td>Thousands of tiny Parquet files</td><td>Use coalesce() or repartition() before writing to control output files</td></tr>
+</table>
+
+<h2>When to Use Spark vs. Other Tools</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Tool</th><th style="padding:0.4rem;text-align:left;">Size</th><th style="padding:0.4rem;text-align:left;">Use Case</th></tr>
+  <tr><td><strong>Pandas</strong></td><td>&lt; 10 GB</td><td>Exploration, analysis on a single machine</td></tr>
+  <tr><td><strong>Spark</strong></td><td>100 GB — 100 TB</td><td>Distributed processing, ETL, feature engineering at scale</td></tr>
+  <tr><td><strong>Dask</strong></td><td>&lt; 1 TB</td><td>Parallel Pandas — familiar API, less overhead than Spark</td></tr>
+  <tr><td><strong>Trino/Presto</strong></td><td>Any</td><td>SQL queries on data lakes (faster than Spark for ad-hoc queries)</td></tr>
+</table>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Spark doesn't execute transformations until an action is called. Why?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="bug" onclick="check('bug')"> It's a bug in Spark's design</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="optimize" onclick="check('optimize')"> Lazy evaluation lets Spark build a complete execution plan and optimize the entire pipeline before running anything</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="simpler" onclick="check('simpler')"> It simplifies the implementation</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="memory" onclick="check('memory')"> It saves memory by not storing intermediate results</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="03-kafka-and-streaming.html">Kafka &amp; Stream Processing</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-sql-for-data-science.html">Previous: SQL</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='optimize'){fb.className='quiz-feedback correct';fb.textContent='Correct! Lazy evaluation allows Spark\'s Catalyst optimizer to reorder, combine, and optimize transformations. For example, pushing filters before joins (filter pushdown) can dramatically reduce the data shuffled. It also enables fault tolerance — the DAG can be replayed if a partition is lost.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Lazy evaluation enables the query optimizer to reorder and combine transformations for maximum efficiency. Without it, Spark would execute each transformation immediately, losing optimization opportunities.';}
+}
+</script>
+</body></html>

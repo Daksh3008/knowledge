@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLMs 6: Structured Output</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+  .formula-box { font-family: 'IBM Plex Mono', monospace; background: var(--code-bg); padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; text-align: center; font-size: 0.95rem; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<h1>Structured Output & Function Calling</h1>
+
+<p><strong>LLMs 6</strong> — How to make LLMs output valid JSON, follow schemas, and call functions reliably.</p>
+
+<div class="note">
+<strong>What you'll get:</strong> Understanding of the three approaches to structured output (prompting, constrained decoding, function calling) and when each is appropriate.
+</div>
+
+<h2>Why Structured Output Matters</h2>
+<p>LLMs output free text. Most software needs structured data (JSON, typed fields, validated schemas). You can't pipe free text into a database, a type system, or an API. Structured output is the bridge between LLMs and deterministic software.</p>
+
+<h2>Three Approaches</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Approach</th><th style="padding:0.4rem; text-align:left;">How It Works</th><th style="padding:0.4rem; text-align:left;">Reliability</th></tr>
+  <tr><td style="padding:0.4rem;"><strong>1. Prompt-based</strong></td><td style="padding:0.4rem;">"Respond in JSON: {\"name\": ..., \"age\": ...}"</td><td style="padding:0.4rem;">Low-Medium (may forget, may malform)</td></tr>
+  <tr><td style="padding:0.4rem;"><strong>2. Constrained Decoding</strong></td><td style="padding:0.4rem;">Force the token sampler to only produce tokens that fit a grammar (JSON schema)</td><td style="padding:0.4rem;">Very High (output is guaranteed valid)</td></tr>
+  <tr><td style="padding:0.4rem;"><strong>3. Function/Tool Calling</strong></td><td style="padding:0.4rem;">Model natively outputs structured tool requests as part of its training</td><td style="padding:0.4rem;">High (native model capability)</td></tr>
+</table>
+
+<h2>Approach 1: Prompt-Based</h2>
+<p>Simple and works with any model. Just ask for JSON. Problems: the model may add trailing commas, wrap in markdown code blocks, include explanatory text, or forget fields. Use a post-processing parser + retry logic.</p>
+
+<h2>Approach 2: Constrained Decoding</h2>
+<p>Libraries like <code>outlines</code>, <code>jsonformer</code>, and <code>guidance</code> modify the token sampling process to only allow tokens that produce valid JSON matching a schema:</p>
+<div class="formula-box">
+At each generation step:<br>
+1. Get the logits from the model<br>
+2. Mask out any token that would produce invalid JSON<br>
+3. Sample only from valid tokens<br><br>
+<strong>Result:</strong> The output is <em>guaranteed</em> to be valid JSON matching your schema.
+</div>
+<p>The downside: masking can distort the probability distribution, potentially reducing quality. In practice, the effect is minimal for simple schemas.</p>
+
+<h2>Approach 3: Function Calling (Native)</h2>
+<p>Modern LLMs (GPT-4, Claude 3, Gemini) have been fine-tuned to output structured tool calls natively. You define the function schema, and the model outputs a structured tool request instead of free text. This is the most reliable approach if your model supports it.</p>
+
+<p>Most LLM providers expose this as a separate API parameter where you pass JSON schema definitions, not as part of the prompt text.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the key advantage of constrained decoding over prompt-based structured output?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="faster" onclick="check('faster')"> It generates output faster</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="guaranteed" onclick="check('guaranteed')"> The output is guaranteed to be valid JSON matching the schema</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="cheaper" onclick="check('cheaper')"> It uses fewer tokens</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="smarter" onclick="check('smarter')"> It produces more intelligent responses</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How do you reliably get structured JSON from an LLM?"</p>
+<p><strong>A:</strong> Three approaches with increasing reliability: 1) Prompt-based — ask for JSON in the prompt (simple, but may produce malformed output). 2) Constrained decoding — use libraries like outlines or jsonformer that mask invalid tokens during generation, guaranteeing valid JSON (works with any model, small quality impact). 3) Function/tool calling — use the model's native function calling capability where you pass a JSON schema as an API parameter (most reliable, but requires a model that supports it). For production, combine function calling with a validation step and retry on parse failure.</p>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://github.com/outlines-dev/outlines">outlines</a> — structured text generation library</li>
+  <li><a href="https://github.com/1rgs/jsonformer">jsonformer</a> — simple JSON constraint library</li>
+  <li><a href="https://platform.openai.com/docs/guides/function-calling">OpenAI Function Calling Docs</a></li>
+</ul>
+
+<div class="footer">
+  <p>Topic complete. → <a href="../agents-production/01-agents.html">Next: Agents</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="05-prompt-injection-and-security.html">Previous: Security</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'guaranteed') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Constrained decoding masks invalid tokens at each step, guaranteeing the output matches your schema. Prompt-based output may produce invalid JSON, extra text, or malformed fields.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Constrained decoding guarantees valid output by masking tokens that would violate the schema. This eliminates parsing errors entirely.'; }
+}
+</script>
+</body>
+</html>

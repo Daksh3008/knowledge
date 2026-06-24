@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Frameworks 1: Agent SDKs Overview</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+</style>
+</head>
+<body>
+<h1>Agent SDKs Overview</h1>
+<p><strong>Frameworks 1</strong> — A comparative guide to the major AI agent frameworks: LangChain, LangGraph, CrewAI, AutoGen, Semantic Kernel, and when to use each.</p>
+<div class="note"><strong>You'll get:</strong> A decision framework for choosing the right agent SDK for your use case. Each framework has different strengths — there's no universal "best."</div>
+
+<h2>The Landscape</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Framework</th><th style="padding:0.4rem; text-align:left;">Core Abstraction</th><th style="padding:0.4rem; text-align:left;">Best For</th></tr>
+  <tr><td><strong>LangChain</strong></td><td>create_agent + middleware + tools</td><td>General-purpose agent apps, quick prototyping</td></tr>
+  <tr><td><strong>LangGraph</strong></td><td>State graphs, cycles, conditional edges</td><td>Complex multi-step workflows, human-in-the-loop</td></tr>
+  <tr><td><strong>CrewAI</strong></td><td>Role-based agents (researcher, writer, reviewer)</td><td>Multi-agent collaboration, content generation teams</td></tr>
+  <tr><td><strong>AutoGen (Microsoft)</strong></td><td>Conversational agents, code execution</td><td>Multi-agent conversations, code generation & execution</td></tr>
+  <tr><td><strong>Semantic Kernel</strong></td><td>Planner + plugins + memory (C#/Python)</td><td>.NET shops, enterprise (Microsoft ecosystem)</td></tr>
+  <tr><td><strong>Haystack</strong></td><td>Pipelines + retrieval + agents</td><td>Search & RAG-focused applications</td></tr>
+  <tr><td><strong>DSPy</strong></td><td>Programmatic prompt compiler</td><td>Optimizing prompts automatically (no manual prompt engineering)</td></tr>
+</table>
+
+<h2>Decision Framework</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">You Need</th><th style="padding:0.4rem; text-align:left;">Choose</th></tr>
+  <tr><td>Quick agent prototype with tools</td><td>LangChain (create_agent)</td></tr>
+  <tr><td>Complex branching workflows (human approval, loops)</td><td>LangGraph</td></tr>
+  <tr><td>Multiple specialized agents collaborating</td><td>CrewAI or AutoGen</td></tr>
+  <tr><td>.NET or Microsoft ecosystem integration</td><td>Semantic Kernel</td></tr>
+  <tr><td>Search-heavy or RAG-heavy application</td><td>Haystack</td></tr>
+  <tr><td>Optimize prompts automatically (no manual iteration)</td><td>DSPy</td></tr>
+</table>
+
+<h2>LangChain + LangGraph Relationship</h2>
+<p>LangChain v1 provides <code>create_agent</code> — a high-level agent API. LangGraph is a lower-level graph engine that powers agents under the hood. You can use either:</p>
+<ul>
+  <li><code>create_agent</code> = simple, one-call agent creation (uses LangGraph internally)</li>
+  <li>LangGraph directly = full control over state, edges, nodes, checkpointing</li>
+</ul>
+<p>In v1.x, LangGraph is the runtime. <code>create_agent</code> gives you a default graph. If you need custom behavior (human approval gates, conditional routing), drop down to LangGraph directly.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Which agent framework would you use for a customer support system with human escalation?"<br>
+<strong>A:</strong> LangGraph — because it supports conditional edges (if confidence < 0.7, route to human) and human-in-the-loop gates (pause execution until approved). LangChain's create_agent would handle basic cases, but LangGraph gives you the control structures needed for escalation logic. CrewAI or AutoGen would add unnecessary complexity for a single-agent system.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">When would you choose LangGraph over LangChain create_agent?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="always" onclick="check('always')"> Always — LangGraph is more powerful</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="complex" onclick="check('complex')"> When you need custom control flow: human approval, conditional routing, multi-step loops beyond basic ReAct</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="never" onclick="check('never')"> Never — create_agent covers all use cases</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="small" onclick="check('small')"> For small prototypes</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://docs.langchain.com/oss/python">LangChain v1 Docs</a></li>
+  <li><a href="https://docs.langchain.com/oss/python/langgraph">LangGraph Docs</a></li>
+  <li><a href="https://learn.microsoft.com/en-us/semantic-kernel/">Semantic Kernel Docs</a></li>
+  <li><a href="https://docs.crewai.com/">CrewAI Docs</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="02-langchain-deep-dive.html">LangChain Deep Dive</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'complex') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Use create_agent for simple agent loops (which covers 80% of cases). Drop to LangGraph when you need custom control flow: human approval gates, conditional routing, state branching, or multi-step workflows beyond basic ReAct.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. create_agent covers most use cases. LangGraph is for complex control flow needs like human-in-the-loop, conditional edges, and non-linear state transitions.'; }
+}
+</script>
+</body>
+</html>

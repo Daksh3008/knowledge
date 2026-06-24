@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Modern Architecture 7: Attention Variants</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Attention Variants</h1>
+<p><strong>Modern Architecture 7</strong> — Beyond the original attention: Grouped-Query Attention, Multi-Query Attention, Flash Attention, sliding window, and sparse attention.</p>
+<div class="note"><strong>Why this matters:</strong> Every modern LLM uses a variant of the original attention. GQA, MQA, and Flash Attention are the standards — understanding them is essential for production and interviews.</div>
+
+<h2>Why Variants Exist</h2>
+<p>Original multi-head attention (each head has its own Q, K, V) has a problem: the KV-cache scales with heads × layers × sequence length. For 80 layers × 64 heads × 4K context, the cache is enormous. Each variant trades quality vs. memory/speed differently.</p>
+
+<h2>Multi-Head Attention (Original)</h2>
+<p>Each head has separate Q, K, V projections. Full expressivity, full KV-cache cost.</p>
+<div style="margin:0.5rem 0;padding:0.3rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+H heads → H sets of KV vectors per layer → KV-cache = H × seq_len × head_dim
+</div>
+
+<h2>Multi-Query Attention (MQA)</h2>
+<p>All heads share <strong>one</strong> KV projection. Only Q is multi-head. This reduces KV-cache size by H× (e.g., 64×). Used in PaLM. Small quality loss, major memory savings.</p>
+<div style="margin:0.5rem 0;padding:0.3rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+H query heads → 1 KV head → KV-cache = 1 × seq_len × head_dim (H× smaller)
+</div>
+
+<h2>Grouped-Query Attention (GQA)</h2>
+<p>The middle ground: Q heads are divided into G groups. Each group shares one KV head. GQA is the standard in Llama 2/3, Mistral, and GPT-4.</p>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Type</th><th style="padding:0.4rem;text-align:left;">KV heads</th><th style="padding:0.4rem;text-align:left;">KV-cache size</th><th style="padding:0.4rem;text-align:left;">Used by</th></tr>
+  <tr><td>MHA</td><td>H (e.g., 64)</td><td>Full (64×)</td><td>Original Transformer</td></tr>
+  <tr><td>GQA</td><td>G (e.g., 8)</td><td>G/H of full (8× smaller)</td><td><strong>Llama 2/3, Mistral, GPT-4</strong></td></tr>
+  <tr><td>MQA</td><td>1</td><td>1/H of full (64× smaller)</td><td>PaLM, Falcon</td></tr>
+</table>
+
+<h2>Flash Attention</h2>
+<p>Not an attention variant — an <strong>implementation optimization</strong>. The standard attention writes the N×N attention matrix to HBM (GPU global memory), which is the bottleneck. Flash Attention tiles the computation across fast on-chip SRAM, never materializing the full N×N matrix:</p>
+<div style="margin:0.5rem 0;padding:0.5rem;background:white;border:1px solid var(--border);border-radius:6px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+Standard: Q·K^T → write N×N matrix to HBM → softmax → read → V → write output<br>
+&nbsp;&nbsp;→ Memory: O(N²), slow (HBM bandwidth bottleneck)<br><br>
+Flash: Tile Q/K/V in SRAM. Process one tile at a time using online softmax.<br>
+&nbsp;&nbsp;→ Memory: O(N), 2-10× faster, exact same output
+</div>
+<p>Flash Attention 2/3 further optimize: fewer non-matmul operations, better thread block scheduling, and support for multi-head attention variants. It's now the default in PyTorch 2.x.</p>
+
+<h2>Sliding Window & Sparse Attention</h2>
+<ul>
+  <li><strong>Sliding window (Mistral, LongFormer):</strong> Each token only attends to nearby tokens (e.g., 4K window). For long sequences, you stack layers so distant tokens can communicate indirectly. Memory: O(N × W) instead of O(N²).</li>
+  <li><strong>Dilated attention:</strong> Attend to every k-th token in some heads. Captures long-range patterns at lower cost.</li>
+  <li><strong>Global + local (LongFormer, BigBird):</strong> Some tokens (special [CLS] tokens) attend to all tokens; others attend locally.</li>
+</ul>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why did GQA become the standard attention variant in modern LLMs?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="quality" onclick="check('quality')"> It gives the best quality of all variants</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="balance" onclick="check('balance')"> It balances KV-cache reduction (8× smaller than MHA) with minimal quality loss — better quality than MQA, better memory than MHA</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="speed" onclick="check('speed')"> It's the fastest to compute</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="simple" onclick="check('simple')"> It's the simplest to implement</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="08-gpu-infrastructure.html">GPU Infrastructure</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="06-mixture-of-experts.html">Previous: MoE</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='balance'){fb.className='quiz-feedback correct';fb.textContent='Correct! GQA hits the sweet spot. MQA (1 KV head) saves the most memory but degrades quality noticeably. MHA (64 KV heads) gives the best quality but the largest cache. GQA (8 KV heads) captures most of the quality benefit of multi-head while getting most of the memory savings of MQA.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. GQA wins because it balances the trade-off: 8 KV heads instead of 64 means 8× smaller cache with minimal quality loss. It\'s the practical engineering choice.';}
+}
+</script>
+</body></html>

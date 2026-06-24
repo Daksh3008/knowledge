@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>LLMs 7: RLHF, DPO & Alignment</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>RLHF, DPO &amp; Alignment</h1>
+<p><strong>LLMs 7</strong> — How LLMs learn to be helpful, honest, and harmless: reward modeling, PPO, DPO, rejection sampling, and the alignment landscape.</p>
+<div class="note"><strong>Why this matters:</strong> Alignment is the key differentiator between a raw LLM and a useful product. Every frontier model uses these techniques. Interviewers at AI companies will test this deeply.</div>
+
+<h2>The Alignment Problem</h2>
+<p>A pretrained LLM predicts the next token — it doesn't care if its answer is helpful, safe, or truthful. Alignment teaches it to: be helpful (follow instructions), be honest (admit uncertainty, don't hallucinate), be harmless (refuse unsafe requests).</p>
+
+<h2>RLHF — Reinforcement Learning from Human Feedback</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:white;border:1px solid var(--border);border-radius:6px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+Step 1: Collect human preferences (which response is better?)<br>
+Step 2: Train a Reward Model to predict human preferences<br>
+Step 3: Optimize the LLM using PPO to maximize the Reward Model's score<br>
+&nbsp;&nbsp;&nbsp;&nbsp;+ KL penalty to prevent the LLM from drifting too far (reward hacking)
+</div>
+
+<div style="margin:0.5rem 0;padding:0.5rem;background:white;border:1px solid var(--border);border-radius:6px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+RLHF Loss = E[r(x,y)] - β × KL(π<sub>θ</sub> || π<sub>ref</sub>)<br>
+&nbsp;&nbsp;↑ maximize reward &nbsp;&nbsp;&nbsp;&nbsp;↑ stay close to original model
+</div>
+
+<p>The KL penalty is critical — without it, the model would find weird outputs that score high on the reward model but are broken English or deceptive (reward hacking).</p>
+
+<h2>DPO — Direct Preference Optimization</h2>
+<p>DPO simplifies RLHF by eliminating the separate reward model. Instead, it directly optimizes the policy using preference pairs, deriving an implicit reward from the policy itself:</p>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+# DPO loss: increase probability of preferred responses,<br>
+# decrease probability of dispreferred ones, with a reference point<br>
+loss = -log(σ(β × (log(π(y_w|x)/π_ref(y_w|x)) - log(π(y_l|x)/π_ref(y_l|x)))))
+</div>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Feature</th><th style="padding:0.4rem;text-align:left;">RLHF (PPO)</th><th style="padding:0.4rem;text-align:left;">DPO</th></tr>
+  <tr><td>Complexity</td><td>High (4 models: policy, ref, reward, value)</td><td>Low (2 models: policy, ref)</td></tr>
+  <tr><td>Stability</td><td>Notorious for instability</td><td>Stable, no reward model to train</td></tr>
+  <tr><td>Reward model</td><td>Separate reward model trained on preferences</td><td>Implicit reward derived from policy</td></tr>
+  <tr><td>Online data</td><td>PPO can generate new data during training</td><td>Static preference dataset</td></tr>
+  <tr><td>Popularity</td><td>Original ChatGPT, Claude, Gemini</td><td>Llama 3, modern open-source models</td></tr>
+</table>
+
+<h2>Rejection Sampling (Simpler Alternative)</h2>
+<p>Generate N responses for each prompt, have the reward model (or human) pick the best one, and fine-tune on the selected responses. Simpler than PPO — no online RL training. Used by Llama 2 and many open-source models.</p>
+
+<h2>Alignment Tax</h2>
+<p>Alignment reduces the model's <strong>diversity</strong> and sometimes its <strong>capability</strong> on certain tasks (e.g., creative writing becomes more generic). This is the "alignment tax." The art of alignment is maximizing helpfulness/harmlessness while minimizing capability loss.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why does RLHF use a KL penalty, and what happens without it?"<br>
+<strong>A:</strong> The KL penalty keeps the optimized model close to the original model. Without it, the model would engage in reward hacking — finding outputs that score high on the reward model but are not actually good (e.g., generating sycophantic praise, or using deceptive language patterns). The KL penalty constrains the model, trading off reward for staying close to the original language distribution.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the main advantage of DPO over PPO-based RLHF?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="faster" onclick="check('faster')"> DPO trains faster than PPO</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="simpler" onclick="check('simpler')"> DPO eliminates the need for a separate reward model — it optimizes directly from preferences, making training simpler and more stable</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="better" onclick="check('better')"> DPO produces better models than RLHF</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="data" onclick="check('data')"> DPO needs less training data</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="../modern-architecture/07-attention-variants.html">Attention Variants</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="06-structured-output.html">Previous: Structured Output</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='simpler'){fb.className='quiz-feedback correct';fb.textContent='Correct! DPO\'s key advantage is simplicity — it eliminates the separate reward model and the unstable PPO training loop. It directly optimizes the policy on preference pairs using a clever reformulation of the RLHF objective. This makes it the default choice for most open-source alignment projects.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. DPO\'s main advantage is eliminating the reward model and PPO complexity. It extracts an implicit reward from the policy itself, making training simpler, more stable, and less resource-intensive.';}
+}
+</script>
+</body></html>

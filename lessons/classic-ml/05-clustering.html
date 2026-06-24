@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classic ML 5: Clustering</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+</style>
+</head>
+<body>
+<h1>Clustering</h1>
+<p><strong>Classic ML 5</strong> — Unsupervised learning: K-Means, DBSCAN, hierarchical clustering, and evaluation.</p>
+<div class="note"><strong>You'll get:</strong> Understanding of when and how to group unlabeled data — essential for recommendation systems, customer segmentation, anomaly detection, and exploratory analysis.</div>
+
+<h2>K-Means Clustering</h2>
+<p>Partition n points into k clusters by minimizing within-cluster variance.</p>
+<ol>
+  <li>Pick k random cluster centers (centroids).</li>
+  <li>Assign each point to the nearest centroid.</li>
+  <li>Recalculate centroids as the mean of assigned points.</li>
+  <li>Repeat steps 2-3 until convergence.</li>
+</ol>
+<p><strong>Choosing k:</strong> Elbow method (plot inertia vs. k, look for the "elbow"). Silhouette score (measures cluster cohesion vs. separation, range -1 to 1, higher is better).</p>
+<p><strong>Cons:</strong> Assumes spherical clusters, sensitive to initialization (use k-means++), assumes clusters have similar size, struggles with high dimensions (curse of dimensionality).</p>
+
+<h2>DBSCAN (Density-Based)</h2>
+<p>Finds clusters as <strong>dense regions</strong> separated by sparse regions. No need to specify k.</p>
+<ul>
+  <li><strong>Core points:</strong> Have at least min_samples neighbors within radius ε.</li>
+  <li><strong>Border points:</strong> Within ε of a core point but not core themselves.</li>
+  <li><strong>Noise points:</strong> Not within ε of any core point (outliers).</li>
+</ul>
+<p><strong>Pros:</strong> Finds arbitrary-shaped clusters, handles outliers, no need to specify k. <strong>Cons:</strong> Sensitive to ε and min_samples, struggles with varying density clusters.</p>
+
+<h2>Hierarchical Clustering</h2>
+<p>Builds a tree of clusters (dendrogram) by either: <strong>Agglomerative</strong> (bottom-up: each point starts as its own cluster, merge closest pairs) or <strong>Divisive</strong> (top-down: start with one cluster, split recursively).</p>
+<p><strong>Linkage criteria:</strong> Single (shortest distance between clusters — creates long chains), Complete (farthest distance — creates compact clusters), Average (average distance), Ward (minimizes variance increase).</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How would you choose k in K-means?"<br>
+<strong>A:</strong> Use the elbow method: run K-means for k = 1 to 10, plot inertia (sum of squared distances to centroids). Choose k at the "elbow" where additional clusters give diminishing returns. Validate with silhouette score. Also consider domain knowledge — if you're segmenting customers into tiers, k=3 or k=5 might make business sense regardless of the elbow.</p>
+<p><strong>Q:</strong> "When would you use DBSCAN over K-Means?"<br>
+<strong>A:</strong> When clusters have irregular shapes (not spherical), when you need to detect outliers (DBSCAN identifies noise points), when you don't know k in advance, or when clusters have widely different sizes. Use K-Means when clusters are well-separated, spherical, and roughly equal size.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What distinguishes DBSCAN's core points from noise points?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="distance" onclick="check('distance')"> Core points are closer to the cluster center</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="neighbors" onclick="check('neighbors')"> Core points have at least min_samples neighbors within ε radius; noise points have fewer</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="label" onclick="check('label')"> Core points have labels; noise points don't</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="density" onclick="check('density')"> Core points have higher density than noise points</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://scikit-learn.org/stable/modules/clustering.html">scikit-learn Clustering Guide</a> — overview of all clustering methods</li>
+  <li><a href="https://www.youtube.com/watch?v=4b5d3muPQmA">StatQuest: K-Means Clustering</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="06-dimensionality-reduction.html">Dimensionality Reduction (PCA, t-SNE)</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="04-svm-and-knn.html">Previous: SVM &amp; k-NN</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'neighbors') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Core points have at least min_samples neighbors within ε. Border points are within ε of a core point but don\'t have enough neighbors themselves. Noise points have neither.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The defining criterion is the number of neighbors within ε. Core points have ≥ min_samples; noise points don\'t and aren\'t within ε of any core point.'; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 2: The Neuron — Atomic Unit of AI</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz { margin: 1.5rem 0; }
+  .quiz-question { font-weight: 600; margin-bottom: 0.5rem; }
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+  .formula { font-family: 'IBM Plex Mono', monospace; background: var(--code-bg); padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; text-align: center; font-size: 1.1rem; }
+  .network-viz { display: flex; justify-content: center; align-items: center; gap: 2rem; margin: 1.5rem 0; padding: 1.5rem; background: white; border: 1px solid var(--border); border-radius: 8px; }
+  .neuron-node { width: 60px; height: 60px; border-radius: 50%; background: var(--accent); color: white; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 0.9rem; position: relative; }
+  .neuron-node.input { background: var(--muted); }
+  .neuron-node.output { background: var(--green); }
+  .neuron-conn { position: absolute; width: 2px; height: 40px; background: var(--border); }
+  .math-highlight { color: var(--accent); font-weight: 600; }
+  .compare-table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  .compare-table th { background: var(--accent); color: white; padding: 0.5rem; text-align: left; }
+  .compare-table td { padding: 0.5rem; border-bottom: 1px solid var(--border); }
+  .compare-table tr:last-child td { border-bottom: none; }
+</style>
+</head>
+<body>
+
+<h1>The Neuron — Atomic Unit of AI</h1>
+
+<p><strong>Lesson 2 of ?</strong> — How a single artificial neuron works: the building block of every neural network from the simplest classifier to GPT-4.</p>
+
+<div class="note">
+<strong>What you'll get from this lesson:</strong> A real understanding of the fundamental unit of all modern AI. After this lesson, when someone says "neural network," you'll see <em>math you can trace through</em>, not a mysterious black box.
+</div>
+
+<h2>The Biological Inspiration</h2>
+
+<p>A human brain has ~86 billion neurons. Each neuron receives electrical signals through its dendrites, processes them in the cell body, and — if the combined signal is strong enough — fires an output down its axon to other neurons.</p>
+
+<p>The artificial neuron is a radical simplification of this:</p>
+
+<ul>
+  <li><strong>Dendrites</strong> → weighted inputs</li>
+  <li><strong>Cell body</strong> → weighted sum + activation function</li>
+  <li><strong>Axon</strong> → output signal</li>
+</ul>
+
+<div class="note">
+<strong>Key insight:</strong> Modern AI has drifted far from biology. The math works. The biological metaphor is just a story we tell to make it memorable.
+</div>
+
+<h2>The Mathematical Neuron (The Perceptron)</h2>
+
+<p>Invented in 1957 by Frank Rosenblatt, the perceptron is the simplest neural network: a single neuron that makes a decision. Here's exactly what happens inside one:</p>
+
+<div class="formula">
+  z = (w₁ · x₁) + (w₂ · x₂) + ... + (wₙ · xₙ) + b<br>
+  output = f(z)
+</div>
+
+<p>Three things go in, one number comes out:</p>
+
+<ol>
+  <li><strong>Inputs</strong> (x₁, x₂, ..., xₙ) — your data. For an image, these are pixel values. For text, they're word embeddings (we'll get there).</li>
+  <li><strong>Weights</strong> (w₁, w₂, ..., wₙ) — learnable parameters. Each weight says "how important is this input?"</li>
+  <li><strong>Bias</strong> (b) — a learnable parameter that shifts the threshold. Even if all inputs are zero, the bias let's the neuron still fire.</li>
+</ol>
+
+<p>The weighted sum z passes through an <strong>activation function</strong> f. The activation function is the secret sauce — it introduces <em>nonlinearity</em>.</p>
+
+<div class="definition">
+<strong>Why nonlinearity matters:</strong> Without it, stacking layers would just be matrix multiplication — equivalent to a single layer. Nonlinearity is what lets neural networks learn complex patterns. Without activation functions, deep learning wouldn't exist.
+</div>
+
+<h2>Activation Functions</h2>
+
+<table class="compare-table">
+  <tr>
+    <th>Function</th>
+    <th>Formula</th>
+    <th>Output Range</th>
+    <th>Used For</th>
+  </tr>
+  <tr>
+    <td><strong>Step</strong> (original perceptron)</td>
+    <td>f(z) = 1 if z > 0 else 0</td>
+    <td>{0, 1}</td>
+    <td>Historical only</td>
+  </tr>
+  <tr>
+    <td><strong>Sigmoid</strong></td>
+    <td>f(z) = 1 / (1 + e<sup>-z</sup>)</td>
+    <td>(0, 1)</td>
+    <td>Output of binary classifiers</td>
+  </tr>
+  <tr>
+    <td><strong>Tanh</strong></td>
+    <td>f(z) = (e<sup>z</sup> - e<sup>-z</sup>) / (e<sup>z</sup> + e<sup>-z</sup>)</td>
+    <td>(-1, 1)</td>
+    <td>Hidden layers (older style)</td>
+  </tr>
+  <tr>
+    <td><strong>ReLU</strong></td>
+    <td>f(z) = max(0, z)</td>
+    <td>[0, ∞)</td>
+    <td><strong>Default for hidden layers</strong></td>
+  </tr>
+</table>
+
+<p><strong>Why ReLU won:</strong> Sigmoid and Tanh have a problem called "vanishing gradients" — for very positive or very negative inputs, their slope is nearly zero, so the network stops learning. ReLU keeps a slope of 1 for positive inputs, so gradients flow freely. It's also computationally trivial (just max(0, z)).</p>
+
+<h2>Worked Example: Trace a Forward Pass</h2>
+
+<p>Say we have a single neuron with:</p>
+
+<ul>
+  <li>Two inputs: x₁ = 2, x₂ = -1</li>
+  <li>Weights: w₁ = 0.5, w₂ = 1.5</li>
+  <li>Bias: b = -0.5</li>
+  <li>Activation: ReLU</li>
+</ul>
+
+<div class="formula">
+  Step 1: z = (0.5 × 2) + (1.5 × -1) + (-0.5)<br>
+  Step 2: z = 1 + (-1.5) + (-0.5) = <span class="math-highlight">-1.0</span><br>
+  Step 3: f(z) = max(0, -1.0) = <span class="math-highlight">0</span>
+</div>
+
+<p>The neuron outputs 0. With different weights, the output would change. The entire goal of training is finding weights that produce the <em>right</em> outputs.</p>
+
+<h2>From One Neuron to Many: What Is a Layer?</h2>
+
+<p>A <strong>layer</strong> is just a collection of neurons that all receive the same inputs. If you have 3 neurons receiving 2 inputs each, that's a layer of size 3.</p>
+
+<p>Multiple layers stacked = a <strong>deep neural network</strong>:</p>
+
+<div class="network-viz">
+  <div>
+    <div class="neuron-node input">x₁</div>
+    <div class="neuron-node input" style="margin-top:0.5rem;">x₂</div>
+  </div>
+  <div style="color: var(--muted);">→</div>
+  <div>
+    <div class="neuron-node" style="background: var(--orange);">n₁</div>
+    <div class="neuron-node" style="margin-top:0.5rem; background: var(--orange);">n₂</div>
+    <div class="neuron-node" style="margin-top:0.5rem; background: var(--orange);">n₃</div>
+  </div>
+  <div style="color: var(--muted);">→</div>
+  <div>
+    <div class="neuron-node output">ŷ</div>
+  </div>
+</div>
+
+<p style="text-align:center; font-size:0.85rem; color: var(--muted);">Input layer (2) → Hidden layer (3) → Output layer (1)</p>
+
+<p>The input layer is just the raw data. Hidden layers transform it. The output layer produces the final answer. "Deep" learning = 3+ hidden layers.</p>
+
+<h2>The Big Idea: Universal Approximation</h2>
+
+<p>A neural network with just one hidden layer can approximate <em>any continuous function</em> to arbitrary precision — provided the hidden layer is large enough. This is the <strong>Universal Approximation Theorem</strong>.</p>
+
+<p>Practically, this means: if a pattern exists in your data, a big enough neural network can learn it. The challenge is finding the right weights (training) and not memorizing noise (overfitting).</p>
+
+<div class="note">
+<strong>Takeaway:</strong> Every modern AI system — from the spam filter to GPT-4 — is built from these same neurons, just vastly more of them (GPT-4 has ~1.7 trillion parameters) arranged in clever architectures.
+</div>
+
+<h2>Quick Quiz</h2>
+
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">1. What would a neuron output with ReLU activation if z = -3?</div>
+  <div class="quiz-feedback" id="q1-feedback"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="-3" onclick="checkQ1('-3')"> -3</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="0" onclick="checkQ1('0')"> 0</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="3" onclick="checkQ1('3')"> 3</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="cant-tell" onclick="checkQ1('cant-tell')"> Can't tell without the inputs</label>
+
+  <div class="quiz-question" style="margin-top:1.5rem;">2. Why do we need activation functions?</div>
+  <div class="quiz-feedback" id="q2-feedback"></div>
+  <label class="quiz-option"><input type="radio" name="q2" value="cool" onclick="checkQ2('cool')"> To make the network "look deep"</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="nonlinear" onclick="checkQ2('nonlinear')"> To introduce nonlinearity so stacked layers learn more than a single layer could</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="output" onclick="checkQ2('output')"> To produce the final output</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="prevent" onclick="checkQ2('prevent')"> To prevent overfitting</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Walk me through what happens inside a single neuron when it processes an input."</p>
+<p><strong>A:</strong> It computes a weighted sum of its inputs (z = Σ(wᵢ·xᵢ) + b), then applies an activation function (ReLU: max(0,z)). The output is a single number that either passes through to the next layer or is squashed to 0 (ReLU). The weights and bias are learned during training — they determine which patterns the neuron fires for.</p>
+
+<h2>Further Reading</h2>
+
+<ul>
+  <li><a href="http://neuralnetworksanddeeplearning.com/chap1.html">Michael Nielsen, Chapter 1: "Perceptrons"</a> — the definitive free introduction</li>
+  <li><a href="https://victorzhou.com/series/neural-networks-from-scratch">Victor Zhou: "Neural Networks From Scratch"</a> — implement a neuron in Python in 10 minutes</li>
+  <li><a href="https://www.youtube.com/playlist?list=PLZHQObOWTQDNU6R1_67000Dx_ZCJB-3pi">3Blue1Brown: "Neural Networks" — the best visual intuition</a></li>
+</ul>
+
+<div class="footer">
+  <p>Have questions? Ask your agent (me!) — I can elaborate on anything that's unclear, trace through more examples, or adapt the pace.</p>
+  <p>Next lesson: <a href="02-from-neuron-to-network.html"><strong>From Neuron to Network</strong></a> — we'll stack neurons into layers, define loss, and understand what "training" actually means.</p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="../langchain/01-welcome-to-langchain.html">Overview: LangChain</a></p>
+</div>
+
+<script>
+function checkQ1(val) {
+  const fb = document.getElementById('q1-feedback');
+  if (val === '0') {
+    fb.className = 'quiz-feedback correct';
+    fb.textContent = 'Correct! ReLU outputs max(0, z), and max(0, -3) = 0.';
+  } else {
+    fb.className = 'quiz-feedback wrong';
+    fb.textContent = 'Not quite. ReLU = max(0, z). If z = -3, then max(0, -3) = 0. Try again!';
+  }
+}
+function checkQ2(val) {
+  const fb = document.getElementById('q2-feedback');
+  if (val === 'nonlinear') {
+    fb.className = 'quiz-feedback correct';
+    fb.textContent = 'Right! Without nonlinear activation functions, stacking layers would be equivalent to a single layer (just matrix multiplication). Nonlinearity is what gives neural networks their power.';
+  } else {
+    fb.className = 'quiz-feedback wrong';
+    fb.textContent = 'Not quite. The key purpose is introducing nonlinearity. Without it, deep networks collapse into the equivalent of a single layer. Try again!';
+  }
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agents & Production 4: Advanced Agent Patterns</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+  .pattern-card { margin:1rem 0; padding:0.8rem; background:white; border:1px solid var(--border); border-radius:6px; border-left:3px solid var(--accent); }
+</style>
+</head>
+<body>
+
+<h1>Advanced Agent Patterns</h1>
+
+<p><strong>Agents & Production 4</strong> — Beyond basic ReAct: planning, reflection, multi-agent coordination, and human-in-the-loop.</p>
+
+<div class="note">
+<strong>What you'll get:</strong> A toolkit of advanced agent patterns that solve real problems — error recovery, long-horizon planning, delegation, and human oversight.
+</div>
+
+<h2>Pattern 1: Plan-and-Execute</h2>
+<div class="pattern-card">
+<p>Basic agents act reactively (ReAct: think → act → observe → repeat). <strong>Plan-and-Execute</strong> adds a planning phase at the start: the agent generates a complete plan, then executes step by step, re-planning when necessary.</p>
+<p><strong>Why it matters:</strong> Reactive agents can get stuck in local loops. Planning gives the agent a global view of the task, reducing wasted steps and catching impossible tasks early.</p>
+</div>
+
+<h2>Pattern 2: Reflection & Self-Critique</h2>
+<div class="pattern-card">
+<p>After generating a response, the agent reflects: "Is this correct? Are there gaps? Could it be better?" If flaws are found, it iterates. This is also called <strong>self-consistency</strong> or <strong>self-refinement</strong>.</p>
+<p><strong>Implementation:</strong> A second agent (or the same agent with a different system prompt) reviews the first agent's output. This catches hallucinations, format errors, and reasoning gaps.</p>
+</div>
+
+<h2>Pattern 3: Delegation (Multi-Agent)</h2>
+<div class="pattern-card">
+<p>A <strong>supervisor agent</strong> decomposes the task and delegates subtasks to <strong>worker agents</strong>. Workers return results; the supervisor synthesizes the final answer.</p>
+<p><strong>Key design choice:</strong> Workers should be stateless and have narrow, well-defined responsibilities. Each worker gets only the context it needs (not the entire conversation).</p>
+</div>
+
+<h2>Pattern 4: Human-in-the-Loop (HITL)</h2>
+<div class="pattern-card">
+<p>For high-stakes actions (sending an email, making a purchase, modifying a database), the agent pauses and requests human approval. This is critical for production agents.</p>
+<p><strong>Implementation:</strong> The agent's tool definitions include an <code>requires_approval</code> flag. The runtime checks this before executing; if true, it queues the action for human review.</p>
+</div>
+
+<h2>Pattern 5: Memory & State Management</h2>
+<div class="pattern-card">
+<p>Production agents need three kinds of memory:</p>
+<ul>
+  <li><strong>Episodic:</strong> What happened in this conversation (context window)</li>
+  <li><strong>Semantic:</strong> Facts learned across sessions (vector DB)</li>
+  <li><strong>Procedural:</strong> How to do things (tool definitions, system prompt)</li>
+</ul>
+<p><strong>The hard problem:</strong> Context windows fill up. Strategies: summarization, sliding windows, hierarchical memory (retrieve relevant past interactions via embedding similarity).</p>
+</div>
+
+<h2>Putting It Together: A Robust Agent</h2>
+<p>A production agent combines multiple patterns:</p>
+<ol>
+  <li><strong>Plan:</strong> Decompose the user request into steps</li>
+  <li><strong>Execute:</strong> Do each step with tools</li>
+  <li><strong>Reflect:</strong> Check if the result is correct</li>
+  <li><strong>Escalate:</strong> If confidence is low or action is high-risk, ask human</li>
+  <li><strong>Persist:</strong> Save results to memory for future conversations</li>
+</ol>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What advantage does Plan-and-Execute have over basic ReAct?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="faster" onclick="check('faster')"> It executes steps faster</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="global" onclick="check('global')"> It forms a global plan first, reducing wasted steps and catching impossible tasks early</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="simpler" onclick="check('simpler')"> It's simpler to implement than ReAct</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="memory" onclick="check('memory')"> It uses less memory</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How do you prevent an agent from getting stuck in an infinite loop?"</p>
+<p><strong>A:</strong> Multiple safeguards: 1) Max turns — hard limit on conversation turns (e.g., 25). 2) Max consecutive identical tool calls — if the same tool with the same arguments repeats 3 times, force-stop. 3) Loop detection — track tool call history and detect repeating patterns. 4) Escalation — after all limits hit, route to a human supervisor with full trace. The most important: make the "final answer" tool always available — the agent can always choose to respond if it's stuck, rather than being forced into silence.</p>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2305.15717">"Plan-and-Solve Prompting" (Wang et al., 2023)</a></li>
+  <li><a href="https://arxiv.org/abs/2303.17651">"Reflexion: Language Agents with Verbal Reinforcement Learning" (Shinn et al., 2023)</a></li>
+  <li><a href="https://arxiv.org/abs/2308.08155">"AutoGen" (Microsoft, 2023)</a> — multi-agent framework</li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="05-llm-observability.html">LLM Observability</a> · <a href="../../reference/glossary.html">Glossary</a> · <a href="01-agents.html">Previous: Agents</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'global') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Plan-and-Execute creates a global plan first, allowing the agent to reason about the entire task before acting. This prevents getting stuck in local loops and helps catch impossible requests early.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The advantage is having a global plan before execution, which prevents reactive loops and wasted steps by giving the agent a big-picture view of the task.'; }
+}
+</script>
+</body>
+</html>

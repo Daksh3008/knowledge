@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Software Eng 7: FastAPI for ML Serving</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>FastAPI for ML Serving</h1>
+<p><strong>Software Engineering 7</strong> — Building production-grade ML inference APIs with FastAPI: request/response models, async endpoints, streaming, dependency injection, and testing.</p>
+<div class="note"><strong>Why this matters:</strong> FastAPI has become the de facto Python framework for serving ML models. It's the most likely tool you'll use to expose a model as an API, and interviewers expect you to know it.</div>
+
+<h2>Why FastAPI for ML</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Feature</th><th style="padding:0.4rem;text-align:left;">Why It Matters for ML</th></tr>
+  <tr><td><strong>Async support</strong></td><td>Handle concurrent requests without blocking — critical for LLM inference (which is I/O-bound waiting for GPU)</td></tr>
+  <tr><td><strong>Pydantic models</strong></td><td>Automatic request/response validation — ensures malformed data never reaches your model</td></tr>
+  <tr><td><strong>Auto docs (Swagger)</strong></td><td>Stakeholders can test endpoints without writing code. OpenAPI schema can generate clients.</td></tr>
+  <tr><td><strong>Dependency injection</strong></td><td>Inject model instances, DB connections, and config — makes testing trivial (swap real model for mock)</td></tr>
+  <tr><td><strong>Background tasks</strong></td><td>Log predictions, trigger retraining, or send monitoring data without blocking the response</td></tr>
+  <tr><td><strong>Streaming</strong></td><td>SSE (Server-Sent Events) for streaming LLM responses token-by-token</td></tr>
+</table>
+
+<h2>Basic ML Inference API</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+from fastapi import FastAPI, HTTPException<br>
+from pydantic import BaseModel<br>
+import joblib<br><br>
+app = FastAPI(title="Fraud Detection API")<br>
+model = joblib.load("model.pkl")&nbsp;&nbsp;# Load once at startup<br><br>
+class PredictionRequest(BaseModel):<br>
+&nbsp;&nbsp;amount: float<br>
+&nbsp;&nbsp;merchant_category: str<br>
+&nbsp;&nbsp;user_age: int<br>
+&nbsp;&nbsp;transaction_hour: int<br><br>
+class PredictionResponse(BaseModel):<br>
+&nbsp;&nbsp;score: float<br>
+&nbsp;&nbsp;is_fraud: bool<br>
+&nbsp;&nbsp;prediction_id: str<br><br>
+@app.post("/v1/predict", response_model=PredictionResponse)<br>
+async def predict(request: PredictionRequest):<br>
+&nbsp;&nbsp;features = [[request.amount, request.user_age, request.transaction_hour]]<br>
+&nbsp;&nbsp;score = model.predict_proba(features)[0, 1]<br>
+&nbsp;&nbsp;if score > 0.8:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;raise HTTPException(400, "Flagged for review")<br>
+&nbsp;&nbsp;return PredictionResponse(score=score, is_fraud=score > 0.5, prediction_id=generate_id())
+</div>
+
+<p><strong>Key patterns:</strong> Pydantic validates input. Model loaded once at import time (not per-request). HTTPException for business logic errors (400) vs generic 500s.</p>
+
+<h2>Dependency Injection for Models</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+from fastapi import Depends<br><br>
+def get_model():<br>
+&nbsp;&nbsp;return joblib.load("model.pkl")&nbsp;&nbsp;# In production, use a model registry client<br><br>
+@app.post("/predict")<br>
+async def predict(request: PredictionRequest, model=Depends(get_model)):<br>
+&nbsp;&nbsp;score = model.predict_proba(...)[0, 1]<br>
+&nbsp;&nbsp;return {"score": score}
+</div>
+<p><strong>Why DI matters for testing:</strong> In tests, override the dependency with a mock model:</p>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+app.dependency_overrides[get_model] = lambda: MockModel()  # Returns fixed scores
+</div>
+
+<h2>Streaming LLM Responses (SSE)</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+from fastapi.responses import StreamingResponse<br>
+import asyncio<br><br>
+@app.post("/v1/generate")<br>
+async def generate(prompt: str):<br>
+&nbsp;&nbsp;async def stream():<br>
+&nbsp;&nbsp;&nbsp;&nbsp;async for token in llm.generate_stream(prompt):  # async generator<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;yield f"data: {token}\n\n"<br>
+&nbsp;&nbsp;return StreamingResponse(stream(), media_type="text/event-stream")
+</div>
+<p>This lets the client stream tokens as they're generated (TTFT < 1s) instead of waiting for the full response (which could be 10-30s).</p>
+
+<h2>Lifecycle Events</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+@app.on_event("startup")<br>
+async def load_large_model():<br>
+&nbsp;&nbsp;global model<br>
+&nbsp;&nbsp;model = await load_model_async()  # don't block server startup<br><br>
+@app.on_event("shutdown")<br>
+async def cleanup():<br>
+&nbsp;&nbsp;await model.unload()  # free GPU memory
+</div>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How would you serve an LLM as an API, handling 100 concurrent users with streaming?"</p>
+<p><strong>A:</strong> FastAPI with async endpoints + StreamingResponse (SSE). Use dependency injection to load the LLM once at startup (not per-request). For 100 concurrent users, the bottleneck is GPU memory (KV-cache scales with concurrency). Solution: use vLLM with PagedAttention for efficient batching, and continuous batching to maximize GPU utilization. Add a queue (Redis/SQS) if concurrency exceeds capacity. Monitor: TTFT, TPOT, tokens/sec, queue depth.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why would you use StreamingResponse for an LLM inference API instead of returning the full response?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="simpler" onclick="check('simpler')"> It's simpler to implement</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="ttft" onclick="check('ttft')"> Time-to-first-token drops from 10-30s to ~500ms — the user sees tokens immediately instead of waiting for the full response</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="cost" onclick="check('cost')"> It costs less than returning the full response</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="model" onclick="check('model')"> The model only supports streaming output</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://fastapi.tiangolo.com/">FastAPI Docs</a> — excellent official docs</li>
+  <li><a href="https://fastapi.tiangolo.com/tutorial/dependencies/">Dependency Injection Guide</a></li>
+  <li><a href="https://fastapi.tiangolo.com/advanced/custom-response/#streamingresponse">StreamingResponse</a></li>
+</ul>
+
+<div class="footer">
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-api-design-rest-grpc.html">Previous: API Design</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='ttft'){fb.className='quiz-feedback correct';fb.textContent='Correct! Streaming reduces perceived latency dramatically. Instead of waiting 10-30s for the full response, the user sees the first token in ~500ms and subsequent tokens stream in. This is essential for LLM APIs (chat, copilot, etc.).';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The key benefit is perceived latency — the user sees tokens immediately rather than waiting for the complete generation. TTFT drops from full-response time to ~500ms.';}
+}
+</script>
+</body></html>

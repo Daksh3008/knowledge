@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Frameworks 3: LangGraph — Graph Agents</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+</style>
+</head>
+<body>
+<h1>LangGraph — Graph-Based Agents</h1>
+<p><strong>Frameworks 3</strong> — LangGraph's state-graph architecture: nodes, edges, conditional routing, checkpointing, and human-in-the-loop.</p>
+<div class="note"><strong>You'll get:</strong> Understanding of the graph-based agent model that powers LangChain v1 under the hood — and how to use it directly when you need complex control flow.</div>
+
+<h2>Graph Model vs. Linear Pipeline</h2>
+<p>Most agent frameworks use a linear loop: Think → Act → Observe → Repeat. LangGraph uses a <strong>state graph</strong>: nodes (processes) connected by edges (transitions), with a central state object that all nodes read and write.</p>
+
+<div style="margin:1rem 0; padding:1rem; background:white; border:1px solid var(--border); border-radius:8px; text-align:center; font-family:'IBM Plex Mono',monospace; font-size:0.85rem;">
+[Start] → [Call LLM] → [Decide: respond or use tool?]<br>
+&nbsp;&nbsp;&nbsp;&nbsp;↓ respond → [End]<br>
+&nbsp;&nbsp;&nbsp;&nbsp;↓ tool → [Execute Tool] → [Call LLM] → ...
+</div>
+<p>Each node updates the shared <strong>State</strong> (messages, tool results, metadata). Edges can be <strong>conditional</strong> — the next node depends on the current state.</p>
+
+<h2>Key Concepts</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Concept</th><th style="padding:0.4rem; text-align:left;">What It Is</th></tr>
+  <tr><td><strong>State</strong></td><td>A TypedDict defining the graph's data. Typically includes messages, next_action, metadata.</td></tr>
+  <tr><td><strong>Node</strong></td><td>A function that receives the full state and returns updates. "Call LLM" and "Execute Tool" are nodes.</td></tr>
+  <tr><td><strong>Edge</strong></td><td>Connects nodes — defines the flow. Can be fixed (always go from A to B) or conditional (A → B or C depending on state).</td></tr>
+  <tr><td><strong>Checkpoint</strong></td><td>Serialized snapshot of the graph state at each step. Enables pause/resume, time travel, and recovery.</td></tr>
+  <tr><td><strong>Interrupt</strong></td><td>Pause execution at a specific node (e.g., before executing a tool). Used for human-in-the-loop.</td></tr>
+</table>
+
+<h2>Human-in-the-Loop with Interrupts</h2>
+<div style="margin:1rem 0; padding:0.8rem; background:var(--code-bg); border-radius:6px; font-family:'IBM Plex Mono',monospace; font-size:0.85rem; line-height:1.5;">
+graph = StateGraph(AgentState)<br>
+graph.add_node("call_llm", call_llm_node)<br>
+graph.add_node("execute_tool", execute_tool_node)<br><br>
+# Add interrupt before tool execution for approval<br>
+graph.add_conditional_edges(<br>
+&nbsp;&nbsp;"call_llm",<br>
+&nbsp;&nbsp;decide_next,  # returns "respond", "execute_tool", or "needs_approval"<br>
+&nbsp;&nbsp;{"respond": END, "execute_tool": "execute_tool", "needs_approval": "__interrupt__"}<br>
+)
+</div>
+<p>When the graph hits <code>__interrupt__</code>, execution pauses and returns the pending action. A human reviews and either approves or rejects. Then execution resumes from that point.</p>
+
+<h2>Checkpointing</h2>
+<p>LangGraph's checkpointing saves the state after every node execution. This enables:</p>
+<ul>
+  <li><strong>Fault recovery:</strong> If the process crashes, restart from the last checkpoint (not from scratch)</li>
+  <li><strong>Time travel:</strong> Branch from a previous checkpoint to explore alternative paths</li>
+  <li><strong>Audit trail:</strong> Full record of every state transition for debugging</li>
+  <li><strong>Multi-agent coordination:</strong> Shared state across agents via checkpointed store</li>
+</ul>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What does a conditional edge in LangGraph enable that a linear agent loop can't?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="speed" onclick="check('speed')"> Faster execution</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="branching" onclick="check('branching')"> Dynamic routing based on state: route to human approval, retry with different params, or branch to parallel execution paths</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="memory" onclick="check('memory')"> Better memory management</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="tools" onclick="check('tools')"> Support for more tools</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://docs.langchain.com/oss/python/langgraph">LangGraph Docs</a></li>
+  <li><a href="https://docs.langchain.com/oss/python/langgraph/how-tos/human-in-the-loop">Human-in-the-loop Guide</a></li>
+  <li><a href="https://docs.langchain.com/oss/python/langgraph/concepts/checkpointing">Checkpointing Docs</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="04-llamaindex.html">LlamaIndex — Data Framework for LLMs</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="02-langchain-deep-dive.html">Previous: LangChain Deep Dive</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'branching') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Conditional edges let the graph route to different nodes based on the current state. This enables: human approval gates ("needs human"? → interrupt), retry logic (tool failed? → retry with new params), or parallel execution (split into subgraphs).'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Conditional edges enable dynamic state-based routing — different nodes execute depending on what happened, not a fixed loop. This is essential for human-in-the-loop, retry logic, and branching workflows.'; }
+}
+</script>
+</body>
+</html>

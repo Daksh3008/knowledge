@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>System Design 4: Designing Data Pipelines for AI</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+</style>
+</head>
+<body>
+
+<h1>Designing Data Pipelines for AI</h1>
+<p><strong>System Design 4</strong> — The data infrastructure that powers RAG, fine-tuning, eval, and monitoring: ingestion, processing, storage, and serving.</p>
+
+<div class="note"><strong>You'll get:</strong> A practical understanding of data engineering for AI systems — how to design pipelines that keep your AI accurate, fresh, and observable.</div>
+
+<h2>The Three Pipelines Every AI System Needs</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Pipeline</th><th style="padding:0.4rem; text-align:left;">What It Does</th><th style="padding:0.4rem; text-align:left;">How Often</th></tr>
+  <tr><td><strong>Ingestion</strong></td><td>Extract, chunk, embed, and index documents into vector DB</td><td>Continuous / daily</td></tr>
+  <tr><td><strong>Feedback</strong></td><td>Collect user feedback, log traces, run eval, update monitoring</td><td>Real-time / hourly</td></tr>
+  <tr><td><strong>Improvement</strong></td><td>Sample traces → create eval datasets → fine-tune → A/B test</td><td>Weekly / monthly</td></tr>
+</table>
+
+<h2>Ingestion Pipeline (Deep Dive)</h2>
+<p><strong>Step 1 — Extract:</strong> Pull documents from source (S3, SharePoint, web crawl, database). Handle formats: PDF, HTML, Markdown, DOCX.</p>
+<p><strong>Step 2 — Clean:</strong> Remove headers/footers, normalize encoding, deduplicate near-identical content, extract metadata (date, author, source URL).</p>
+<p><strong>Step 3 — Chunk:</strong> Split into pieces. Semantic chunking (at paragraph/section boundaries) beats fixed-size. Store parent-child relationships for hierarchical retrieval.</p>
+<p><strong>Step 4 — Embed:</strong> Generate embeddings using a model (text-embedding-3-small, BGE, E5). Batch processing for efficiency: 100-1000 chunks per API call.</p>
+<p><strong>Step 5 — Index:</strong> Store in vector DB with metadata filters (date range, source type, department). Enable hybrid search (vector + keyword).</p>
+
+<h2>Feedback Pipeline</h2>
+<p>This is the most <strong>underrated</strong> pipeline. Without it, you're flying blind:</p>
+<ul>
+  <li><strong>Log every trace:</strong> prompt, response, latency, cost, retrieved chunks, tool calls</li>
+  <li><strong>Collect user feedback:</strong> thumbs up/down, follow-up rate (did they rephrase?), task completion</li>
+  <li><strong>Run automated eval:</strong> LLM-as-judge on sampled traces, hallucination detection, format compliance</li>
+  <li><strong>Alert on regressions:</strong> eval score drops, cost spikes, latency p99 increases</li>
+</ul>
+<p>Store traces in a columnar DB (ClickHouse, BigQuery) for efficient querying. Retention: 30-90 days raw, 12+ months aggregated.</p>
+
+<h2>Improvement Pipeline (Data Flywheel)</h2>
+<div style="margin:1rem 0; padding:1rem; background:white; border:1px solid var(--border); border-radius:8px; text-align:center;">
+  <p><strong>Production data → Eval datasets → Fine-tuning → A/B test → Deploy → More data</strong></p>
+  <p style="font-size:0.85rem; color:var(--muted);">The flywheel: better data → better model → better user experience → more data</p>
+</div>
+<ol>
+  <li><strong>Sample:</strong> Pull traces with low user satisfaction scores</li>
+  <li><strong>Curate:</strong> Have annotators (or LLM-as-judge) create golden responses</li>
+  <li><strong>Fine-tune:</strong> Use LoRA to adapt behavior based on these examples</li>
+  <li><strong>A/B test:</strong> Compare new version vs. production on live traffic</li>
+  <li><strong>Deploy:</strong> Roll out if metrics improve. Repeat.</li>
+</ol>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How would you design the data pipeline for a legal document QA system?"</p>
+<p><strong>A:</strong> Ingestion: PDF parsing (PyMuPDF) → chunk by section headers (legal docs have clear structure) → embed with legal-domain fine-tuned model → store with jurisdiction/date/case-number metadata. Retrieval: hybrid search — exact match for case citations (BM25), semantic for concepts (vector). Feedback: track which retrieved docs the LLM actually uses (citation analysis). Improvement: when a fact is wrong, flag the document and the chunk for re-indexing.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why is the feedback pipeline critical for production AI systems?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="optional" onclick="check('optional')"> It's optional — AI systems work fine without it</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="quality" onclick="check('quality')"> It's the only way to detect silent quality degradation and drive continuous improvement</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="cost" onclick="check('cost')"> It reduces costs</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="legal" onclick="check('legal')"> It's required by law</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://docs.google.com/document/d/1nZ5P7Gz7KqQJ6QZhGkH3W3c1OyQbGQY/edit">Data Engineering for ML</a> — data pipeline best practices</li>
+  <li><a href="https://www.montecarlodata.com/blog-the-data-flywheel-for-ai/">The Data Flywheel for AI</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="05-interview-system-design-guide.html">System Design Interview Guide</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="03-ai-infrastructure-deep-dive.html">Previous: AI Infrastructure</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'quality') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Without feedback, you can\'t detect silent failures (hallucinations that look correct). The feedback pipeline is the only way to catch regressions and drive the data flywheel.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The feedback pipeline is critical because AI failures are silent — the system returns wrong answers that look right. Without feedback, you have no way to detect or fix quality degradation.'; }
+}
+</script>
+</body>
+</html>

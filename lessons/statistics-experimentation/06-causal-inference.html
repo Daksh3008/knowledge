@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Statistics 6: Causal Inference</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Causal Inference</h1>
+<p><strong>Statistics 6</strong> — Moving beyond correlation to causation: DAGs, confounders, randomized experiments, difference-in-differences, and why this matters for ML.</p>
+<div class="note"><strong>Why this matters:</strong> ML models find correlations, but business decisions require causal understanding. "Does the ad cause more clicks or do users who click already have interest?" Senior engineers know the difference.</div>
+
+<h2>Correlation ≠ Causation</h2>
+<p>Classic example: ice cream sales and drowning deaths are correlated. But ice cream doesn't cause drowning — the confounder is hot weather (more people swim, more people eat ice cream). Without causal inference, you'd make bad decisions (ban ice cream to prevent drowning).</p>
+
+<h2>Confounders (The Core Problem)</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:white;border:1px solid var(--border);border-radius:6px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+A → B: A causes B (treatment → outcome)<br>
+&nbsp;&nbsp;↓<br>
+A ← C → B: C is a confounder (affects both A and B)<br>
+&nbsp;&nbsp;→ Without controlling for C, you see spurious correlation between A and B<br>
+&nbsp;&nbsp;→ Example: "new model deployed → accuracy improved" BUT also retrained on new data<br>
+&nbsp;&nbsp;&nbsp;&nbsp;The confounder is "new data" — was it the model or the data?
+</div>
+
+<h2>DAGs — Directed Acyclic Graphs</h2>
+<p>DAGs visually represent causal assumptions. Each arrow means "A causes B":</p>
+<div style="margin:0.5rem 0;padding:0.5rem;background:white;border:1px solid var(--border);border-radius:6px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+DAG Example: Does "recommendation model" cause "user purchases"?<br><br>
+Recommendation → User Click → Purchase<br>
+&nbsp;&nbsp;&nbsp;&nbsp;↓&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↑<br>
+&nbsp;&nbsp;&nbsp;&nbsp;User Preferences ←────┘<br><br>
+Here, User Preferences confounds the model → purchase relationship.<br>
+Users who like sports click on sports recommendations AND buy sports gear.<br>
+The recommendation didn't cause the purchase — the user was already interested.<br>
+To measure true causal effect: randomized experiment (show random recommendations).
+</div>
+
+<h2>Methods for Causal Estimation</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Method</th><th style="padding:0.4rem;text-align:left;">When to Use</th><th style="padding:0.4rem;text-align:left;">How It Works</th></tr>
+  <tr><td><strong>RCT (Randomized Control Trial)</strong></td><td>Gold standard, when feasible</td><td>Randomly assign users to treatment/control. Randomization breaks the confounder link.</td></tr>
+  <tr><td><strong>Difference-in-Differences (DiD)</strong></td><td>Before/after treatment, with a control group</td><td>Compare change in treatment group vs change in control group. Removes time-invariant confounders.</td></tr>
+  <tr><td><strong>Instrumental Variables (IV)</strong></td><td>When you can't randomize but have a "natural experiment"</td><td>Use a variable Z that affects treatment but not the outcome directly (e.g., distance to clinic → treatment received).</td></tr>
+  <tr><td><strong>Propensity Score Matching</strong></td><td>Observational data, selection bias</td><td>Match treated/untreated users with similar characteristics (propensity scores). Emulates randomization.</td></tr>
+</table>
+
+<h2>Causal Inference in ML</h2>
+<ul>
+  <li><strong>A/B testing</strong> — the most common causal inference tool in ML. Randomization ensures the treatment group differs only by the model change.</li>
+  <li><strong>Offline evaluation bias</strong> — your model's offline accuracy may not reflect online causal impact. A model that better predicts user clicks may not cause more clicks (users may click the same regardless).</li>
+  <li><strong>Recommendation systems</strong> — measuring true causal effect requires randomization; observational metrics (CTR) are biased by user preferences.</li>
+  <li><strong>Feature selection</strong> — causal features should be preferred over correlational features for robustness to distribution shift.</li>
+</ul>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">You deploy a new recommendation model. CTR (click-through rate) increases by 20%. Is this causal?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="yes" onclick="check('yes')"> Yes — the model caused the increase because it was deployed</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="maybe" onclick="check('maybe')"> Not necessarily — confounders could explain the increase (seasonal effect, other product changes, user composition change). Only a randomized A/B test can establish causality.</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="no" onclick="check('no')"> No — CTR is never a causal metric</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="always" onclick="check('always')"> Deployed changes are always causal</label>
+</form>
+
+<div class="footer">
+  <p>Topic complete.</p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="05-experimental-design.html">Previous: Experimental Design</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='maybe'){fb.className='quiz-feedback correct';fb.textContent='Correct! Without a randomized experiment, you can\'t attribute the increase to your model. Confounders (holiday season, competitor change, user demographic shift) could cause the increase. A proper A/B test with random assignment removes confounders and measures true causal impact.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Without randomization, confounders can explain the observed increase. Always run a randomized A/B test to establish causality — compare the new model against the old model on randomly assigned user groups.';}
+}
+</script>
+</body></html>

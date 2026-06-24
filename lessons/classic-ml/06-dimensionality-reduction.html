@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classic ML 6: Dimensionality Reduction</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Dimensionality Reduction</h1>
+<p><strong>Classic ML 6</strong> — PCA, t-SNE, UMAP, and why reducing dimensions matters for visualization, speed, and generalization.</p>
+<div class="note"><strong>You'll get:</strong> Understanding of when and how to reduce feature dimensions — and why the "curse of dimensionality" is a fundamental problem in ML.</div>
+
+<h2>The Curse of Dimensionality</h2>
+<p>As the number of features (dimensions) grows, data becomes sparse. Points that are "close" in 2D are far apart in 100D. This breaks distance-based algorithms (k-NN, clustering) and makes models prone to overfitting (more dimensions = more parameters to learn).</p>
+
+<h2>PCA — Principal Component Analysis</h2>
+<p>PCA finds the directions (principal components) that maximize variance in the data and projects data onto the top-k components.</p>
+<div class="formula-box">1. Center the data (subtract mean)<br>2. Compute covariance matrix<br>3. Find eigenvalues/eigenvectors<br>4. Keep top-k eigenvectors (components)<br>5. Project: X_new = X · W_k</div>
+<p><strong>Choosing k:</strong> Look at explained variance ratio. If 95% of variance is captured by 10 components of 1000 original features, use k=10.</p>
+<p><strong>When to use PCA:</strong> Data visualization (reduce to 2D/3D), noise reduction, feature compression, preprocessing before other algorithms (reduces overfitting risk). <strong>When not to use:</strong> When interpretability matters (principal components are linear combinations of all original features).</p>
+
+<h2>t-SNE (t-Distributed Stochastic Neighbor Embedding)</h2>
+<p>T-SNE is <strong>nonlinear dimensionality reduction</strong> for visualization. It preserves local structure — nearby points in high-D remain nearby in 2D.</p>
+<p><strong>How it works:</strong> Models similarity between points as probabilities in high-D, then finds low-D positions where the probability distributions match. Uses KL divergence as the loss.</p>
+<p><strong>Key differences from PCA:</strong> t-SNE preserves local structure (clusters), not global variance. It's stochastic (different runs = different results). It's slow (O(n²)). It shouldn't be used for feature reduction before other algorithms — only for visualization.</p>
+
+<h2>UMAP (Uniform Manifold Approximation)</h2>
+<p>UMAP is faster than t-SNE, preserves more global structure, and scales better. It's becoming the default for high-D visualization. Also supports supervised dimensionality reduction (using labels to guide the embedding).</p>
+
+<h2>Feature Selection vs. Extraction</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Method</th><th style="padding:0.4rem; text-align:left;">What It Does</th><th style="padding:0.4rem; text-align:left;">Interpretable?</th></tr>
+  <tr><td><strong>Feature Selection</strong></td><td>Select subset of original features</td><td>Yes — you know which features matter</td></tr>
+  <tr><td><strong>Feature Extraction (PCA)</strong></td><td>Create new features as combinations of originals</td><td>No — components are weighted sums</td></tr>
+</table>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "When would you use PCA vs. t-SNE?"<br>
+<strong>A:</strong> PCA when you need to reduce dimensions for a downstream model (it preserves global variance, is deterministic, fast, and the output can be used as features). t-SNE when you want to visualize clustering structure (2D/3D plot) — it preserves local neighborhoods and reveals clusters that PCA might miss. Never use t-SNE features for model training — they're randomly initialized and don't generalize.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why can't you use t-SNE output as features for a downstream model?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="loss" onclick="check('loss')"> t-SNE loses too much information</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="random" onclick="check('random')"> t-SNE is stochastic and the positions are relative — a new data point can't be projected into the same space without rerunning the entire algorithm</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="slow" onclick="check('slow')"> t-SNE is too slow for feature extraction</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="high" onclick="check('high')"> t-SNE output is too high-dimensional</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://scikit-learn.org/stable/modules/decomposition.html#pca">scikit-learn PCA Docs</a></li>
+  <li><a href="https://distill.pub/2016/misread-tsne/">How to Use t-SNE Effectively (Distill.pub)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="07-ml-evaluation.html">ML Evaluation &amp; Cross-Validation</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="05-clustering.html">Previous: Clustering</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'random') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! t-SNE is non-parametric and stochastic — it has no learned transformation like PCA (which has a matrix you can apply to new data). New points require rerunning t-SNE on the full dataset. Also, the output is relative (only cluster structure is meaningful), not absolute positions.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. t-SNE has no embedding function (unlike PCA which learns a projection matrix). You can\'t project new points into the same space. The positions are also relative and depend on the random seed.'; }
+}
+</script>
+</body>
+</html>

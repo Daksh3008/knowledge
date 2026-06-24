@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 10: How LLMs Are Built</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .formula-box { font-family: 'IBM Plex Mono', monospace; background: var(--code-bg); padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; text-align: center; font-size: 0.95rem; line-height: 1.6; }
+  .pipeline { margin: 1.5rem 0; padding: 1rem; background: white; border: 1px solid var(--border); border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 0.5rem; flex-wrap: wrap; }
+  .pipe-stage { padding: 0.5rem 1rem; border-radius: 6px; color: white; font-weight: 600; font-size: 0.85rem; text-align: center; }
+  .pipe-arrow { color: var(--muted); font-size: 1.2rem; }
+  .stage-detail { margin: 1rem 0; padding: 0.8rem; background: var(--code-bg); border-radius: 6px; border-left: 3px solid var(--accent); }
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+</style>
+</head>
+<body>
+
+<h1>How LLMs Are Built</h1>
+
+<p><strong>Lesson 10 of ?</strong> — The three-phase process that turns a transformer into ChatGPT: pre-training, fine-tuning, and alignment (RLHF).</p>
+
+<div class="note">
+<strong>What you'll get:</strong> A complete picture of how LLMs are created — from scraping the internet to shipping a chatbot. You'll understand what "pre-training" actually is, why it costs $100M+, and how alignment makes models helpful rather than just predictive.
+</div>
+
+<h2>Phase 1: Pre-training — Learn Everything</h2>
+
+<p><strong>Goal:</strong> Train the transformer to predict the next token. That's it. One objective. But applied to the entire internet.</p>
+
+<div class="pipeline">
+  <span class="pipe-stage" style="background:var(--muted);">Internet Text<br><span style="font-weight:400;font-size:0.7rem;">~10T tokens</span></span>
+  <span class="pipe-arrow">→</span>
+  <span class="pipe-stage" style="background:var(--accent);">Transformer<br><span style="font-weight:400;font-size:0.7rem;">~100B params</span></span>
+  <span class="pipe-arrow">→</span>
+  <span class="pipe-stage" style="background:var(--green);">Next Token<br><span style="font-weight:400;font-size:0.7rem;">prediction</span></span>
+</div>
+
+<p>The training task:</p>
+
+<div class="formula-box">
+  <strong>Given:</strong> "The cat sat on the"<br>
+  <strong>Predict:</strong> "mat" (the actual next word)<br><br>
+  <strong>Loss:</strong> Cross-entropy between predicted token and actual token<br>
+  <strong>Repeat:</strong> For every position in every document, for months
+</div>
+
+<p>This is called <strong>autoregressive language modeling</strong>. The model sees the sentence "The cat sat on the mat" and must predict each token from its predecessors: predict "cat" from "The", predict "sat" from "The cat", etc. In practice, we do this in parallel using the causal mask — the model predicts every position simultaneously.</p>
+
+<div class="stage-detail">
+<strong>Key facts about pre-training:</strong><br>
+- <strong>Data:</strong> Common Crawl, web pages, books, academic papers, code repositories — filtered for quality<br>
+- <strong>Compute:</strong> 10,000+ GPUs running for 3-6 months. Cost: $10M-$100M+ for a frontier model<br>
+- <strong>Outcome:</strong> A "foundation model" that has learned grammar, facts, reasoning patterns, code, and more — simply from predicting the next word<br>
+- <strong>What it doesn't do:</strong> Follow instructions, answer helpfully, refuse harmful requests
+</div>
+
+<h2>Scaling Laws: Bigger Is Predictably Better</h2>
+
+<p>One of the most important discoveries in LLM research: performance improves predictably with scale. Specifically:</p>
+
+<ul>
+  <li><strong>More parameters</strong> → lower loss (smoothly, log-log scale)</li>
+  <li><strong>More training tokens</strong> → lower loss (same relationship)</li>
+  <li><strong>And they trade off:</strong> A smaller model trained on more data can match a larger model trained on less</li>
+</ul>
+
+<p>The Chinchilla paper (2022) showed that most LLMs were undertrained — they had too many parameters and not enough data. The optimal ratio was ~20 tokens per parameter. GPT-3 (175B params) was trained on 300B tokens (~1.7 tokens per parameter). A Chinchilla-optimal GPT-3 should have been trained on ~3.5T tokens.</p>
+
+<p>This is why modern models (Llama 3, Gemma) focus heavily on data quality and quantity, not just parameter count.</p>
+
+<h2>Phase 2: Fine-Tuning — Teaching the Model to Follow Instructions</h2>
+
+<p>A pre-trained model is good at predicting the next word, not at answering questions. You need to <strong>fine-tune</strong> it on instruction-response pairs:</p>
+
+<div class="pipeline">
+  <span class="pipe-stage" style="background:var(--muted);">Instruction Data<br><span style="font-weight:400;font-size:0.7rem;">~100K examples</span></span>
+  <span class="pipe-arrow">→</span>
+  <span class="pipe-stage" style="background:var(--accent);">Pre-trained LLM</span>
+  <span class="pipe-arrow">→</span>
+  <span class="pipe-stage" style="background:var(--green);">Instruction-tuned<br><span style="font-weight:400;font-size:0.7rem;">model</span></span>
+</div>
+
+<p>This uses the same next-token prediction loss, just on higher-quality data:</p>
+<ul>
+  <li><strong>Human-written:</strong> Annotators write questions + ideal answers</li>
+  <li><strong>Synthetic:</strong> A stronger model (e.g., GPT-4) generates training data for a smaller model</li>
+  <li><strong>Format:</strong> (user: "Explain X", assistant: "Here's X...") — the model learns the conversational pattern</li>
+</ul>
+
+<p>Fine-tuning is cheap relative to pre-training: days instead of months, thousands of dollars instead of millions. This is why the open-source ecosystem (Llama, Mistral, Qwen) thrives — they release the pre-trained model, and the community fine-tunes it for specific tasks.</p>
+
+<h2>Phase 3: Alignment (RLHF) — Making It Behave</h2>
+
+<p>Instruction fine-tuning teaches the model <em>what</em> to answer. But it doesn't teach it <em>how to behave</em> — to refuse harmful requests, be honest, avoid bias, and stay helpful.</p>
+
+<p><strong>Reinforcement Learning from Human Feedback</strong> (RLHF) adds this layer:</p>
+
+<ol>
+  <li><strong>Collect human preferences:</strong> Show annotators two answers to the same prompt. Which is better? (safer, more helpful, more honest)</li>
+  <li><strong>Train a reward model:</strong> A separate model that learns to predict human preferences</li>
+  <li><strong>Optimize the LLM:</strong> Use reinforcement learning (PPO algorithm) to maximize the reward model's score, while staying close to the original model (to prevent reward hacking)</li>
+</ol>
+
+<div class="stage-detail">
+<strong>Important nuance:</strong> RLHF doesn't make the model smarter. It makes the model <em>easier to work with</em> — less evasive, less likely to refuse inappropriately, more aware of what it does and doesn't know. The knowledge was all acquired during pre-training.
+</div>
+
+<h2>The Full Pipeline Summary</h2>
+
+<div class="pipeline" style="flex-direction:column; align-items:stretch;">
+  <div style="display:flex; align-items:center; gap:0.5rem; justify-content:center;">
+    <span class="pipe-stage" style="background:var(--muted);">Raw Internet<br>~10T tokens</span>
+    <span class="pipe-arrow">→</span>
+    <span class="pipe-stage" style="background:var(--accent);">Pre-training<br>($100M+, 3 mo.)</span>
+    <span class="pipe-arrow">→</span>
+    <span class="pipe-stage" style="background:var(--muted);">Instruction<br>Data ~100K</span>
+    <span class="pipe-arrow">→</span>
+    <span class="pipe-stage" style="background:var(--orange);">Fine-tuning<br>($10K, days)</span>
+    <span class="pipe-arrow">→</span>
+    <span class="pipe-stage" style="background:var(--green);">RLHF<br>Alignment</span>
+    <span class="pipe-arrow">→</span>
+    <span class="pipe-stage" style="background:white; border:2px solid var(--accent); color:var(--accent);">ChatGPT</span>
+  </div>
+</div>
+
+<p>Each phase adds a different capability: knowledge, instruction-following, and alignment. Massively simplified, this is how every major LLM is built.</p>
+
+<h2>Quiz</h2>
+
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">1. What is the sole training objective during LLM pre-training?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="qa" onclick="check1('qa')"> Answering questions correctly</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="next" onclick="check1('next')"> Predicting the next token</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="safe" onclick="check1('safe')"> Producing safe responses</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="translate" onclick="check1('translate')"> Translating between languages</label>
+
+  <div class="quiz-question" style="margin-top:1.5rem;">2. Why is RLHF needed if the model is already fine-tuned on instructions?</div>
+  <div class="quiz-feedback" id="q2-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q2" value="smarter" onclick="check2('smarter')"> To make the model smarter</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="align" onclick="check2('align')"> To align the model with human preferences — safety, honesty, helpfulness</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="faster" onclick="check2('faster')"> To make inference faster</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="smaller" onclick="check2('smaller')"> To reduce the model size</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Walk me through the three phases of creating ChatGPT."</p>
+<p><strong>A:</strong> 1) Pre-training: train a transformer to predict the next token on ~10T tokens of internet text. This costs $100M+ and takes months. The model learns language, facts, and reasoning. 2) Instruction fine-tuning: train on ~100K high-quality question-answer pairs to teach the model to follow instructions. Cheap: days, thousands of dollars. 3) RLHF: collect human preferences over model outputs, train a reward model to predict these preferences, then use PPO to optimize the LLM for the reward. This aligns the model with human values — safety, honesty, helpfulness.</p>
+
+<h2>Further Reading</h2>
+
+<ul>
+  <li><a href="https://arxiv.org/abs/2005.14165">"Scaling Laws for Neural Language Models" (Kaplan et al., 2020)</a> — the paper that showed bigger = predictably better</li>
+  <li><a href="https://arxiv.org/abs/2203.15556">"Training Compute-Optimal Large Language Models" (Chinchilla, 2022)</a> — the optimal parameter/token ratio</li>
+  <li><a href="https://arxiv.org/abs/2203.02155">"Training Language Models to Follow Instructions with Human Feedback" (InstructGPT, 2022)</a> — the paper behind RLHF</li>
+  <li><a href="https://jalammar.github.io/illustrated-gpt2/">Jay Alammar: "The Illustrated GPT-2"</a> — visual deep-dive into how generation works</li>
+</ul>
+
+<div class="footer">
+  <p>Next lesson: <a href="02-using-llms.html">Using LLMs</a> — tokenization, inference parameters, and prompt engineering.</p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="../modern-architecture/03-the-transformer.html">Previous: The Transformer</a></p>
+</div>
+
+<script>
+function check1(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'next') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! The sole objective of pre-training is next token prediction. Nothing else. The model learns grammar, facts, reasoning, and code simply from this one task applied to the entire internet.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Pre-training has one objective: predict the next token. Everything the model learns (facts, reasoning, language) emerges from this single task at massive scale.'; }
+}
+function check2(v) {
+  const fb = document.getElementById('q2-fb');
+  if (v === 'align') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! RLHF aligns the model with human values — making it refuse harmful requests, admit uncertainty, and be generally helpful. Fine-tuning teaches format; RLHF teaches behavior.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. RLHF is for alignment — teaching the model human preferences around safety, honesty, and helpfulness. Fine-tuning teaches it to follow instructions, but not how to behave.'; }
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 4: How Networks Learn</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .formula-box { font-family: 'IBM Plex Mono', monospace; background: var(--code-bg); padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; text-align: center; font-size: 0.95rem; line-height: 1.6; }
+  .math-hl { color: var(--accent); font-weight: 600; }
+  .gd-diagram { margin: 1.5rem 0; padding: 1rem; background: white; border: 1px solid var(--border); border-radius: 8px; text-align: center; }
+  .gd-diagram svg { max-width: 100%; }
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+  .loss-compare { display: flex; gap: 1rem; margin: 1rem 0; }
+  .loss-card { flex: 1; padding: 0.8rem; background: white; border: 1px solid var(--border); border-radius: 6px; }
+  .loss-card h3 { margin-top: 0; font-size: 0.95rem; }
+  .loss-card p { font-size: 0.85rem; }
+</style>
+</head>
+<body>
+
+<h1>How Networks Learn</h1>
+
+<p><strong>Lesson 4 of ?</strong> — Loss functions, gradient descent, and the mechanism that turns random weights into useful patterns.</p>
+
+<div class="note">
+<strong>What you'll get:</strong> A clear mental model of the training process. You'll understand why "learning" is really an optimization problem: find the weights that minimize the loss.
+</div>
+
+<h2>The Core Idea: Learning Is Optimization</h2>
+
+<p>A freshly initialized neural network has random weights. It produces garbage outputs. The question is: <em>how do we make the weights better?</em></p>
+
+<p>The answer is framed as an optimization problem:</p>
+
+<div class="formula-box">
+  <strong>Find weights W that minimize:</strong><br>
+  Loss = average_error( network_output(X), actual_Y )
+</div>
+
+<p>"Learning" = "finding the weights that minimize the loss." That's all. Everything else is engineering.</p>
+
+<h2>Loss Functions: How Wrong Are We?</h2>
+
+<p>The loss function measures the distance between what the network predicted and what was correct. Different problems need different loss functions:</p>
+
+<div class="loss-compare">
+  <div class="loss-card">
+    <h3>Mean Squared Error (MSE)</h3>
+    <p>Used for <strong>regression</strong> (predicting a number).<br><br>
+    MSE = (1/n) · Σ(ŷ - y)²<br><br>
+    Punishes large errors heavily (squared term).</p>
+  </div>
+  <div class="loss-card">
+    <h3>Cross-Entropy</h3>
+    <p>Used for <strong>classification</strong> (predicting a category).<br><br>
+    CE = -Σ(y · log(ŷ))<br><br>
+    Measures how "surprised" the model is by the correct answer. Drives confident correct predictions.</p>
+  </div>
+</div>
+
+<div class="note">
+<strong>Why these matter:</strong> The loss function defines what "good" means. If you choose the wrong loss function, the network will optimize for the wrong thing. For example, training a classifier with MSE produces <em>worse</em> results than cross-entropy, even though both measure error.
+</div>
+
+<h2>The Loss Landscape</h2>
+
+<p>Imagine a landscape where height = loss, and position = weight values. The goal of training is to find the lowest valley in this landscape.</p>
+
+<div class="gd-diagram">
+  <svg viewBox="0 0 400 180" style="max-width:400px;">
+    <path d="M20 150 Q80 40 140 100 Q200 20 260 80 Q320 140 380 30" fill="none" stroke="var(--accent)" stroke-width="3"/>
+    <circle cx="260" cy="78" r="6" fill="var(--green)"/><text x="270" y="73" font-size="11" fill="var(--muted)">global min</text>
+    <circle cx="80" cy="43" r="6" fill="var(--orange)"/><text x="40" y="30" font-size="11" fill="var(--muted)">local min</text>
+    <text x="10" y="20" font-size="10" fill="var(--muted)">Loss</text>
+    <text x="370" y="175" font-size="10" fill="var(--muted)">Weights</text>
+  </svg>
+</div>
+
+<p>The loss landscape is high-dimensional and full of hills and valleys. The <strong>global minimum</strong> is the lowest possible loss — the best possible weights. The problem: we can't see the landscape; we can only feel the slope beneath our feet.</p>
+
+<h2>Gradient Descent: Walking Downhill in the Dark</h2>
+
+<p><strong>Gradient descent</strong> is the algorithm for finding the lowest valley:</p>
+
+<ol>
+  <li>Calculate the <strong>gradient</strong> (the slope) of the loss with respect to each weight. This tells you which direction is "uphill."</li>
+  <li><strong>Move each weight</strong> in the opposite direction (downhill) by a small amount.</li>
+  <li><strong>Repeat</strong> until the loss stops decreasing.</li>
+</ol>
+
+<div class="formula-box">
+  <strong>The update rule:</strong><br>
+  w<sub>new</sub> = w<sub>old</sub> - η · ∂Loss / ∂w
+</div>
+
+<p>Where <strong>η</strong> (eta) is the <strong>learning rate</strong> — how big a step we take. This is the single most important hyperparameter in deep learning.</p>
+
+<h2>The Learning Rate: Goldilocks Zone</h2>
+
+<p>The learning rate controls step size:</p>
+
+<ul>
+  <li><strong>Too high</strong> → you jump over the valley, loss diverges (explodes to infinity)</li>
+  <li><strong>Too low</strong> → you crawl, training takes forever or gets stuck in a poor local minimum</li>
+  <li><strong>Just right</strong> → steady descent to a good minimum</li>
+</ul>
+
+<p>In practice, learning rates are typically between 0.1 and 0.0001. Modern optimizers (Adam, RMSProp) <em>adapt</em> the learning rate per weight during training, which is why they're the default.</p>
+
+<h2>Stochastic Gradient Descent (SGD)</h2>
+
+<p>Calculating the gradient over the entire dataset is prohibitively expensive (millions of examples). Instead, we use <strong>mini-batches</strong>:</p>
+
+<ul>
+  <li>Take a random subset of the data (e.g., 32 or 64 examples)</li>
+  <li>Calculate the gradient on just this batch</li>
+  <li>Update weights, move to next batch</li>
+  <li>One full pass through all batches = one <strong>epoch</strong></li>
+</ul>
+
+<p>This stochastic (noisy) gradient is actually <em>helpful</em> — the noise can push the optimizer out of poor local minima, just like shaking a marble out of a shallow dimple.</p>
+
+<h2>Quiz</h2>
+
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">1. What is the gradient in gradient descent?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="loss" onclick="check1('loss')"> The current value of the loss function</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="slope" onclick="check1('slope')"> The slope of the loss with respect to each weight (direction of steepest ascent)</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="output" onclick="check1('output')"> The network's output</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="lr" onclick="check1('lr')"> The learning rate</label>
+
+  <div class="quiz-question" style="margin-top:1.5rem;">2. What happens if the learning rate is too high?</div>
+  <div class="quiz-feedback" id="q2-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q2" value="slow" onclick="check2('slow')"> Training is slower but more accurate</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="diverge" onclick="check2('diverge')"> The loss may diverge (jump over the minimum and explode)</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="better" onclick="check2('better')"> The network finds better minima</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="none" onclick="check2('none')"> No effect — learning rate doesn't matter much</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What is gradient descent in one sentence?"</p>
+<p><strong>A:</strong> Gradient descent iteratively adjusts each weight in the direction that most reduces the loss — you calculate the slope of the loss with respect to each weight (the gradient), then move the weight in the opposite direction (downhill) by the learning rate.</p>
+<p><strong>Follow-up:</strong> "What happens if the learning rate is too high?" You overshoot the minimum and the loss diverges to infinity. This is the most common training failure, and the first thing to check when a model isn't training.</p>
+
+<h2>Further Reading</h2>
+
+<ul>
+  <li><a href="http://neuralnetworksanddeeplearning.com/chap2.html">Michael Nielsen, Chapter 2: "How Backpropagation Works"</a> — the math behind gradient calculation</li>
+  <li><a href="https://www.youtube.com/watch?v=IHZwWFHWa-w">3Blue1Brown: "Gradient Descent"</a> — the best visual explanation</li>
+  <li><a href="https://arxiv.org/abs/1609.04747">Adam Optimizer Paper (Kingma & Ba, 2014)</a> — the optimizer everyone uses</li>
+</ul>
+
+<div class="footer">
+  <p>Next lesson: <a href="04-backpropagation.html">Backpropagation</a> — how the gradient is actually computed.</p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="02-from-neuron-to-network.html">Previous: Neuron to Network</a></p>
+</div>
+
+<script>
+function check1(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'slope') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! The gradient is the vector of partial derivatives — the slope of the loss with respect to each weight. It points uphill; we go the opposite direction.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The gradient is the slope of the loss function with respect to each weight. It tells us which direction is "uphill" so we can go the other way.'; }
+}
+function check2(v) {
+  const fb = document.getElementById('q2-fb');
+  if (v === 'diverge') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! A learning rate that is too high makes the optimizer overshoot the minimum, potentially diverging to infinity. This is the most common training failure.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Too high a learning rate causes the optimizer to overshoot and potentially diverge. The loss graph will show it climbing instead of descending.'; }
+}
+</script>
+
+</body>
+</html>

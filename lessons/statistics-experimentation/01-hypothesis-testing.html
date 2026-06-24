@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Statistics 1: Hypothesis Testing</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Hypothesis Testing</h1>
+<p><strong>Statistics 1</strong> — The statistical tests that prove your model actually works: null hypothesis, p-values, t-tests, chi-square, and common pitfalls.</p>
+<div class="note"><strong>Why this matters:</strong> As a senior engineer, you need to prove your model makes a statistically significant improvement. "The accuracy went up" is not enough — you need to show it's not random chance.</div>
+
+<h2>The Hypothesis Testing Framework</h2>
+<p><strong>Null hypothesis (H₀):</strong> There is no effect. The new model is no better than the old one. The default assumption.</p>
+<p><strong>Alternative hypothesis (H₁):</strong> There is an effect. The new model is better (or different).</p>
+<p><strong>p-value:</strong> The probability of observing the result (or more extreme) if H₀ is true. Low p-value → evidence against H₀.</p>
+<p><strong>Significance level (α):</strong> The threshold for rejecting H₀. Standard: α = 0.05 (5% chance of false positive).</p>
+
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Common Test</th><th style="padding:0.4rem;text-align:left;">When to Use</th></tr>
+  <tr><td><strong>t-test</strong></td><td>Compare means of two groups (old model accuracy vs. new model accuracy)</td></tr>
+  <tr><td><strong>Chi-square</strong></td><td>Compare categorical distributions (demographic balance before vs. after)</td></tr>
+  <tr><td><strong>ANOVA</strong></td><td>Compare means of 3+ groups (A/B/C model comparison)</td></tr>
+  <tr><td><strong>Mann-Whitney U</strong></td><td>Compare distributions when data isn't normal (non-parametric)</td></tr>
+  <tr><td><strong>McNemar's test</strong></td><td>Compare paired categorical data (same test set, two models)</td></tr>
+</table>
+
+<h2>Pitfalls to Know</h2>
+<ul>
+  <li><strong>p-hacking:</strong> Running many tests until one is significant. If you test 20 metrics, expect 1 to be "significant" at α=0.05 by chance. Correct with Bonferroni correction: adjusted α = desired α / number of tests.</li>
+  <li><strong>Multiple comparisons:</strong> Testing model accuracy on 10 different subgroups. Expect 1 in 20 to show significance by chance. Apply multiple testing correction (Bonferroni, FDR).</li>
+  <li><strong>Low power:</strong> Small sample size → you might miss a real effect (Type II error). Pre-compute required sample size.</li>
+  <li><strong>p-value ≠ effect size:</strong> A tiny effect can be "significant" with enough data. Always report effect size (Cohen's d, mean difference) alongside p-value.</li>
+</ul>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Your new model shows 52% accuracy vs. the old model's 50% on 1000 test samples. Is this significant?"<br>
+<strong>A:</strong> Run a McNemar's test (comparing paired binary outcomes). If p < 0.05, the improvement is statistically significant. But also consider practical significance — a 2% improvement may not justify the deployment cost if the model is 10× more expensive. Report both p-value and effect size. With 1000 samples, 52% vs 50% is likely not significant (rough CI: ±3%).</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">You test 30 features for correlation with the target and find one with p = 0.02. What should you do?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="use" onclick="check('use')"> Use it — p < 0.05 means it's significant</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="correct" onclick="check('correct')"> Apply multiple testing correction — with 30 tests, adjusted α = 0.05/30 = 0.0017. p=0.02 is not significant after correction</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="discard" onclick="check('discard')"> Discard all features and restart</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="double" onclick="check('double')"> Double the sample size and test again</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="02-ab-testing.html">A/B Testing for ML</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='correct'){fb.className='quiz-feedback correct';fb.textContent='Correct! With 30 tests, you expect 1-2 to be "significant" at p<0.05 by chance alone. Bonferroni correction: adjusted α = 0.05/30 ≈ 0.0017. Your p=0.02 doesn\'t survive correction. Use FDR (False Discovery Rate) for a less conservative approach in feature selection.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Multiple testing inflation means you need to correct for 30 simultaneous tests. Bonferroni (0.05/30 = 0.0017) or FDR would show p=0.02 is not significant.';}
+}
+</script>
+</body></html>

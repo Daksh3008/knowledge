@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Capstone 2: Building an Agent Platform</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .design-card { margin:1rem 0; padding:0.8rem; background:white; border:1px solid var(--border); border-radius:6px; border-left:3px solid var(--accent); }
+</style>
+</head>
+<body>
+
+<h1>Capstone: Building an Agent Platform</h1>
+<p><strong>Capstone 2</strong> — Multi-topic lesson combining agents, tool design, system design, security, and production patterns.</p>
+
+<div class="note"><strong>You'll get:</strong> End-to-end design of an agent platform that can handle complex multi-step tasks. Understand the architecture decisions that separate demo agents from production-grade systems.</div>
+
+<h2>The Architecture at a Glance</h2>
+<div style="margin:1rem 0; padding:1rem; background:white; border:1px solid var(--border); border-radius:8px; text-align:center; font-family:'IBM Plex Mono',monospace; font-size:0.85rem; line-height:1.8;">
+  User → API Gateway → Session Store → Agent Orchestrator<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;↓<br>
+  &nbsp;&nbsp;LLM (with system prompt + conversation history)<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;↓<br>
+  &nbsp;&nbsp;Router: [Respond] or [Call Tool]<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;↓ (tool call)<br>
+  &nbsp;&nbsp;Tool Executor → execute → return observation<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;↓ (back to LLM)<br>
+  &nbsp;&nbsp;Loop until final answer → Guardrails → Response
+</div>
+
+<h2>Component Breakdown</h2>
+
+<div class="design-card">
+<h3>1. Session Store</h3>
+<p>Each conversation needs persistent state. Use Redis or PostgreSQL. Store: conversation history (list of messages), current agent state (which step are we on), tool call results, metadata (user_id, session_id, model used).</p>
+<p><strong>Key design:</strong> The session is append-only. Never mutate history — only append new turns. This makes debugging, replay, and checkpointing trivial.</p>
+</div>
+
+<div class="design-card">
+<h3>2. Tool Registry</h3>
+<p>A central registry of available tools. Each tool defines: name, description, input schema (JSON Schema), output format, <strong>required permissions</strong>, <strong>cost tier</strong>, <strong>timeout</strong>.</p>
+<p><strong>Example tools for a personal assistant:</strong> search_web (read-only, $0.01/call, 5s timeout), send_email (write, requires approval, 10s), read_calendar (read-only, 3s), create_event (write, requires approval, 3s).</p>
+</div>
+
+<div class="design-card">
+<h3>3. Approval System (Human-in-the-Loop)</h3>
+<p>Tools flagged as <code>requires_approval</code> don't execute immediately. Instead, the agent returns a structured "action request" to the user. The user approves or rejects. Only then does the tool execute.</p>
+<p><strong>API design:</strong> <code>POST /agent/actions</code> returns immediate <code>{"status": "pending_approval", "action": {..}, "action_id": "abc"}</code>. User calls <code>POST /agent/actions/abc/approve</code> to proceed.</p>
+</div>
+
+<div class="design-card">
+<h3>4. Token Budget & Loop Detection</h3>
+<p>Agents can loop forever. Production safeguards: max turns per session (default: 25), max tokens per turn (4K), max consecutive tool calls without response (3). If any limit hits, the agent is forced to respond or escalate to human.</p>
+</div>
+
+<h2>Tool Design Best Practices</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Principle</th><th style="padding:0.4rem; text-align:left;">Why</th></tr>
+  <tr><td><strong>Narrow scope</strong></td><td>Each tool should do ONE thing well. A "search" tool is good; a "do_everything" tool is dangerous.</td></tr>
+  <tr><td><strong>Self-describing name</strong></td><td>The model chooses tools by name + description. "calculate(expression: str)" is clear. "process(input: str)" is not.</td></tr>
+  <tr><td><strong>Strongly typed inputs</strong></td><td>Use JSON Schema with types, enums, and descriptions. The model uses this to format arguments correctly.</td></tr>
+  <tr><td><strong>Informative errors</strong></td><td>Return structured error messages so the model can self-correct. "Error: timeout after 5s" is better than "Error: 500".</td></tr>
+  <tr><td><strong>Least privilege</strong></td><td>Read-only tools need no approval. Write tools need approval. Admin tools need multi-party approval.</td></tr>
+</table>
+
+<h2>Security Architecture</h2>
+<p>Layer 1 — <strong>Input guardrails:</strong> Scan all user prompts for injection patterns before they reach the agent. Block: "ignore previous instructions," base64-encoded payloads, excessive system prompt extraction attempts.</p>
+<p>Layer 2 — <strong>Tool permissions:</strong> The agent cannot define new tools or modify tool configurations. Tool execution happens in a sandboxed environment (separate process/container).</p>
+<p>Layer 3 — <strong>Output guardrails:</strong> Every response is scanned for PII (emails, phone numbers, API keys) before returning to user. Blocked content is replaced with "[redacted]".</p>
+<p>Layer 4 — <strong>Audit log:</strong> Every turn, tool call, approval, and rejection is logged immutably. Used for debugging, compliance, and training data curation.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How would you handle an agent that gets stuck in a loop calling the same tool?"</p>
+<p><strong>A:</strong> Multiple safeguards: 1) Max consecutive identical tool calls (3) — after 3 same tool calls with no variation, force-stop. 2) Max total turns (25) — hard limit per session. 3) Loop detection — track recent tool calls and arguments; if a tool call with the same arguments repeats, flag as loop and force the model to respond. 4) Escalation — after all limits hit, route to a human supervisor with full trace.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why should tools have a "requires_approval" flag rather than treating all tools the same?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="simpler" onclick="check('simpler')"> It's simpler to implement</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="trust" onclick="check('trust')"> Read-only tools (search) can execute freely, but write tools (send email) need human approval — different risk levels need different controls</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="faster" onclick="check('faster')"> Requiring approval for all tools slows everything down</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="cost" onclick="check('cost')"> Approval reduces token costs</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://docs.langchain.com/oss/python">LangChain Agent Docs</a> — <code>create_agent</code> API</li>
+  <li><a href="https://arxiv.org/abs/2308.08155">AutoGen: Multi-Agent Conversations</a></li>
+  <li><a href="https://www.anthropic.com/engineering/claude-character">Anthropic's Agent Design Guide</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="03-ai-interview-masterclass.html">AI Interview Masterclass</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-building-a-rag-pipeline.html">Previous: RAG Pipeline</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'trust') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Different tools have different risk profiles. Read-only tools (search, read calendar) can execute freely. Write tools (send email, modify DB) need human approval. A single policy for all tools is either too restrictive or too permissive.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The key insight is risk-based access control: read tools are low-risk and can be automatic; write tools are high-risk and need approval. Treating all tools the same is wrong.'; }
+}
+</script>
+</body>
+</html>

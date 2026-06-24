@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Capstone 3: AI Interview Masterclass</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .qa-box { margin:1rem 0; padding:0.8rem; background:white; border:1px solid var(--border); border-radius:6px; }
+  .qa-box .question { font-weight:600; color:var(--accent); }
+  .qa-box .answer { font-size:0.9rem; margin-top:0.3rem; }
+  .qa-box .hint { font-size:0.8rem; color:var(--muted); margin-top:0.3rem; }
+  .topic-header { background:var(--code-bg); padding:0.5rem 0.8rem; border-radius:6px; margin:1.5rem 0 0.5rem 0; font-weight:600; }
+</style>
+</head>
+<body>
+
+<h1>AI Interview Masterclass</h1>
+<p><strong>Capstone 3</strong> — Comprehensive interview prep across the full curriculum. Common questions, frameworks, and what interviewers look for.</p>
+
+<div class="note"><strong>You'll get:</strong> A structured review of everything you've learned, organized by interview topic. Use this as your pre-interview cram guide.</div>
+
+<h2>How to Use This</h2>
+<p>For each topic: read the question, formulate your answer, then check the model answer. Focus on the <strong>structure</strong> of the answer, not memorizing it.</p>
+
+<div class="topic-header">Foundations — Neural Networks</div>
+
+<div class="qa-box">
+<div class="question">Q: "Explain how backpropagation works in a sentence."</div>
+<div class="answer"><strong>A:</strong> Backpropagation computes the gradient of the loss with respect to every weight by applying the chain rule from calculus backwards through the network — each layer computes its local gradient and multiplies it by the gradient received from the layer above.</div>
+<div class="hint">💡 Interviewers want: concise, correct, shows you understand the chain rule connection.</div>
+</div>
+
+<div class="qa-box">
+<div class="question">Q: "What is the vanishing gradient problem and how do we solve it?"</div>
+<div class="answer"><strong>A:</strong> In deep networks, gradients shrink exponentially as they backpropagate, so early layers learn very slowly. Solutions: ReLU activation (slope = 1 for positive inputs), residual connections (skip connections let gradients bypass layers), LayerNorm (stabilizes activations), and proper weight initialization (He init for ReLU).</div>
+<div class="hint">💡 Mention at least 2-3 solutions. Bonus points for explaining <em>why</em> each works.</div>
+</div>
+
+<div class="topic-header">Transformers & Architecture</div>
+
+<div class="qa-box">
+<div class="question">Q: "Explain self-attention. Pretend I'm a senior engineer."</div>
+<div class="answer"><strong>A:</strong> Each token generates Query, Key, and Value vectors. The Query of token i is dotted with the Key of every other token to produce attention scores (how much i should look at j). These scores are softmaxed and used to compute a weighted sum of Values. This lets each token directly incorporate information from all other tokens in one operation. Multi-head attention runs this in parallel with different learned projections to capture different relationship types.</div>
+<div class="hint">💡 Reference QKV explicitly. Mention multi-head. Show you know the formula: softmax(Q·K^T/√d)·V.</div>
+</div>
+
+<div class="qa-box">
+<div class="question">Q: "Why are transformers faster to train than RNNs?"</div>
+<div class="answer"><strong>A:</strong> RNNs process tokens sequentially — you can't compute step t+1 until step t is done. Transformers process all tokens in parallel using matrix multiplication. This lets them fully utilize GPU parallelism, reducing training time from weeks to days. The attention mechanism also gives O(1) path length between any two tokens vs. O(n) for RNNs, making long-range dependencies much easier to learn.</div>
+<div class="hint">💡 Two key points: parallelization (GPU utilization) and O(1) path length (no vanishing gradient).</div>
+</div>
+
+<div class="topic-header">LLMs — Training & Usage</div>
+
+<div class="qa-box">
+<div class="question">Q: "Describe the three phases of LLM training."</div>
+<div class="answer"><strong>A:</strong> 1) Pre-training — next token prediction on internet-scale data (10T tokens, 100M+ GPU-hours). The model learns language, facts, and reasoning. 2) Instruction fine-tuning — train on high-quality question-answer pairs to teach instruction following (100K examples, cheap). 3) RLHF — collect human preferences, train a reward model, then use PPO to align the model with human values (safety, helpfulness, honesty).</div>
+<div class="hint">💡 Name all three phases. Mention the scale difference: pre-training is 99.9% of the cost.</div>
+</div>
+
+<div class="qa-box">
+<div class="question">Q: "How would you reduce hallucinations in a RAG system?"</div>
+<div class="answer"><strong>A:</strong> 1) Improve retrieval quality — better chunking, hybrid search, reranking. 2) Improve prompt design — explicitly instruct the model to only use provided context, say "I don't know" when unsure. 3) Add citation requirements — force the model to cite which chunk supports each claim. 4) Post-generation verification — use a second LLM call to check if the answer is supported by the retrieved context. 5) Evaluate and iterate — build a hallucination eval set and test every change.</div>
+<div class="hint">💡 Show you think about this systematically: retrieval → prompt → generation → verification.</div>
+</div>
+
+<div class="topic-header">Agents & Production</div>
+
+<div class="qa-box">
+<div class="question">Q: "What's the difference between a chain and an agent?"</div>
+<div class="answer"><strong>A:</strong> A chain is a fixed sequence of steps (A → B → C always). An agent uses the LLM to dynamically decide the next step based on intermediate results. Chains are deterministic and predictable; agents are flexible but unpredictable. Use chains when the workflow is known, agents when it varies per request.</div>
+<div class="hint">💡 The key: control flow. Chains = hardcoded, Agents = LLM-decided.</div>
+</div>
+
+<div class="qa-box">
+<div class="question">Q: "How would you evaluate an LLM-powered application?"</div>
+<div class="answer"><strong>A:</strong> Three levels: 1) Model-level — standard benchmarks (MMLU, HumanEval) to compare model selection. 2) Task-level — custom eval set of 500+ realistic prompts with golden answers, scored via LLM-as-judge or human annotation. 3) Production-level — user satisfaction tracking, A/B testing, cost per query, latency monitoring, hallucination rate on sampled traces. The eval set should grow with every production failure — "add the failure case to your eval set" is the most important practice.</div>
+<div class="hint">💡 Show awareness of all three levels. The growth of eval sets is the most practical insight.</div>
+</div>
+
+<div class="topic-header">System Design (AI-Specific)</div>
+
+<div class="qa-box">
+<div class="question">Q: "Design an AI-powered customer support chatbot."</div>
+<div class="answer"><strong>A:</strong> (Use the framework) 1) Clarify: 10M users, 200K conversations/day, 5s max latency. 2) Estimate: 200K conversations × 5 turns × 500 tokens = 500M tokens/day. 3) Architecture: RAG pipeline — classify query → retrieve from 50K article KB → rerank → build prompt → LLM (GPT-4o-mini for 80%, GPT-4 for complex). 4) Deep dives: semantic caching (30% cache hit), model routing (estimated 5× cost savings), guardrails (PII detection, refund escalation). 5) Scale: shard vector DB by product category, add read replicas for LLM, autoscale based on queue depth.</div>
+<div class="hint">💡 Use the framework: clarify → estimate → design → deep dives → scale. Numbers matter.</div>
+</div>
+
+<div class="qa-box">
+<div class="question">Q: "How would you reduce the cost of an LLM application?"</div>
+<div class="answer"><strong>A:</strong> 1) Model routing — use GPT-4o-mini for simple queries, GPT-4 only for complex ones (5-10× savings). 2) Semantic caching — cache responses to similar queries (30-50% hit rate). 3) Prompt compression — compress conversation history and retrieved context without losing essential info. 4) Shorter responses — instruct the model to be concise. 5) Batch processing — for async workloads (email classification), batch inputs and process with a single API call. 6) Self-host when volume justifies it — at >10M tokens/day, self-hosting with vLLM is cheaper than API.</div>
+<div class="hint">💡 Show practical cost-saving knowledge. Each point should have a rough impact estimate.</div>
+</div>
+
+<h2>Interview Mindset Tips</h2>
+<ul>
+  <li><strong>You're not expected to know everything.</strong> It's ok to say "I don't know the exact number, but here's how I'd estimate it."</li>
+  <li><strong>Structure matters more than correctness.</strong> A well-structured approach to a wrong answer beats a messy approach to a right answer.</li>
+  <li><strong>Ask clarifying questions.</strong> This shows senior-level thinking. "Before I design, what scale are we targeting?"</li>
+  <li><strong>Know the numbers.</strong> DAU → QPS, model cost per token, GPU memory per model, typical latencies.</li>
+  <li><strong>Trade-offs are the signal.</strong> Every design choice has pros and cons. If you only talk about pros, you look inexperienced.</li>
+</ul>
+
+<h2>Final Practice</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What's the best way to handle a question you don't know the answer to in an AI system design interview?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="guess" onclick="check('guess')"> Guess confidently — the interviewer won't know you're wrong</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="think" onclick="check('think')"> Say "I don't know the exact number, but here's how I'd reason about it" and use first principles to estimate</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="skip" onclick="check('skip')"> Skip the question and move to something you know</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="ask" onclick="check('ask')"> Ask for hints from the interviewer</label>
+</form>
+
+<div class="footer">
+  <p>All capstone lessons complete. Ready to start applying? Start from <a href="../foundations/01-the-neuron.html">Lesson 1.1</a> or revisit <a href="../index.html">the curriculum index</a>.</p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="02-building-an-agent-platform.html">Previous: Agent Platform</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'think') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Interviewers value your reasoning process more than memorized numbers. Saying "I don\'t know exactly, but let me reason through it" shows intellectual honesty and problem-solving ability.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The best approach is to acknowledge the gap and use first-principles reasoning to estimate. Interviewers care about your thinking process, not perfect recall.'; }
+}
+</script>
+</body>
+</html>

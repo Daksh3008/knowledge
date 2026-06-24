@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>System Design 3: AI Infrastructure Deep Dive</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family: 'IBM Plex Mono', monospace; background: var(--code-bg); padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; text-align: center; font-size: 0.95rem; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<h1>AI Infrastructure Deep Dive</h1>
+<p><strong>System Design 3</strong> — GPU serving, model deployment, batching, autoscaling, and the real costs of running AI in production.</p>
+
+<div class="note"><strong>You'll get:</strong> Understanding of what happens between "API call" and GPU computation. You'll know how to estimate serving costs, choose deployment strategies, and reason about infrastructure in interviews.</div>
+
+<h2>Model Serving: The Options</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Option</th><th style="padding:0.4rem; text-align:left;">Cost</th><th style="padding:0.4rem; text-align:left;">Latency</th><th style="padding:0.4rem; text-align:left;">Control</th><th style="padding:0.4rem; text-align:left;">When to Use</th></tr>
+  <tr><td><strong>API (OpenAI, Anthropic)</strong></td><td>Pay per token</td><td>~1-5s</td><td>None</td><td>Startups, prototypes, low volume</td></tr>
+  <tr><td><strong>Serverless (AWS Bedrock, GCP Vertex)</strong></td><td>Pay per call + per hour</td><td>~2-8s (+ cold start)</td><td>Limited</td><td>Medium volume, variable load</td></tr>
+  <tr><td><strong>Self-hosted (vLLM, TGI, Triton)</strong></td><td>GPU rental ($1-3/hr per A100)</td><td>~0.5-3s</td><td>Full</td><td>High volume, custom models, fine-tuning</td></tr>
+  <tr><td><strong>On-prem GPU cluster</strong></td><td>$10K-100K+/GPU upfront</td><td>Lowest</td><td>Total</td><td>Extreme scale, data sovereignty</td></tr>
+</table>
+
+<h2>Self-Hosting Math</h2>
+<div class="formula-box">
+<strong>Can one GPU serve N concurrent users?</strong><br><br>
+Memory per request = model_weights + KV_cache_per_token × avg_tokens<br>
+A100 80GB: Llama 3 70B in 4-bit = ~35GB weights<br>
+KV-cache per token ~ 2 × layers × hidden_dim × 2 bytes (FP16)<br>
+For 4K context, 80 layers, 8192 hidden = ~80MB per request<br>
+→ ~500 concurrent users before memory fills up<br><br>
+<strong>Throughput:</strong> vLLM with continuous batching can serve ~50-100 req/s on one A100<br>
+<strong>Real-world cost:</strong> ~$0.20-0.50 per million tokens (self-hosted, amortized)
+</div>
+
+<h2>The Serving Stack</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Tool</th><th style="padding:0.4rem; text-align:left;">Purpose</th></tr>
+  <tr><td><strong>vLLM</strong></td><td>High-throughput LLM serving with PagedAttention, continuous batching, tensor parallelism</td></tr>
+  <tr><td><strong>TGI (Text Generation Inference)</strong></td><td>HuggingFace's serving solution. Good for HF models, quantization support</td></tr>
+  <tr><td><strong>TensorRT-LLM</strong></td><td>NVIDIA's optimized serving. Best latency, most complex setup</td></tr>
+  <tr><td><strong>Ray Serve</strong></td><td>Distributed serving for multi-model pipelines (embedding → reranker → LLM)</td></tr>
+  <tr><td><strong>Kubernetes + GPUs</strong></td><td>Orchestration: autoscaling, rolling updates, GPU node pools</td></tr>
+</table>
+
+<h2>The Data Infrastructure Layer</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Component</th><th style="padding:0.4rem; text-align:left;">Options</th><th style="padding:0.4rem; text-align:left;">Key Consideration</th></tr>
+  <tr><td><strong>Vector DB</strong></td><td>Pinecone, Weaviate, Qdrant, pgvector, Milvus</td><td>P99 latency, recall@k, cost per vector, filtering support</td></tr>
+  <tr><td><strong>Cache</strong></td><td>Redis, RedisVL (semantic), Momento</td><td>TTL strategy, eviction policy, memory budget</td></tr>
+  <tr><td><strong>Message Queue</strong></td><td>RabbitMQ, Kafka, Redis Streams</td><td>Async processing for embedding, logging, eval</td></tr>
+  <tr><td><strong>Object Store</strong></td><td>S3, GCS, MinIO</td><td>Document storage for RAG source files</td></tr>
+  <tr><td><strong>Document DB</strong></td><td>MongoDB, Firestore, PostgreSQL</td><td>Metadata storage, conversation history, user data</td></tr>
+</table>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Estimate the cost of serving a GPT-4-level chatbot to 1M DAU."</p>
+<p><strong>A:</strong> Each user sends ~10 queries/day = 10M queries. Average 500 input + 200 output tokens = 700 tokens/query. Total = 7B tokens/day = 210B tokens/month. At self-hosted ~$0.30/M tokens: ~$63K/month. With API (GPT-4 $30/M input, $60/M output): ~$2.1M/month. Real choice: use small model (GPT-4o-mini) for 80% of queries via model routing, cutting costs 5-10×.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the primary memory bottleneck when self-hosting an LLM for many concurrent users?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="weights" onclick="check('weights')"> Model weights</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="kvcache" onclick="check('kvcache')"> KV-cache (each concurrent request needs its own cache for generated tokens)</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="cpu" onclick="check('cpu')"> CPU memory</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="network" onclick="check('network')"> Network bandwidth</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://github.com/vllm-project/vllm">vLLM</a> — the standard for self-hosted LLM serving</li>
+  <li><a href="https://www.anyscale.com/blog/continuous-batching-llm-inference">Continuous Batching explained</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="04-designing-data-pipelines.html">Designing Data Pipelines</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="02-hld-for-ai-applications.html">Previous: HLD for AI</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'kvcache') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! While model weights are large (~35GB for 70B in 4-bit), they\'re fixed and shared. The KV-cache grows per request — at 4K context, ~80MB per user. At 500+ concurrent users, KV-cache dominates memory usage.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The KV-cache is the bottleneck at scale. Weights are large but fixed (shared). Each concurrent user needs their own KV-cache that grows with context length.'; }
+}
+</script>
+</body>
+</html>

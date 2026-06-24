@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cloud & MLOps 5: Docker & K8s for ML</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+</style>
+</head>
+<body>
+<h1>Docker &amp; Kubernetes for ML</h1>
+<p><strong>Cloud & MLOps 5</strong> — Containerization and orchestration for ML workloads: GPU Docker, K8s for model serving, and cluster management.</p>
+<div class="note"><strong>You'll get:</strong> Practical knowledge of deploying ML models with Docker containers and Kubernetes — the infrastructure layer that powers modern ML platforms.</div>
+
+<h2>Why Docker for ML?</h2>
+<ul>
+  <li><strong>Reproducibility:</strong> Python dependencies (libraries, CUDA versions) are notoriously fragile. Docker captures the exact environment: CUDA 12.1 + PyTorch 2.1 + transformers 4.36 = guaranteed to run the same way on any machine.</li>
+  <li><strong>GPU support:</strong> <code>nvidia-docker</code> makes GPU available inside containers. Essential for model serving.</li>
+  <li><strong>CI/CD:</strong> Build once, deploy anywhere (dev, staging, production, edge).</li>
+  <li><strong>Portability:</strong> Same container runs on AWS, GCP, Azure, or on-prem.</li>
+</ul>
+
+<h2>Dockerfile for ML</h2>
+<div style="margin:1rem 0; padding:0.8rem; background:var(--code-bg); border-radius:6px; font-family:'IBM Plex Mono',monospace; font-size:0.8rem; line-height:1.5;">
+FROM nvidia/cuda:12.1.0-runtime-ubuntu22.04<br>
+RUN pip install torch transformers vllm fastapi uvicorn<br>
+COPY model /app/model<br>
+COPY server.py /app/<br>
+CMD ["uvicorn", "app.server:app", "--host", "0.0.0.0", "--port", "8080"]
+</div>
+
+<h2>Kubernetes for ML (Key Concepts)</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">K8s Concept</th><th style="padding:0.4rem; text-align:left;">ML Use Case</th></tr>
+  <tr><td><strong>Pod</strong></td><td>Runs one container (model server). Each pod has 1+ GPUs.</td></tr>
+  <tr><td><strong>Deployment</strong></td><td>Manages replica pods. Enables rolling updates of model versions.</td></tr>
+  <tr><td><strong>Service</strong></td><td>Load balances traffic across model replicas.</td></tr>
+  <tr><td><strong>Horizontal Pod Autoscaler (HPA)</strong></td><td>Scales replicas based on CPU/GPU utilization or custom metrics.</td></tr>
+  <tr><td><strong>Node Pool / GPU Node</strong></td><td>Dedicated GPU-enabled nodes. Use node affinity to schedule model pods only on GPU nodes.</td></tr>
+  <tr><td><strong>Persistent Volume</strong></td><td>For model weight storage (read-only). Can mount shared volume across replicas.</td></tr>
+</table>
+
+<h2>GPU Scheduling in K8s</h2>
+<p>GPUs are a <strong>scarce resource</strong> in K8s. Best practices:</p>
+<ul>
+  <li><strong>Request = Limit:</strong> GPUs can't be overcommitted. Always set <code>resources.limits.nvidia.com/gpu: 1</code></li>
+  <li><strong>Node affinity:</strong> Use <code>nodeSelector</code> or <code>affinity</code> to schedule model pods only on GPU nodes (prevents CPU-only pods from accidentally landing on expensive GPU nodes).</li>
+  <li><strong>Bin packing:</strong> If a node has 8 GPUs, K8s can schedule 8 model replicas (each using 1 GPU). Use pod topology spread constraints for high availability.</li>
+  <li><strong>Taints and tolerations:</strong> Taint GPU nodes so only pods that tolerate the taint can be scheduled there.</li>
+</ul>
+
+<h2>Kubeflow: K8s-Native ML Platform</h2>
+<p>Kubeflow is a full ML platform on K8s:</p>
+<ul>
+  <li><strong>Kubeflow Pipelines:</strong> DAG-based ML workflows (portable across clouds)</li>
+  <li><strong>KFServing (KServe):</strong> Serverless model inference with auto-scaling (including scale-to-zero)</li>
+  <li><strong>Training operators:</strong> Distributed training (PyTorch, TensorFlow, MPI) on K8s</li>
+  <li><strong>Notebooks:</strong> Jupyter notebooks integrated with the cluster</li>
+</ul>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How would you deploy an LLM on Kubernetes?"<br>
+<strong>A:</strong> Package the model server (vLLM/TGI) in a Docker image with CUDA dependencies. Create a Deployment with 1 GPU per pod. Use a Service for load balancing. Configure HPA based on GPU memory utilization. Use node affinity to schedule on GPU nodes. For large models (70B+), use tensor parallelism across multiple GPUs within a pod or across pods using Ray Serve. Use KServe for serverless inference with scale-to-zero during off-hours.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why should you use node affinity/taints for GPU nodes in K8s?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="speed" onclick="check('speed')"> It speeds up GPU scheduling</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="prevent" onclick="check('prevent')"> To prevent CPU-only pods from being scheduled on expensive GPU nodes</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="memory" onclick="check('memory')"> To reduce GPU memory usage</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="required" onclick="check('required')"> It's required for K8s to schedule GPU pods</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://kubernetes.io/docs/tasks/manage-gpus/scheduling-gpus/">K8s GPU Scheduling Guide</a></li>
+  <li><a href="https://www.kubeflow.org/">Kubeflow Docs</a></li>
+  <li><a href="https://kserve.github.io/website/">KServe (Serverless ML on K8s)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Topic complete. → <a href="../frameworks/01-agent-sdks-overview.html">Next: Agent SDKs &amp; Frameworks</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="04-ml-monitoring.html">Previous: ML Monitoring</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'prevent') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! GPU nodes are expensive (~$3/hr per A100). You want only GPU workloads running on them. Taints and node affinity prevent CPU-only pods from being scheduled on GPU nodes, ensuring GPU resources are available when needed.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The main reason is cost management — GPU nodes are expensive, and you don\'t want CPU pods accidentally using them. Taints/tolerations are the K8s mechanism for this isolation.'; }
+}
+</script>
+</body>
+</html>

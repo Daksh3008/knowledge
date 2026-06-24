@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Frameworks 5: DSPy — Programmatic Prompting</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+</style>
+</head>
+<body>
+<h1>DSPy — Programmatic Prompting</h1>
+<p><strong>Frameworks 5</strong> — DSPy replaces manual prompt engineering with a programmatic compiler that optimizes prompts and fine-tunes models automatically.</p>
+<div class="note"><strong>You'll get:</strong> Understanding of DSPy's paradigm shift: instead of hand-crafting prompts, you write Python programs with input/output signatures, and DSPy optimizes the prompting (or fine-tuning) automatically.</div>
+
+<h2>The Problem with Manual Prompt Engineering</h2>
+<p>Prompt engineering is fragile: "Add 'think step by step'" → works for GPT-4, fails for Claude. Change model → rewrite prompts. Change task slightly → rewrite prompts. It's non-deterministic, non-portable, and untestable.</p>
+<p>DSPy's insight: treat the language model as a <strong>compiler target</strong>. You define the <em>program</em> (what goes in, what comes out), not the <em>prompt</em> (the exact wording).</p>
+
+<h2>DSPy Modules</h2>
+<div style="margin:1rem 0; padding:0.8rem; background:var(--code-bg); border-radius:6px; font-family:'IBM Plex Mono',monospace; font-size:0.85rem; line-height:1.5;">
+import dspy<br><br>
+# Define a module = a reusable program<br>
+class GenerateAnswer(dspy.Signature):<br>
+&nbsp;&nbsp;"""Answer questions based on context."""<br>
+&nbsp;&nbsp;context = dspy.InputField()<br>
+&nbsp;&nbsp;question = dspy.InputField()<br>
+&nbsp;&nbsp;answer = dspy.OutputField()<br><br>
+# Compose modules into a program<br>
+class RAG(dspy.Module):<br>
+&nbsp;&nbsp;def __init__(self):<br>
+&nbsp;&nbsp;&nbsp;&nbsp;self.retrieve = dspy.Retrieve(k=3)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;self.generate = dspy.ChainOfThought(GenerateAnswer)<br>
+&nbsp;&nbsp;def forward(self, question):<br>
+&nbsp;&nbsp;&nbsp;&nbsp;context = self.retrieve(question).passages<br>
+&nbsp;&nbsp;&nbsp;&nbsp;return self.generate(context=context, question=question)
+</div>
+<p>You never write a prompt string. DSPy compiles this into instructions + few-shot examples + optimized prompting for your specific model.</p>
+
+<h2>DSPy Compiler</h2>
+<p>The compiler optimizes your program:</p>
+<ol>
+  <li><strong>Bootstrap few-shot examples:</strong> Runs your program on training data, selects the best demonstrations</li>
+  <li><strong>Optimize instructions:</strong> Uses a teacher model to refine the instruction text</li>
+  <li><strong>Multi-model support:</strong> Same program works on GPT-4, Claude, Llama — no prompt rewriting</li>
+  <li><strong>Automatic fine-tuning:</strong> Can compile to fine-tuning data for smaller models (distillation)</li>
+</ol>
+
+<div style="margin:1rem 0; padding:0.8rem; background:var(--code-bg); border-radius:6px; font-family:'IBM Plex Mono',monospace; font-size:0.85rem; line-height:1.5;">
+# Compile the program<br>
+compiled_rag = dspy.compile(RAG(), trainset=trainset, metric=answer_match)<br><br>
+# Use it — no prompt strings anywhere<br>
+response = compiled_rag(question="What is the capital of France?")
+</div>
+
+<h2>DSPy vs. LangChain vs. LlamaIndex</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Dimension</th><th style="padding:0.4rem; text-align:left;">DSPy</th><th style="padding:0.4rem; text-align:left;">LangChain</th><th style="padding:0.4rem; text-align:left;">LlamaIndex</th></tr>
+  <tr><td><strong>Prompt engineering</strong></td><td>None — compiled automatically</td><td>Manual (you write prompts)</td><td>Manual (you configure prompt templates)</td></tr>
+  <tr><td><strong>Optimization</strong></td><td>Automatic (compiler optimizes prompts & few-shot)</td><td>Manual (you iterate)</td><td>Manual (you tune)</td></tr>
+  <tr><td><strong>Portability</strong></td><td>High — same code works across models</td><td>Medium — prompts may need rewriting</td><td>Medium</td></tr>
+  <tr><td><strong>Learning curve</strong></td><td>Moderate (new paradigm)</td><td>Low (familiar Python)</td><td>Low</td></tr>
+</table>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the key difference between DSPy and traditional prompt engineering?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="templates" onclick="check('templates')"> DSPy uses templates instead of hardcoded prompts</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="compile" onclick="check('compile')"> DSPy treats prompts as compiled output (from program signatures + training data), not hand-crafted input. You never write prompt strings — just define inputs/outputs.</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="lang" onclick="check('lang')"> DSPy supports more languages</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="models" onclick="check('models')"> DSPy only works with OpenAI models</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://dspy.ai/">DSPy Homepage</a></li>
+  <li><a href="https://github.com/stanfordnlp/dspy">DSPy GitHub</a></li>
+  <li><a href="https://dspy-docs.vercel.app/">DSPy Documentation</a></li>
+</ul>
+
+<div class="footer">
+  <p>Topic complete. → <a href="../model-optimization/01-quantization.html">Next: Model Optimization</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="04-llamaindex.html">Previous: LlamaIndex</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'compile') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! DSPy\'s paradigm shift: you define the program structure (inputs, outputs, modules) and provide training data. The compiler generates the optimal prompts and few-shot examples for your specific model automatically.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. DSPy replaces prompt strings with program signatures. Instead of writing "Answer based on context: {context}", you define context=InputField(), answer=OutputField() and DSPy compiles the prompting automatically.'; }
+}
+</script>
+</body>
+</html>

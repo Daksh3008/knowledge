@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Foundations — Full Curriculum (55 Lessons)</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+<style>
+  .topic-card { margin:1.5rem 0; padding:1rem; background:white; border:1px solid var(--border); border-radius:8px; }
+  .topic-card h2 { margin-top:0; font-size:1.1rem; }
+  .topic-card ul { list-style:none; padding:0; }
+  .topic-card li { padding:0.25rem 0; border-bottom:1px solid var(--border); font-size:0.9rem; }
+  .topic-card li:last-child { border-bottom:none; }
+  .topic-card li a { display:flex; justify-content:space-between; align-items:center; }
+  .topic-card li a .title { font-weight:500; }
+  .tag { font-size:0.7rem; padding:0.1rem 0.4rem; border-radius:3px; font-weight:500; white-space:nowrap; }
+  .tag-core { background:#dbeafe; color:var(--accent); }
+  .tag-deeper { background:#d1fae5; color:var(--green); }
+  .tag-sys { background:#fef3c7; color:var(--orange); }
+  .tag-capstone { background:#ede9fe; color:#7c3aed; }
+  .tag-new { background:#fce7f3; color:#be185d; }
+  .flow-arrow { text-align:center; margin:0.5rem 0; color:var(--muted); font-size:0.85rem; }
+</style>
+</head>
+<body>
+
+<h1>AI & ML Engineering — Full Curriculum</h1>
+<p><strong>55 lessons</strong> across 11 topic areas — from neural network fundamentals to production-grade AI systems. Each lesson is beginner-friendly with interview-focused content.</p>
+
+<div class="flow-arrow">Foundations → Classic ML → Architecture → LLMs → Frameworks → Agents & Prod → Cloud/MLOps → Sys Design → Optimization → Capstone</div>
+
+<div class="topic-card">
+<h2>1. Foundations — Neural Networks <span class="tag tag-core">7 lessons</span></h2>
+<ul>
+  <li><a href="foundations/01-the-neuron.html"><span class="title">1.1 The Neuron</span> <span class="tag tag-core">core</span></a></li>
+  <li><a href="foundations/02-from-neuron-to-network.html"><span class="title">1.2 From Neuron to Network</span> <span class="tag tag-core">core</span></a></li>
+  <li><a href="foundations/03-how-networks-learn.html"><span class="title">1.3 How Networks Learn</span> <span class="tag tag-core">core</span></a></li>
+  <li><a href="foundations/04-backpropagation.html"><span class="title">1.4 Backpropagation</span> <span class="tag tag-core">core</span></a></li>
+  <li><a href="foundations/05-training-in-practice.html"><span class="title">1.5 Training in Practice</span> <span class="tag tag-core">core</span></a></li>
+  <li><a href="foundations/06-weight-init-and-normalization.html"><span class="title">1.6 Weight Init &amp; Normalization</span> <span class="tag tag-deeper">deeper</span></a></li>
+  <li><a href="foundations/07-optimizers.html"><span class="title">1.7 Optimizers (Adam, AdamW)</span> <span class="tag tag-deeper">deeper</span></a></li>
+</ul>
+</div>
+
+<div class="topic-card">
+<h2>2. Classic Machine Learning <span class="tag tag-new">7 lessons</span></h2>
+<ul>
+  <li><a href="classic-ml/01-intro-to-ml.html"><span class="title">2.1 Intro to ML</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="classic-ml/02-regression.html"><span class="title">2.2 Regression (Linear, Logistic)</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="classic-ml/03-tree-methods.html"><span class="title">2.3 Tree Methods (RF, XGBoost)</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="classic-ml/04-svm-and-knn.html"><span class="title">2.4 SVM &amp; k-NN</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="classic-ml/05-clustering.html"><span class="title">2.5 Clustering (K-Means, DBSCAN)</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="classic-ml/06-dimensionality-reduction.html"><span class="title">2.6 Dimensionality Reduction (PCA, t-SNE)</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="classic-ml/07-ml-evaluation.html"><span class="title">2.7 ML Evaluation &amp; Cross-Validation</span> <span class="tag tag-new">new</span></a></li>
+</ul>
+</div>
+
+<div class="topic-card">
+<h2>3. Modern Architecture — Transformers <span class="tag tag-core">6 lessons</span></h2>
+<ul>
+  <li><a href="modern-architecture/01-representing-meaning.html"><span class="title">3.1 Embeddings</span> <span class="tag tag-core">core</span></a></li>
+  <li><a href="modern-architecture/02-why-we-needed-the-transformer.html"><span class="title">3.2 Why the Transformer?</span> <span class="tag tag-core">core</span></a></li>
+  <li><a href="modern-architecture/03-the-transformer.html"><span class="title">3.3 The Transformer (Attention, QKV)</span> <span class="tag tag-core">core</span></a></li>
+  <li><a href="modern-architecture/04-kv-cache-and-inference.html"><span class="title">3.4 KV-Cache &amp; Inference</span> <span class="tag tag-deeper">deeper</span></a></li>
+  <li><a href="modern-architecture/05-positional-encoding.html"><span class="title">3.5 Positional Encoding (RoPE)</span> <span class="tag tag-deeper">deeper</span></a></li>
+  <li><a href="modern-architecture/06-mixture-of-experts.html"><span class="title">3.6 Mixture of Experts</span> <span class="tag tag-deeper">deeper</span></a></li>
+</ul>
+</div>
+
+<div class="topic-card">
+<h2>4. LLMs — Training &amp; Usage <span class="tag tag-core">6 lessons</span></h2>
+<ul>
+  <li><a href="llms/01-how-llms-are-built.html"><span class="title">4.1 How LLMs Are Built</span> <span class="tag tag-core">core</span></a></li>
+  <li><a href="llms/02-using-llms.html"><span class="title">4.2 Using LLMs</span> <span class="tag tag-core">core</span></a></li>
+  <li><a href="llms/03-rag.html"><span class="title">4.3 RAG</span> <span class="tag tag-core">core</span></a></li>
+  <li><a href="llms/04-lora-fine-tuning.html"><span class="title">4.4 LoRA &amp; QLoRA</span> <span class="tag tag-deeper">deeper</span></a></li>
+  <li><a href="llms/05-prompt-injection-and-security.html"><span class="title">4.5 Prompt Injection &amp; Security</span> <span class="tag tag-deeper">deeper</span></a></li>
+  <li><a href="llms/06-structured-output.html"><span class="title">4.6 Structured Output</span> <span class="tag tag-deeper">deeper</span></a></li>
+</ul>
+</div>
+
+<div class="topic-card">
+<h2>5. Frameworks &amp; SDKs <span class="tag tag-new">5 lessons</span></h2>
+<ul>
+  <li><a href="frameworks/01-agent-sdks-overview.html"><span class="title">5.1 Agent SDKs Overview</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="frameworks/02-langchain-deep-dive.html"><span class="title">5.2 LangChain Deep Dive</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="frameworks/03-langgraph-and-graph-agents.html"><span class="title">5.3 LangGraph &amp; Graph Agents</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="frameworks/04-llamaindex.html"><span class="title">5.4 LlamaIndex</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="frameworks/05-dspy.html"><span class="title">5.5 DSPy — Programmatic Prompting</span> <span class="tag tag-new">new</span></a></li>
+</ul>
+</div>
+
+<div class="topic-card">
+<h2>6. Agents &amp; Production <span class="tag tag-core">5 lessons</span></h2>
+<ul>
+  <li><a href="agents-production/01-agents.html"><span class="title">6.1 Agents (ReAct, Tool Calling)</span> <span class="tag tag-core">core</span></a></li>
+  <li><a href="agents-production/02-evaluation.html"><span class="title">6.2 Evaluation &amp; Benchmarks</span> <span class="tag tag-core">core</span></a></li>
+  <li><a href="agents-production/03-system-design-for-ai.html"><span class="title">6.3 System Design for AI</span> <span class="tag tag-core">core</span></a></li>
+  <li><a href="agents-production/04-advanced-agent-patterns.html"><span class="title">6.4 Advanced Agent Patterns</span> <span class="tag tag-deeper">deeper</span></a></li>
+  <li><a href="agents-production/05-llm-observability.html"><span class="title">6.5 LLM Observability</span> <span class="tag tag-deeper">deeper</span></a></li>
+</ul>
+</div>
+
+<div class="topic-card">
+<h2>7. Cloud &amp; MLOps <span class="tag tag-new">5 lessons</span></h2>
+<ul>
+  <li><a href="cloud-mlops/01-cloud-platforms-overview.html"><span class="title">7.1 Cloud Platforms Overview</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="cloud-mlops/02-ml-pipelines.html"><span class="title">7.2 ML Pipelines &amp; Feature Stores</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="cloud-mlops/03-model-deployment.html"><span class="title">7.3 Model Deployment Patterns</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="cloud-mlops/04-ml-monitoring.html"><span class="title">7.4 ML Monitoring (Drift Detection)</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="cloud-mlops/05-docker-and-k8s-for-ml.html"><span class="title">7.5 Docker &amp; K8s for ML</span> <span class="tag tag-new">new</span></a></li>
+</ul>
+</div>
+
+<div class="topic-card">
+<h2>8. System Design for AI <span class="tag tag-sys">5 lessons</span></h2>
+<ul>
+  <li><a href="system-design/01-intro-to-system-design.html"><span class="title">8.1 Intro to System Design</span> <span class="tag tag-sys">sys-design</span></a></li>
+  <li><a href="system-design/02-hld-for-ai-applications.html"><span class="title">8.2 HLD for AI Applications</span> <span class="tag tag-sys">sys-design</span></a></li>
+  <li><a href="system-design/03-ai-infrastructure-deep-dive.html"><span class="title">8.3 AI Infrastructure</span> <span class="tag tag-sys">sys-design</span></a></li>
+  <li><a href="system-design/04-designing-data-pipelines.html"><span class="title">8.4 Data Pipelines</span> <span class="tag tag-sys">sys-design</span></a></li>
+  <li><a href="system-design/05-interview-system-design-guide.html"><span class="title">8.5 Interview Guide</span> <span class="tag tag-sys">sys-design</span></a></li>
+</ul>
+</div>
+
+<div class="topic-card">
+<h2>9. Model Optimization <span class="tag tag-new">4 lessons</span></h2>
+<ul>
+  <li><a href="model-optimization/01-quantization.html"><span class="title">9.1 Quantization (GPTQ, AWQ, GGUF)</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="model-optimization/02-distillation.html"><span class="title">9.2 Knowledge Distillation</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="model-optimization/03-pruning-and-sparsity.html"><span class="title">9.3 Pruning &amp; Sparsity</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="model-optimization/04-inference-optimization.html"><span class="title">9.4 Inference Optimization</span> <span class="tag tag-new">new</span></a></li>
+</ul>
+</div>
+
+<div class="topic-card">
+<h2>10. Capstone — Multi-Topic <span class="tag tag-capstone">3 lessons</span></h2>
+<ul>
+  <li><a href="capstone/01-building-a-rag-pipeline.html"><span class="title">10.1 Production RAG Pipeline</span> <span class="tag tag-capstone">capstone</span></a></li>
+  <li><a href="capstone/02-building-an-agent-platform.html"><span class="title">10.2 Agent Platform</span> <span class="tag tag-capstone">capstone</span></a></li>
+  <li><a href="capstone/03-ai-interview-masterclass.html"><span class="title">10.3 AI Interview Masterclass</span> <span class="tag tag-capstone">capstone</span></a></li>
+</ul>
+</div>
+
+<div class="topic-card">
+<h2>Bonus: LangChain Context</h2>
+<ul>
+  <li><a href="langchain/01-welcome-to-langchain.html"><span class="title">LangChain Overview (Ecosystem History)</span> <span class="tag tag-core">context</span></a></li>
+</ul>
+</div>
+
+<div class="note">
+<strong>Legend:</strong>
+<span class="tag tag-core">core</span> = foundational ·
+<span class="tag tag-deeper">deeper</span> = optional deep dive ·
+<span class="tag tag-new">new</span> = recently added ·
+<span class="tag tag-sys">sys-design</span> = system design ·
+<span class="tag tag-capstone">capstone</span> = multi-topic application
+</div>
+
+<div class="note">
+<strong>Interview prep:</strong> Every lesson has an <strong>Interview Corner</strong>. For comprehensive practice, see <a href="capstone/03-ai-interview-masterclass.html">10.3 Interview Masterclass</a> and <a href="system-design/05-interview-system-design-guide.html">8.5 System Design Guide</a>.
+</div>
+
+<div class="footer">
+  <p>Start from <a href="foundations/01-the-neuron.html">Lesson 1.1: The Neuron</a>. Each lesson links to the next.</p>
+  <p><a href="../reference/glossary.html">Full Glossary</a> · <a href="../RESOURCES.md">External Resources</a></p>
+</div>
+
+</body>
+</html>

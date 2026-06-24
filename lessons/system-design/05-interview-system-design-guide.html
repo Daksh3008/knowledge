@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>System Design 5: System Design Interview Guide</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .q-card { margin:1rem 0; padding:0.8rem; background:white; border:1px solid var(--border); border-radius:6px; border-left:3px solid var(--accent); }
+  .q-card .q { font-weight:600; color:var(--accent); }
+  .q-card .a { font-size:0.9rem; margin-top:0.3rem; }
+</style>
+</head>
+<body>
+
+<h1>System Design Interview Guide</h1>
+<p><strong>System Design 5</strong> — The most common AI system design interview questions, with frameworks, sample answers, and what interviewers are looking for.</p>
+
+<div class="note"><strong>You'll get:</strong> A structured approach to any AI system design question. Practice these frameworks and you'll walk into any interview ready.</div>
+
+<h2>The Universal Framework</h2>
+<ol>
+  <li><strong>Clarify (2 min):</strong> "What scale? Latency requirements? Read vs write heavy? Budget constraints?"</li>
+  <li><strong>Estimate (3 min):</strong> DAU → QPS → storage → bandwidth → cost. Always round numbers.</li>
+  <li><strong>Core design (5 min):</strong> Components (LLM, vector DB, cache, orchestrator), data flow, API design</li>
+  <li><strong>Deep dives (5 min):</strong> Bottlenecks, trade-offs, failure modes, monitoring</li>
+  <li><strong>Scale (5 min):</strong> What breaks at 10× traffic? How do you shard, cache, or replicate?</li>
+</ol>
+
+<h2>Question 1: Design a Customer Support Chatbot</h2>
+<div class="q-card">
+<div class="q">Q: Design an AI chatbot that handles customer support for an e-commerce company with 10M users and 500K products.</div>
+<div class="a">
+<strong>Clarify:</strong> Should it handle returns, refunds, product questions, order tracking? Can it escalate to humans?<br>
+<strong>Estimate:</strong> 1M DAU, 20% use support = 200K support conversations/day. Peak: 50 QPS. Avg conversation: 5 turns = ~500 tokens. Total: 100M tokens/day.<br>
+<strong>Architecture:</strong> RAG pipeline. Documents: product descriptions, FAQ, return policy, order data. Embed once, store in Qdrant. User query → classify intent → retrieve relevant docs → build prompt → LLM response (GPT-4o-mini for 80%, GPT-4 for complex). Cache frequent Qs. Guardrails: detect PII, refund authority (escalate).<br>
+<strong>Bottleneck:</strong> Retrieval latency. Fix: pre-embed, cache query embeddings, use hybrid search.<br>
+<strong>Scale:</strong> At 10×, shard vector DB by product category, add read replicas for LLM, implement semantic caching aggressively.
+</div>
+</div>
+
+<h2>Question 2: Design a Code Review Assistant</h2>
+<div class="q-card">
+<div class="q">Q: Design an AI system that reviews pull requests and provides feedback.</div>
+<div class="a">
+<strong>Clarify:</strong> Which languages? What kinds of feedback (bugs, style, security)? Should it auto-fix?<br>
+<strong>Architecture:</strong> Agent pattern. PR event → chunk diff (each file segment) → specialized review agents: security agent, style agent, logic agent. Each agent returns findings. Aggregator merges and prioritizes. Use GPT-4 for logic, GPT-4o-mini for style.<br>
+<strong>Key challenge:</strong> Context window. A large PR may exceed 128K tokens. Strategy: chunk by file, process each chunk independently, then aggregate. Store full repo context in RAG for cross-file imports.<br>
+<strong>Trade-off:</strong> Quality vs. latency. Deep analysis takes 30-60s per PR. Use async processing: return instant "analyzing..." status, post results when ready.
+</div>
+</div>
+
+<h2>Question 3: Design a Document Analysis System</h2>
+<div class="q-card">
+<div class="q">Q: Design a system that ingests thousands of PDFs/day and answers questions about them.</div>
+<div class="a">
+<strong>Architecture:</strong> Multi-stage pipeline: PDF parsing (Docling, Unstructured) → chunking (semantic, by section) → embedding → index. Query → retrieval → reranking → LLM generation. Use multi-hop RAG for questions requiring info from multiple docs.<br>
+<strong>Storage:</strong> Object store for raw PDFs, vector DB for embeddings, relational DB for metadata (date, author, department).<br>
+<strong>Scale:</strong> 10K PDFs/day × 50 chunks each = 500K new vectors/day. ~150M vectors/month. Qdrant with M17 index handles this easily. Throughput: ~50 queries/second on 4 CPU cores.
+</div>
+</div>
+
+<h2>What Interviewers Are Looking For</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Signal</th><th style="padding:0.4rem; text-align:left;">What They Assess</th></tr>
+  <tr><td><strong>Requirements gathering</strong></td><td>Did you ask clarifying questions before designing? Do you understand the problem?</td></tr>
+  <tr><td><strong>Trade-off reasoning</strong></td><td>Can you explain why you chose one approach over another? "I chose RAG over fine-tuning because..."</td></tr>
+  <tr><td><strong>Depth of knowledge</strong></td><td>Do you understand how attention works? Why KV-cache matters? When to use which vector DB?</td></tr>
+  <tr><td><strong>Practical sense</strong></td><td>Is your design buildable? Do your cost estimates make sense? Did you consider failure modes?</td></tr>
+  <tr><td><strong>Communication</strong></td><td>Can you explain complex ideas clearly? Do you structure your answer?</td></tr>
+</table>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the most common mistake candidates make in AI system design interviews?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="complex" onclick="check('complex')"> Designing an overly complex system instead of starting simple</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="math" onclick="check('math')"> Not doing enough math for scale estimates</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="new" onclick="check('new')"> Proposing new algorithms instead of using existing tools</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="train" onclick="check('train')"> Suggesting training a custom model from scratch</label>
+</form>
+
+<h2>Further Practice</h2>
+<ul>
+  <li><a href="https://github.com/donnemartin/system-design-primer">System Design Primer</a> — core concepts</li>
+  <li><a href="https://www.youtube.com/@ByteByteGo">ByteByteGo (YouTube)</a> — excellent system design visualizations</li>
+  <li><a href="https://arxiv.org/abs/2305.10973">LLM System Design Patterns</a> — paper on production AI architectures</li>
+</ul>
+
+<div class="footer">
+  <p>Topic complete. → <a href="../capstone/01-building-a-rag-pipeline.html">Next: Capstone — Building a RAG Pipeline</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="04-designing-data-pipelines.html">Previous: Data Pipelines</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'complex') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Candidates jump to complex architectures (multi-agent, custom models, complex caching) when a simple RAG pipeline with an API-call LLM solves the problem. Start simple, justify complexity only when needed.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The most common mistake is over-engineering. Start with the simplest architecture that works (usually direct API or RAG), then add complexity only as requirements demand it.'; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLMs 4: LoRA Fine-Tuning</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+  .formula-box { font-family: 'IBM Plex Mono', monospace; background: var(--code-bg); padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; text-align: center; font-size: 0.95rem; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<h1>LoRA: Parameter-Efficient Fine-Tuning</h1>
+
+<p><strong>LLMs 4</strong> — How to fine-tune a 70B model on a single GPU without going bankrupt.</p>
+
+<div class="note">
+<strong>What you'll get:</strong> Understanding of LoRA and QLoRA — the techniques that made fine-tuning accessible to individuals. You'll know when to fine-tune vs. prompt vs. RAG.
+</div>
+
+<h2>The Problem: Full Fine-Tuning Is Expensive</h2>
+<p>Full fine-tuning of a 70B model in 16-bit requires ~140GB of GPU memory for parameters alone. With optimizer states and gradients, you need 4-8× that (560GB-1.1TB). Full fine-tuning is a multi-thousand-dollar operation.</p>
+
+<h2>LoRA: Low-Rank Adaptation</h2>
+<p>LoRA (Hu et al., 2021) is based on the insight that weight updates during fine-tuning have <strong>low intrinsic rank</strong> — they live in a much lower-dimensional subspace than the full weight matrix.</p>
+
+<div class="formula-box">
+<strong>Instead of:</strong> W' = W + ΔW (update the full 4096×4096 matrix)<br>
+<strong>Do:</strong> W' = W + BA where B ∈ ℝ<sup>4096×r</sup>, A ∈ ℝ<sup>r×4096</sup>, r ≪ 4096<br>
+<strong>Typical rank r:</strong> 8, 16, 32, 64<br><br>
+<strong>Savings:</strong> 4096² = 16M params → 2×4096×8 = 65K params. 250× fewer trainable params.
+</div>
+
+<p>Only A and B are trained. The original weights W are frozen. At inference, we can either merge BA into W (no inference cost) or keep them separate (for hot-swappable adapters).</p>
+
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Method</th><th style="padding:0.4rem; text-align:left;">Trainable Params</th><th style="padding:0.4rem; text-align:left;">GPU Memory</th><th style="padding:0.4rem; text-align:left;">Quality vs Full FT</th></tr>
+  <tr><td style="padding:0.4rem;">Full Fine-Tune</td><td style="padding:0.4rem;">100%</td><td style="padding:0.4rem;">~600 GB (70B)</td><td style="padding:0.4rem;">Baseline</td></tr>
+  <tr><td style="padding:0.4rem;">LoRA (r=16)</td><td style="padding:0.4rem;">~0.1-1%</td><td style="padding:0.4rem;">~140 GB (70B)</td><td style="padding:0.4rem;">95-99%</td></tr>
+  <tr><td style="padding:0.4rem;">QLoRA</td><td style="padding:0.4rem;">~0.1-1%</td><td style="padding:0.4rem;"><strong>~48 GB (70B)</strong></td><td style="padding:0.4rem;">~95%</td></tr>
+</table>
+
+<h2>QLoRA: LoRA + 4-bit Quantization</h2>
+<p>QLoRA (Dettmers et al., 2023) combines LoRA with 4-bit NormalFloat quantization of the base model. Because LoRA keeps the original weights frozen, we can compress them aggressively and only keep the LoRA adapters in full precision. A 70B model fits on a single 48GB GPU (like an A6000 or RTX 6000).</p>
+
+<h2>When to Fine-Tune vs. Prompt vs. RAG</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Method</th><th style="padding:0.4rem; text-align:left;">Best When</th><th style="padding:0.4rem; text-align:left;">Cost</th></tr>
+  <tr><td style="padding:0.4rem;"><strong>Prompt engineering</strong></td><td style="padding:0.4rem;">Task can be described in text, no new knowledge needed</td><td style="padding:0.4rem;">Free</td></tr>
+  <tr><td style="padding:0.4rem;"><strong>RAG</strong></td><td style="padding:0.4rem;">Needs external/updated knowledge, can't be memorized</td><td style="padding:0.4rem;">Low (DB + prompt)</td></tr>
+  <tr><td style="padding:0.4rem;"><strong>LoRA fine-tune</strong></td><td style="padding:0.4rem;">Needs new behavior/style/format, has labeled data</td><td style="padding:0.4rem;">Medium ($10-100)</td></tr>
+  <tr><td style="padding:0.4rem;"><strong>Full fine-tune</strong></td><td style="padding:0.4rem;">Maximum performance on narrow domain, abundant data</td><td style="padding:0.4rem;">High ($1K-10K+)</td></tr>
+</table>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What enables LoRA to fine-tune with so few parameters?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="layers" onclick="check('layers')"> It only fine-tunes the last few layers</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="rank" onclick="check('rank')"> Weight updates during fine-tuning have low intrinsic rank — they can be represented as a low-rank matrix product</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="prune" onclick="check('prune')"> It prunes unimportant weights before training</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="distill" onclick="check('distill')"> It distills knowledge from a larger model</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How does LoRA reduce trainable parameters by 100-1000× while maintaining quality?"</p>
+<p><strong>A:</strong> LoRA exploits the observation that weight updates during fine-tuning have low intrinsic rank — they live in a much lower-dimensional subspace than the full weight matrix. Instead of updating a d×d matrix (16M params for d=4096), LoRA learns a product of two matrices: d×r and r×d where r ≪ d (typically 8-64). That's 2×d×r = 65K params for r=8 — a 250× reduction. At inference, the low-rank matrices can be merged into the original weights, adding zero inference cost.</p>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2106.09685">"LoRA: Low-Rank Adaptation of Large Language Models" (Hu et al., 2021)</a></li>
+  <li><a href="https://arxiv.org/abs/2305.14314">"QLoRA: Efficient Finetuning of Quantized Language Models" (Dettmers et al., 2023)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="05-prompt-injection-and-security.html">Prompt Injection & Security</a> · <a href="../../reference/glossary.html">Glossary</a> · <a href="03-rag.html">Previous: RAG</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'rank') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! LoRA exploits the low intrinsic rank of fine-tuning updates. Instead of updating a full d×d matrix, it learns a d×r × r×d decomposition where r ≪ d (e.g., r=16). This reduces the trainable parameters by 100-1000×.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. LoRA leverages the observation that fine-tuning weight updates have low intrinsic rank — they can be represented as the product of two small matrices (low-rank decomposition).'; }
+}
+</script>
+</body>
+</html>

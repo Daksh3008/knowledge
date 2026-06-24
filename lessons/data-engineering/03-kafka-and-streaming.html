@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Data Engineering 3: Kafka & Stream Processing</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Kafka &amp; Stream Processing</h1>
+<p><strong>Data Engineering 3</strong> — Event streaming architecture: Kafka producers/consumers, stream processing, and real-time ML feature computation.</p>
+<div class="note"><strong>Why this matters:</strong> Real-time ML requires streaming. Feature computation, model inference, and monitoring all happen on data streams. Kafka is the backbone of real-time ML infrastructure.</div>
+
+<h2>Kafka Architecture</h2>
+<p><strong>Topic:</strong> A named stream of records (like a table in a database).</p>
+<p><strong>Partition:</strong> A topic is split into ordered, immutable sequences of records. Each partition is a commit log — append-only, ordered by offset.</p>
+<p><strong>Producer:</strong> Writes records to a topic partition. Can choose partition (by key → hash to partition, or round-robin).</p>
+<p><strong>Consumer:</strong> Reads records from a topic, tracking offset (position in the partition). Partitions and consumers form a "consumer group" — each partition is read by exactly one consumer in the group.</p>
+<p><strong>Broker:</strong> A Kafka server. Stores partitions and serves producers/consumers.</p>
+
+<h2>Kafka for ML: Common Patterns</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Pattern</th><th style="padding:0.4rem;text-align:left;">Architecture</th><th style="padding:0.4rem;text-align:left;">Use Case</th></tr>
+  <tr><td><strong>Feature computation</strong></td><td>Raw events → Kafka → Spark Streaming → compute features → feature store</td><td>Real-time user features for recommendation models</td></tr>
+  <tr><td><strong>Logging & audit</strong></td><td>Model predictions → Kafka → sink (S3, Elasticsearch)</td><td>Audit trail, monitoring, training data collection</td></tr>
+  <tr><td><strong>Async model inference</strong></td><td>Request → Kafka → batch inference → response</td><td>Non-latency-sensitive predictions (bulk scoring)</td></tr>
+  <tr><td><strong>Drift detection</strong></td><td>Predictions → Kafka → streaming drift detector → alert</td><td>Real-time model monitoring</td></tr>
+</table>
+
+<h2>Exactly-Once Semantics</h2>
+<p>Kafka guarantees <strong>at-least-once</strong> delivery by default. For ML, exactly-once is important for correct feature computation. Achieved via:</p>
+<ul>
+  <li><strong>Idempotent producers:</strong> Kafka deduplicates retried writes (enable: enable.idempotence=true)</li>
+  <li><strong>Transactional consumers:</strong> Read-process-write in a transaction. If the consumer crashes, it rolls back.</li>
+  <li><strong>Offset storage:</strong> Store consumed offsets in the same transaction as the output (e.g., Kafka Streams state store).</li>
+</ul>
+
+<h2>Stream Processing Engines</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Engine</th><th style="padding:0.4rem;text-align:left;">Best For</th></tr>
+  <tr><td><strong>Kafka Streams</strong></td><td>Java/Scala apps, lightweight, embeddable in your service</td></tr>
+  <tr><td><strong>Spark Structured Streaming</strong></td><td>Python (PySpark) shops, micro-batch processing, integrates with MLlib</td></tr>
+  <tr><td><strong>Flink</strong></td><td>True event-by-event processing, low latency, complex event processing</td></tr>
+  <tr><td><strong>Bytewax / Faust</strong></td><td>Python-native stream processing, simpler than Flink/Spark</td></tr>
+</table>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Design a system that computes real-time features from user click events and makes them available for an ML model."<br>
+<strong>A:</strong> User clicks → Kafka topic (raw events) → Kafka Streams/Spark Streaming aggregates features (click count in last 5 min, time since last click, session features) → writes to feature store (Redis for low-latency access) → model inference reads features from Redis before making prediction. This architecture gives feature freshness &lt; 1 second while keeping inference latency low (Redis read is ~1ms).</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">In a Kafka consumer group with 8 partitions and 3 consumers, how are the partitions assigned?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="uneven" onclick="check('uneven')"> 3-3-2 (two consumers get 3 partitions, one gets 2)</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="unused" onclick="check('unused')"> 5 partitions are consumed, 3 are unused</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="round" onclick="check('round')"> Round-robin across consumers</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="error" onclick="check('error')"> Kafka throws an error — 8 partitions require 8 consumers</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="04-airflow-and-orchestration.html">Airflow &amp; Orchestration</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="02-spark-and-pyspark.html">Previous: Spark</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='uneven'){fb.className='quiz-feedback correct';fb.textContent='Correct! Partitions are distributed as evenly as possible. 8 partitions / 3 consumers = 3-3-2. If consumers crash, the remaining ones rebalance and take over the orphaned partitions.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Partitions are distributed as evenly as possible. 8÷3 = 2 remainder 2, so two consumers get 3 partitions and one gets 2.';}
+}
+</script>
+</body></html>

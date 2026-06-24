@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Software Eng 2: General System Design</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>General System Design</h1>
+<p><strong>Software Engineering 2</strong> — The building blocks of large-scale systems: load balancing, caching, databases, message queues, and CDNs — applied to real architectures.</p>
+<div class="note"><strong>Why this matters:</strong> Senior engineers need to design systems, not just ML pipelines. General system design is tested in every senior+ interview.</div>
+
+<h2>The Building Blocks</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Component</th><th style="padding:0.4rem;text-align:left;">What It Solves</th><th style="padding:0.4rem;text-align:left;">Options</th></tr>
+  <tr><td><strong>Load Balancer</strong></td><td>Distribute traffic across servers, health checks, SSL termination</td><td>NGINX, HAProxy, AWS ALB, GCP HTTP LB</td></tr>
+  <tr><td><strong>Cache</strong></td><td>Reduce latency, reduce database load, handle read-heavy workloads</td><td>Redis, Memcached, CDN (CloudFront, Cloudflare)</td></tr>
+  <tr><td><strong>Database</strong></td><td>Persistent storage with querying</td><td>PostgreSQL (relational), MongoDB (document), Cassandra (wide-column)</td></tr>
+  <tr><td><strong>Message Queue</strong></td><td>Async processing, decouple services, buffer bursts</td><td>Kafka, RabbitMQ, SQS, Redis Streams</td></tr>
+  <tr><td><strong>Object Store</strong></td><td>Store large blobs (images, models, logs)</td><td>S3, GCS, MinIO</td></tr>
+  <tr><td><strong>CDN</strong></td><td>Serve static content from edge locations near users</td><td>CloudFront, Cloudflare, Fastly</td></tr>
+</table>
+
+<h2>Database Choice Framework</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">You Need</th><th style="padding:0.4rem;text-align:left;">Choose</th></tr>
+  <tr><td>ACID transactions, complex joins, structured data</td><td>PostgreSQL / MySQL</td></tr>
+  <tr><td>High write throughput, eventual consistency OK</td><td>Cassandra / ScyllaDB</td></tr>
+  <tr><td>Flexible schema, nested documents, fast prototyping</td><td>MongoDB</td></tr>
+  <tr><td>Full-text search, faceted search</td><td>Elasticsearch</td></tr>
+  <tr><td>Vector similarity search</td><td>pgvector, Qdrant, Pinecone</td></tr>
+  <tr><td>Time series (metrics, logs)</td><td>InfluxDB, TimescaleDB, ClickHouse</td></tr>
+  <tr><td>Caching, session store, real-time leaderboard</td><td>Redis</td></tr>
+</table>
+
+<h2>Key Design Numbers (Estimation)</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Metric</th><th style="padding:0.4rem;text-align:left;">Value</th></tr>
+  <tr><td>MySQL QPS (single node)</td><td>~10K reads, ~5K writes</td></tr>
+  <tr><td>PostgreSQL QPS (single node)</td><td>~5-10K mixed read/write</td></tr>
+  <tr><td>Redis QPS (single node)</td><td>~100K (in-memory)</td></tr>
+  <tr><td>Kafka throughput (single partition)</td><td>~1MB/s write, millions of messages/s</td></tr>
+  <tr><td>Network latency (same DC)</td><td>~0.5ms</td></tr>
+  <tr><td>Network latency (cross-region)</td><td>~50-100ms</td></tr>
+  <tr><td>RAM read</td><td>~100ns</td></tr>
+  <tr><td>SSD read</td><td>~100μs</td></tr>
+  <tr><td>HDD read</td><td>~10ms</td></tr>
+</table>
+
+<h2>CAP Theorem (Trade-off Framework)</h2>
+<p>You can only have two of three: <strong>C</strong>onsistency, <strong>A</strong>vailability, <strong>P</strong>artition tolerance. In distributed systems, P is a given (networks fail). So you choose CP or AP:</p>
+<ul>
+  <li><strong>CP (Consistency + Partition):</strong> PostgreSQL, Zookeeper, etcd — when correctness matters more than uptime</li>
+  <li><strong>AP (Availability + Partition):</strong> Cassandra, DynamoDB, S3 — when uptime matters more than immediate consistency</li>
+</ul>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Design a URL shortening service like TinyURL."<br>
+<strong>A:</strong> API: POST /shorten (long_url → short_code), GET /{short_code} (redirect). Storage: PostgreSQL for mapping (short_code → long_url). Base62 encoding for short codes (7 chars = 62⁷ = 3.5T URLs). Cache: Redis for hot URLs (LRU eviction). Scale: shard by short_code first character. Analytics: Kafka for click events → stream processing → dashboard.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">You need a database for a real-time leaderboard that updates thousands of times per second. Which do you choose?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="postgres" onclick="check('postgres')"> PostgreSQL</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="redis" onclick="check('redis')"> Redis (sorted sets — ZADD, ZRANGE with scores)</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="mongo" onclick="check('mongo')"> MongoDB</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="es" onclick="check('es')"> Elasticsearch</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="03-testing-strategies-for-ml.html">Testing Strategies</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-api-design-rest-grpc.html">Previous: API Design</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='redis'){fb.className='quiz-feedback correct';fb.textContent='Correct! Redis sorted sets (ZADD/ZRANGE) provide O(log n) insert and O(log n) range queries in memory — perfect for real-time leaderboards. PostgreSQL would struggle with thousands of writes/second.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Redis sorted sets are the optimal choice — O(log n) operations entirely in memory, designed exactly for this use case.';}
+}
+</script>
+</body></html>

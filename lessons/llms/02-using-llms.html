@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 11: Using LLMs</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .formula-box { font-family: 'IBM Plex Mono', monospace; background: var(--code-bg); padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; text-align: center; font-size: 0.95rem; line-height: 1.6; }
+  .param-card { margin: 1rem 0; padding: 0.8rem; background: white; border: 1px solid var(--border); border-radius: 6px; }
+  .param-card h3 { margin-top: 0; font-size: 0.95rem; }
+  .param-card p { font-size: 0.85rem; margin-bottom: 0; }
+  .token-demo { margin: 1.5rem 0; padding: 1rem; background: white; border: 1px solid var(--border); border-radius: 8px; text-align: center; font-size: 1.1rem; }
+  .token-demo .tok { display: inline-block; margin: 0.1rem; padding: 0.15rem 0.4rem; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 0.9rem; }
+  .prompt-card { margin: 1rem 0; padding: 0.8rem; background: var(--warm); border-radius: 6px; font-size: 0.9rem; }
+  .prompt-card strong { color: var(--orange); }
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+</style>
+</head>
+<body>
+
+<h1>Using LLMs</h1>
+
+<p><strong>Lesson 11 of ?</strong> — Tokenization, inference parameters, and prompt engineering — the practical skills for working with LLMs.</p>
+
+<div class="note">
+<strong>What you'll get:</strong> The practical toolkit for using any LLM effectively. After this lesson, you'll understand what's happening when you adjust "temperature," why token limits exist, and how prompts actually steer the model.
+</div>
+
+<h2>Tokenization: How Text Becomes Numbers</h2>
+
+<p>Before an LLM can process text, it must convert it into tokens. A <strong>tokenizer</strong> splits text into pieces — typically not full words, but <em>subword units</em>:</p>
+
+<div class="token-demo">
+  <span class="tok" style="background:#dbeafe;">un</span>
+  <span class="tok" style="background:#d1fae5;">believe</span>
+  <span class="tok" style="background:#fee2e2;">able</span>
+  <span class="tok" style="background:#fef3c7;">ly</span>
+  <span style="color:var(--muted);">→ 4 tokens</span>
+</div>
+
+<p>Modern LLMs use <strong>Byte-Pair Encoding (BPE)</strong> tokenizers that:</p>
+<ul>
+  <li>Start with individual characters</li>
+  <li>Merge the most common adjacent pairs iteratively</li>
+  <li>Common words become single tokens ("the", "and", "is")</li>
+  <li>Rare words split into pieces ("antidisestablishment" → many tokens)</li>
+</ul>
+
+<p><strong>Why this matters:</strong></p>
+<ul>
+  <li>One English word ≈ 1.3 tokens (most are single tokens, some split)</li>
+  <li>Other languages vary wildly (Thai: 1 word ≈ 3-4 tokens)</li>
+  <li>The <strong>context window</strong> (8K, 32K, 128K tokens) limits how much text you can input</li>
+  <li>Tokenizer mistakes can cause bizarre behavior (GPT-3 couldn't spell "solid" because it was split into "sol" + "id" and the word embedding was never trained on "solid" as a whole)</li>
+</ul>
+
+<h2>Inference Parameters: Controlling Generation</h2>
+
+<p>When an LLM generates text, at each step it produces <em>probabilities</em> for every token in the vocabulary. The next token is sampled from this distribution. Several parameters control how:</p>
+
+<div class="param-card">
+<h3>Temperature (0.0 - 2.0+ ; typical: 0.0 - 1.0)</h3>
+<p>Controls randomness. Low (0.0-0.3): model picks the most likely token every time — deterministic, factual. High (0.7-1.5): flattens the probability distribution — more creative, diverse, but less coherent. At temperature 0, it's always the argmax.</p>
+</div>
+
+<div class="param-card">
+<h3>Top-p (nucleus sampling; typical: 0.9)</h3>
+<p>Consider only tokens whose cumulative probability reaches p. If top-p=0.9, only the top 90% of the probability mass is considered; the long tail of unlikely tokens is cut off. This prevents the model from picking extremely unlikely tokens while still allowing variety.</p>
+</div>
+
+<div class="param-card">
+<h3>Top-k (typical: 40-50)</h3>
+<p>Only consider the k most likely tokens. Then redistribute probability among them. Simpler than top-p, less adaptive. Often used together: "top-p=0.9 with top-k=50" means limit to top 50 tokens, then pick among those that make up 90% of probability mass.</p>
+</div>
+
+<div class="param-card">
+<h3>Max Tokens / Stop Sequences</h3>
+<p>Max tokens: hard limit on output length. Stop sequences: strings that halt generation (e.g., "User:" or "Q:"). Prevents the model from generating beyond the desired response.</p>
+</div>
+
+<div class="note">
+<strong>Practical tip:</strong> For factual tasks (summarization, extraction), use temperature 0.0-0.3. For creative tasks (brainstorming, story generation), use 0.7-1.0. Never go above 1.5 unless you want gibberish.
+</div>
+
+<h2>Prompt Engineering: Steering the Model</h2>
+
+<p>Prompting is the primary interface to an LLM. The model was trained on patterns of text from the internet, so it responds well to <strong>patterns it recognizes</strong>. Key techniques:</p>
+
+<div class="prompt-card">
+<strong>System Prompt:</strong> A foundational instruction that sets the model's role and behavior. Not part of the conversation history.<br>
+<code style="display:block; margin-top:0.3rem;">"You are an expert software engineer. Answer concisely with code examples."</code>
+</div>
+
+<div class="prompt-card">
+<strong>Few-Shot Prompting:</strong> Give examples of the desired input → output pattern.<br>
+<code style="display:block; margin-top:0.3rem;">"Q: What is 2+2? A: 4\nQ: What is 3+5? A: 8\nQ: What is 10+7? A:"</code>
+</div>
+
+<div class="prompt-card">
+<strong>Chain-of-Thought (CoT):</strong> Ask the model to reason step by step before answering. Drastically improves accuracy on reasoning tasks.<br>
+<code style="display:block; margin-top:0.3rem;">"Q: If a store has 12 apples and sells 3, then receives 5 more, how many? Let's think step by step."</code>
+</div>
+
+<div class="prompt-card">
+<strong>Structured Output:</strong> Ask for JSON or XML with a specified schema. Works reliably with instruction-tuned models.<br>
+<code style="display:block; margin-top:0.3rem;">"Extract the person's name and age. Respond in JSON: {\"name\": ..., \"age\": ...}"</code>
+</div>
+
+<h2>The Anatomy of an API Call</h2>
+
+<p>When you call an LLM API (OpenAI, Anthropic, etc.), this is what happens:</p>
+
+<ol>
+  <li><strong>Tokenize</strong> your input text → array of token IDs</li>
+  <li><strong>Forward pass</strong> through the transformer layers (trillions of operations in < 1 second)</li>
+  <li><strong>Output logits</strong> — a probability distribution over the vocabulary for the next token</li>
+  <li><strong>Sample</strong> from the distribution using temperature/top-p/top-k</li>
+  <li><strong>Append the chosen token</strong> to the input, repeat from step 2</li>
+</ol>
+
+<p>Each generated token requires a full forward pass. This is why <strong>latency scales with output length</strong> — a 100-token response takes 100× longer than a 1-token response. Techniques like <strong>speculative decoding</strong> and <strong>KV-caching</strong> make this faster in practice.</p>
+
+<h2>Quiz</h2>
+
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">1. What effect does a low temperature (0.0-0.3) have on LLM output?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="random" onclick="check1('random')"> Makes output more random and creative</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="deterministic" onclick="check1('deterministic')"> Makes output more focused and deterministic (picks highest-probability token)</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="longer" onclick="check1('longer')"> Makes output longer</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="faster" onclick="check1('faster')"> Makes inference faster</label>
+
+  <div class="quiz-question" style="margin-top:1.5rem;">2. Why does asking an LLM to "think step by step" improve accuracy on reasoning tasks?</div>
+  <div class="quiz-feedback" id="q2-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q2" value="magic" onclick="check2('magic')"> It's a trick that doesn't really work</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="compute" onclick="check2('compute')"> It allocates more computation to the reasoning chain — the model can "work out" the answer before committing</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="tokens" onclick="check2('tokens')"> It generates more tokens which means more information</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="training" onclick="check2('training')"> The model was trained to answer without reasoning</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What does the temperature parameter control and when would you set it to 0?"</p>
+<p><strong>A:</strong> Temperature controls the randomness of token sampling. Low temperature (0-0.3) concentrates probability mass on the most likely tokens, making output deterministic and factual. High temperature (0.7-1.5) flattens the distribution, enabling creativity and variety. Set temperature to 0 for extractive tasks (summarization, classification, data extraction) where you want consistent, factual output. Use higher temperatures for creative tasks (brainstorming, story generation) where variety is valued over precision.</p>
+
+<h2>Further Reading</h2>
+
+<ul>
+  <li><a href="https://platform.openai.com/tokenizer">OpenAI Tokenizer</a> — see how any text gets tokenized</li>
+  <li><a href="https://arxiv.org/abs/2201.11903">"Chain-of-Thought Prompting Elicits Reasoning in Large Language Models" (Wei et al., 2022)</a></li>
+  <li><a href="https://github.com/dair-ai/Prompt-Engineering-Guide">DAIR.AI Prompt Engineering Guide</a> — comprehensive techniques and references</li>
+</ul>
+
+<div class="footer">
+  <p>Next lesson: <a href="03-rag.html">RAG</a> — Retrieval Augmented Generation.</p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-how-llms-are-built.html">Previous: How LLMs Are Built</a></p>
+</div>
+
+<script>
+function check1(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'deterministic') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Low temperature makes the model pick the most likely token each time. At temperature 0, it is fully deterministic — same input always produces the same output. Good for factual tasks.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Low temperature (0.0-0.3) makes outputs more focused and deterministic. The model picks higher-probability tokens, reducing creativity but improving factuality.'; }
+}
+function check2(v) {
+  const fb = document.getElementById('q2-fb');
+  if (v === 'compute') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Chain-of-thought allocates more tokens to the reasoning process. The model generates intermediate reasoning steps, effectively "using" more computation for the answer. This converts a one-shot guess into a deliberate process.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Chain-of-thought works because it allocates more computation to the reasoning chain. The model generates intermediate steps, letting it "work through" a problem rather than jumping to an answer.'; }
+}
+</script>
+
+</body>
+</html>

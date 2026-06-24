@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Advanced DL 3: Diffusion Models</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Diffusion Models</h1>
+<p><strong>Advanced DL 3</strong> — How diffusion models generate images, audio, and video: the forward/reverse process, DDPM, latent diffusion, and Stable Diffusion.</p>
+<div class="note"><strong>Why this matters:</strong> Diffusion models power DALL-E, Stable Diffusion, Midjourney, and Sora. Understanding them is essential for any senior AI engineer — generative AI is a core competency.</div>
+
+<h2>The Core Idea</h2>
+<p>Diffusion models work by <strong>reversing a noise process</strong>:</p>
+<ul>
+  <li><strong>Forward process:</strong> Gradually add Gaussian noise to an image until it becomes pure noise. This is deterministic (the math is known).</li>
+  <li><strong>Reverse process:</strong> Train a neural network to predict how to <strong>remove noise</strong> at each step. Start from pure noise and iteratively denoise to generate a new image.</li>
+</ul>
+<p>The model learns to estimate the <strong>noise</strong> at each timestep, not the image itself. Given a noisy image, the model predicts: "what noise was added here?" Subtracting the predicted noise gives a cleaner image.</p>
+
+<h2>Key Technical Concepts</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Concept</th><th style="padding:0.4rem;text-align:left;">What It Means</th></tr>
+  <tr><td><strong>DDPM</strong></td><td>Denoising Diffusion Probabilistic Models. The original formulation: Markov chain of T timesteps (typically 1000). High quality but slow (1000 steps to generate).</td></tr>
+  <tr><td><strong>DDIM</strong></td><td>Denoising Diffusion Implicit Models. Same training, faster sampling (10-50 steps instead of 1000). Deterministic — you can interpolate between images.</td></tr>
+  <tr><td><strong>Latent diffusion</strong></td><td>Run the diffusion process in a compressed latent space (not pixel space). A VAE compresses the image → diffusion runs in latent → VAE decoder reconstructs. Used by Stable Diffusion. Makes generation 10× faster.</td></tr>
+  <tr><td><strong>Text conditioning</strong></td><td>Cross-attention between text embeddings (from CLIP) and the denoising U-Net. This is how you guide generation with a prompt.</td></tr>
+  <tr><td><strong>Classifier-free guidance (CFG)</strong></td><td>Scale the text conditioning to balance creativity vs. prompt adherence. CFG > 1: stronger prompt adherence. Default: CFG = 7.5.</td></tr>
+</table>
+
+<h2>Training vs. Sampling</h2>
+<p><strong>Training:</strong> Take an image → add random noise → predict the noise → compute MSE loss between predicted and actual noise. The model learns to be a "noise predictor."</p>
+<p><strong>Sampling:</strong> Start with pure noise → iteratively predict noise → subtract it → repeat. The reverse process gradually reveals the image.</p>
+
+<h2>Architecture Overview</h2>
+<p>Stable Diffusion uses a <strong>U-Net</strong> architecture:</p>
+<ul>
+  <li><strong>Downsampling path:</strong> Encoder compresses spatial info</li>
+  <li><strong>Bottleneck:</strong> Cross-attention layers inject text conditioning</li>
+  <li><strong>Upsampling path:</strong> Decoder reconstructs spatial detail</li>
+  <li><strong>Skip connections:</strong> Preserve fine-grained info from encoder to decoder</li>
+</ul>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What does a diffusion model predict during training?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="image" onclick="check('image')"> The clean image directly</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="noise" onclick="check('noise')"> The noise added to the image at each timestep — subtract predicted noise from noisy image to get cleaner image</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="prompt" onclick="check('prompt')"> The text prompt</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="class" onclick="check('class')"> The image class (cat/dog)</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="04-multi-modal-models.html">Multi-Modal Models (CLIP, Vision-Language)</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="02-model-explainability.html">Previous: Explainability</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='noise'){fb.className='quiz-feedback correct';fb.textContent='Correct! The model predicts the noise ε that was added to the image. The loss is ||ε - ε_θ(x_t, t)||² — MSE between actual noise and predicted noise. The clean image is recovered by subtracting the predicted noise from the noisy image.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Diffusion models predict the noise added at each timestep, not the image itself. During sampling, they iteratively predict and remove noise from pure noise to generate an image.';}
+}
+</script>
+</body></html>

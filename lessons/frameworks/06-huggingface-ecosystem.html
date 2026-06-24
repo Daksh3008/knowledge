@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Frameworks 6: Hugging Face Ecosystem</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Hugging Face Ecosystem</h1>
+<p><strong>Frameworks 6</strong> — The central ecosystem for modern ML: Transformers, Datasets, Accelerate, PEFT, TRL, and Tokenizers.</p>
+<div class="note"><strong>Why this matters:</strong> Hugging Face is the standard library for working with transformer models. Every ML interview assumes familiarity. Not knowing HF is like being a web dev who doesn't know React.</div>
+
+<h2>Core Libraries</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Library</th><th style="padding:0.4rem;text-align:left;">Purpose</th><th style="padding:0.4rem;text-align:left;">Used When</th></tr>
+  <tr><td><strong>Transformers</strong></td><td>Load, train, and run inference on 100K+ pretrained models</td><td>Everyday: load any model with 3 lines of code</td></tr>
+  <tr><td><strong>Datasets</strong></td><td>Efficient data loading, preprocessing, caching</td><td>Loading training/eval data, streaming large datasets</td></tr>
+  <tr><td><strong>Accelerate</strong></td><td>Distributed training on any hardware configuration</td><td>Scaling from 1 GPU to multi-node clusters</td></tr>
+  <tr><td><strong>PEFT</strong></td><td>Parameter-Efficient Fine-Tuning (LoRA, Prefix Tuning, IA3)</td><td>Fine-tuning without full model updates</td></tr>
+  <tr><td><strong>TRL</strong></td><td>Transformer Reinforcement Learning (PPO, DPO, ORPO)</td><td>RLHF/alignment training</td></tr>
+  <tr><td><strong>Tokenizers</strong></td><td>Fast tokenization (BPE, WordPiece, Unigram)</td><td>Preprocessing text for any model</td></tr>
+  <tr><td><strong>Hub</strong></td><td>Model and dataset repository with 1M+ models</td><td>Sharing/finding models, versioning, CI/CD</td></tr>
+</table>
+
+<h2>The Transformers Library (Core)</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+from transformers import AutoTokenizer, AutoModelForCausalLM<br><br>
+# Load a model and tokenizer — that's it<br>
+model = AutoModelForCausalLM.from_pretrained("mistralai/Mistral-7B-v0.1")<br>
+tokenizer = AutoTokenizer.from_pretrained("mistralai/Mistral-7B-v0.1")<br><br>
+# Tokenize<br>
+inputs = tokenizer("The capital of France is", return_tensors="pt")<br><br>
+# Generate<br>
+outputs = model.generate(**inputs, max_new_tokens=20)<br><br>
+# Decode<br>
+print(tokenizer.decode(outputs[0]))  # "The capital of France is Paris."
+</div>
+
+<p><strong>Pipeline API</strong> — even simpler for common tasks:</p>
+<div style="margin:0.5rem 0;padding:0.1rem 0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+from transformers import pipeline<br>
+classifier = pipeline("sentiment-analysis")<br>
+classifier("I love this course!")  # [{'label': 'POSITIVE', 'score': 0.99}]
+</div>
+
+<h2>Model Loading Internals</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:white;border:1px solid var(--border);border-radius:6px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+AutoModel.from_pretrained("model-name")<br>
+&nbsp;&nbsp;↓<br>
+1. Download config.json, model.safetensors from Hugging Face Hub<br>
+&nbsp;&nbsp;↓<br>
+2. Read config → instantiate the correct architecture class<br>
+&nbsp;&nbsp;↓<br>
+3. Load weights into the model (safetensors → torch tensors)<br>
+&nbsp;&nbsp;↓<br>
+4. Move to device: model.to("cuda") or auto mapping
+</div>
+
+<h2>PEFT — Parameter-Efficient Fine-Tuning</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+from peft import LoraConfig, get_peft_model<br><br>
+lora_config = LoraConfig(<br>
+&nbsp;&nbsp;r=16, lora_alpha=32, target_modules=["q_proj","v_proj"], lora_dropout=0.05<br>
+)<br>
+model = AutoModelForCausalLM.from_pretrained("llama-7b")<br>
+model = get_peft_model(model, lora_config)<br>
+# Now only 0.1% of parameters are trainable — fine on one GPU
+</div>
+
+<h2>TRL — RLHF/DPO Training</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+from trl import DPOTrainer<br><br>
+# DPO: Direct Preference Optimization (simpler than PPO)<br>
+trainer = DPOTrainer(<br>
+&nbsp;&nbsp;model=model, ref_model=ref_model,<br>
+&nbsp;&nbsp;train_dataset=preference_dataset,<br>
+&nbsp;&nbsp;args=DPOConfig(lr=5e-6, beta=0.1)<br>
+)<br>
+trainer.train()
+</div>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What does AutoModel.from_pretrained() do behind the scenes?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="download" onclick="check('download')"> Downloads the model from the Hub</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="detect" onclick="check('detect')"> Reads config.json to detect the architecture, instantiates the correct model class, and loads pretrained weights from safetensors files</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="train" onclick="check('train')"> Trains a model from scratch</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="compile" onclick="check('compile')"> Compiles the model for the GPU</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="07-pytorch-internals.html">PyTorch Internals</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="05-dspy.html">Previous: DSPy</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='detect'){fb.className='quiz-feedback correct';fb.textContent='Correct! AutoModel.from_pretrained reads config.json to determine which model class to instantiate (LlamaForCausalLM, MistralForCausalLM, etc.), then loads weights from safetensors. This is why you can load any HF model with the same function call.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. It reads the config to detect the architecture, then instantiates the correct class. This is why one function can load all 1M+ models on the Hub.';}
+}
+</script>
+</body></html>

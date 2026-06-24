@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cloud & MLOps 4: ML Monitoring</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+</style>
+</head>
+<body>
+<h1>ML Monitoring</h1>
+<p><strong>Cloud & MLOps 4</strong> — Data drift, concept drift, model decay, and how to know when your model needs retraining.</p>
+<div class="note"><strong>You'll get:</strong> A framework for monitoring ML models in production — detecting when they degrade, diagnosing why, and deciding when to retrain.</div>
+
+<h2>ML Models Decay Over Time</h2>
+<p>Unlike traditional software, ML models can silently degrade. The code doesn't change, but the world does. This is called <strong>model decay</strong> or <strong>model drift</strong>.</p>
+
+<h2>Two Types of Drift</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Type</th><th style="padding:0.4rem; text-align:left;">What Changes</th><th style="padding:0.4rem; text-align:left;">Example</th></tr>
+  <tr><td><strong>Data (Feature) Drift</strong></td><td>The distribution of input features changes</td><td>User demographics shift after product launch. New camera produces different images. COVID changes shopping behavior.</td></tr>
+  <tr><td><strong>Concept Drift</strong></td><td>The relationship between features and labels changes</td><td>Spam emails evolve — what was "not spam" last year is "spam" now. Consumer preferences shift.</td></tr>
+</table>
+
+<h2>Detecting Drift</h2>
+<p><strong>Statistical tests for data drift:</strong></p>
+<ul>
+  <li><strong>Population Stability Index (PSI):</strong> Measures distribution shift. PSI > 0.2 → significant drift.</li>
+  <li><strong>Kolmogorov-Smirnov (K-S) test:</strong> Compares two distributions. p < 0.05 → distributions differ.</li>
+  <li><strong>Jensen-Shannon Divergence:</strong> Symmetric version of KL divergence. Useful for comparing feature distributions.</li>
+</ul>
+<p><strong>Monitoring concept drift:</strong> Track prediction confidence over time (if model becomes less confident, something may have changed). Track actual outcomes when available (e.g., did the user click?). Use a holdout set of historical data — compare today's predictions against it.</p>
+
+<h2>Monitoring Dashboard</h2>
+<p>What to track for every model:</p>
+<ul>
+  <li><strong>Input statistics:</strong> Mean/std of each feature, missing rate, min/max — alert if outside expected range</li>
+  <li><strong>Prediction statistics:</strong> Average prediction, prediction distribution, confidence scores</li>
+  <li><strong>Performance metrics:</strong> Accuracy, precision, recall (when ground truth is available)</li>
+  <li><strong>Operational metrics:</strong> Latency p50/p95/p99, error rate, throughput, cost per prediction</li>
+</ul>
+
+<h2>Retraining Strategies</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Strategy</th><th style="padding:0.4rem; text-align:left;">How Often</th><th style="padding:0.4rem; text-align:left;">Use Case</th></tr>
+  <tr><td><strong>Periodic</strong></td><td>Fixed schedule (weekly, monthly)</td><td>Stable environments, simple baseline</td></tr>
+  <tr><td><strong>Drift-triggered</strong></td><td>When drift is detected</td><td>Dynamic environments, responsible approach</td></tr>
+  <tr><td><strong>Performance-triggered</strong></td><td>When live accuracy drops below threshold</td><td>When ground truth is available (e.g., next-day labels)</td></tr>
+  <tr><td><strong>Continuous</strong></td><td>Every new batch of data</td><td>High-frequency environments (recommendations, ads)</td></tr>
+</table>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How would you detect that a production ML model is degrading?"<br>
+<strong>A:</strong> Monitor three signals: 1) <strong>Data drift</strong> — track feature distributions with PSI or K-S tests. Alert when a feature's distribution shifts significantly. 2) <strong>Prediction drift</strong> — track the distribution of model outputs. If the model starts predicting 80% positive when it used to predict 40%, something changed. 3) <strong>Performance proxy</strong> — when ground truth is delayed (e.g., loan defaults take months), use a proxy metric like prediction confidence or user engagement. Combine all three for a comprehensive picture.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What's the difference between data drift and concept drift?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="same" onclick="check('same')"> They're the same thing</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="data-features" onclick="check('data-features')"> Data drift = input features change. Concept drift = the relationship between inputs and outputs changes.</label>
+  <label class="quiz-option"><option type="radio" name="q1" value="concept-input" onclick="check('concept-input')"> Concept drift = input features change. Data drift = the relationship changes.</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="model" onclick="check('model')"> Data drift is about the model; concept drift is about the data</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://www.evidentlyai.com/">Evidently AI — ML Monitoring Open Source</a></li>
+  <li><a href="https://whylabs.ai/">WhyLabs — AI Observability</a></li>
+  <li><a href="https://christophergs.com/machine-learning/2020/03/14/how-to-monitor-machine-learning-models/">Practical Guide to ML Monitoring</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="05-docker-and-k8s-for-ml.html">Docker &amp; K8s for ML</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="03-model-deployment.html">Previous: Model Deployment</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'data-features') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Data drift = input features change (e.g., users got older). Concept drift = the mapping from features to labels changes (e.g., what made users click last month doesn\'t work this month). Both require different mitigation strategies.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Data drift is about input changes. Concept drift is about the input-output relationship changing. Both cause model decay but need different detection and mitigation approaches.'; }
+}
+</script>
+</body>
+</html>

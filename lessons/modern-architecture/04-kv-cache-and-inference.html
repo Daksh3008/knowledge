@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modern Architecture 4: KV-Cache & Inference</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+  .formula-box { font-family: 'IBM Plex Mono', monospace; background: var(--code-bg); padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; text-align: center; font-size: 0.95rem; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<h1>KV-Cache & Inference Optimization</h1>
+
+<p><strong>Modern Architecture 4</strong> — The mechanism that makes LLM inference fast enough for real-time use, and the trade-offs behind context window scaling.</p>
+
+<div class="note">
+<strong>What you'll get:</strong> Understanding of the single most important inference optimization — KV-caching — and why it makes generation O(n) instead of O(n²) per step.
+</div>
+
+<h2>The Naive Problem: Recomputing Everything</h2>
+<p>When generating token 100, the naive approach recalculates attention for ALL 100 tokens from scratch. But tokens 1-99 haven't changed. Their Key and Value vectors are identical to what they were at step 99. Recomputing them is pure waste.</p>
+
+<h2>KV-Cache: Don't Recompute the Past</h2>
+<p>The <strong>Key-Value cache</strong> stores the K and V vectors from every previous attention layer computation. At each new token, we only compute Q, K, V for the new token, then use the cached K, V from all previous tokens:</p>
+
+<div class="formula-box">
+<strong>Without KV-cache:</strong> O(n²) per generation step (recomputes all n² attention scores)<br>
+<strong>With KV-cache:</strong> O(n) per step (only compute attention with the new token)<br><br>
+Total for generating n tokens: O(n²) without cache, O(n) with cache
+</div>
+
+<p>The trade-off: KV-cache uses memory. For a 70B model with 80 layers, 128K context, the KV-cache can be tens of gigabytes per request. This is why long-context inference is memory-bound, not compute-bound.</p>
+
+<h2>Memory Optimizations</h2>
+<ul>
+  <li><strong>Multi-Query Attention (MQA):</strong> Share KV heads across all query heads. 10× smaller cache, minor quality loss.</li>
+  <li><strong>Grouped-Query Attention (GQA):</strong> Share KV across groups of query heads. Llama 2/3 uses this. Good trade-off.</li>
+  <li><strong>KV-cache quantization:</strong> Store cached values in 8-bit or 4-bit instead of 16-bit. 2-4× memory savings.</li>
+  <li><strong>PagedAttention / vLLM:</strong> Manage KV-cache like virtual memory pages — eliminates fragmentation, enables batching.</li>
+</ul>
+
+<h2>Speculative Decoding</h2>
+<p>Another key optimization: use a fast draft model to generate K candidate tokens, then verify them all in parallel with the target model. If accepted (typically 80-90% are), you get 2-3× speedup with zero quality loss.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the primary trade-off of KV-caching?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="compute" onclick="check('compute')"> It increases compute but saves memory</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="memory" onclick="check('memory')"> It dramatically speeds up inference but consumes significant memory per request</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="quality" onclick="check('quality')"> It speeds up inference but reduces output quality</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="batch" onclick="check('batch')"> It only works for batch size 1</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What is the KV-cache and what problem does it solve?"</p>
+<p><strong>A:</strong> When generating token 100, the naive approach recomputes attention for all 100 tokens from scratch. But tokens 1-99 haven't changed — their Key and Value vectors are identical to step 99. The KV-cache stores these vectors so we only compute attention for the new token. This reduces generation from O(n²) to O(n) per step. The trade-off: the cache consumes significant memory, often bottlenecking long-context inference.</p>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2305.07759">"GQA: Training Generalized Multi-Query Transformer Models" (Ainslie et al., 2023)</a></li>
+  <li><a href="https://arxiv.org/abs/2309.06180">"vLLM: Easy, Fast, and Cheap LLM Serving with PagedAttention" (Kwon et al., 2023)</a></li>
+  <li><a href="https://arxiv.org/abs/2211.17192">"Fast Inference from Transformers via Speculative Decoding" (Leviathan et al., 2022)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="05-positional-encoding.html">Positional Encoding</a> · <a href="../../reference/glossary.html">Glossary</a> · <a href="03-the-transformer.html">Previous: The Transformer</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'memory') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! KV-cache makes inference O(n) per step instead of O(n²), but storing all previous K,V vectors consumes significant memory — often the bottleneck for long-context inference.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. KV-cache trades memory for compute: it stores previous K,V vectors (high memory) to avoid recomputing them (high compute savings).'; }
+}
+</script>
+</body>
+</html>

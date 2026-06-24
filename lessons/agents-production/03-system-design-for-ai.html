@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 15: System Design for AI</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .arch-diagram { margin: 1.5rem 0; padding: 1.2rem; background: white; border: 1px solid var(--border); border-radius: 8px; text-align: center; }
+  .arch-diagram .box { display: inline-block; padding: 0.4rem 0.8rem; margin: 0.2rem; border-radius: 6px; font-size: 0.85rem; }
+  .compare-table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  .compare-table th { background: var(--accent); color: white; padding: 0.4rem; text-align: left; }
+  .compare-table td { padding: 0.4rem; border-bottom: 1px solid var(--border); }
+  .pattern-card { margin: 1rem 0; padding: 0.8rem; background: white; border: 1px solid var(--border); border-radius: 6px; border-left: 3px solid var(--accent); }
+  .pattern-card h3 { margin-top: 0; font-size: 0.95rem; }
+  .pattern-card p { font-size: 0.85rem; margin-bottom: 0; }
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+</style>
+</head>
+<body>
+
+<h1>System Design for AI</h1>
+
+<p><strong>Lesson 15 of ?</strong> — The architectural patterns, trade-offs, and operational concerns that separate a demo from a production AI application.</p>
+
+<div class="note">
+<strong>What you'll get:</strong> A mental framework for designing AI systems. You'll understand the key architectural decisions — caching, routing, retrieval, monitoring — and how to reason about cost/quality/latency trade-offs in interviews and real projects.
+</div>
+
+<h2>The End-to-End Architecture</h2>
+
+<p>A production AI application typically has these layers:</p>
+
+<div class="arch-diagram">
+  <div class="box" style="background:var(--accent);color:white;">User</div>
+  <span style="color:var(--muted);">→</span>
+  <div class="box" style="background:var(--orange);color:white;">API Gateway<br><span style="font-weight:400;font-size:0.7rem;">auth, rate limit</span></div>
+  <span style="color:var(--muted);">→</span>
+  <div class="box" style="background:var(--muted);color:white;">Orchestrator<br><span style="font-weight:400;font-size:0.7rem;">routing, caching</span></div>
+  <span style="color:var(--muted);">→</span>
+  <div class="box" style="background:var(--green);color:white;">LLM Provider<br><span style="font-weight:400;font-size:0.7rem;">OpenAI, Anthropic</span></div>
+  <br>
+  <div style="margin-top:0.5rem;">
+    <div class="box" style="background:var(--code-bg);color:var(--text);">Vector DB<br><span style="font-weight:400;font-size:0.7rem;">Pinecone, pgvector</span></div>
+    <span style="color:var(--muted);">↕</span>
+    <div class="box" style="background:var(--code-bg);color:var(--text);">Cache<br><span style="font-weight:400;font-size:0.7rem;">Redis, CDN</span></div>
+    <span style="color:var(--muted);">↕</span>
+    <div class="box" style="background:var(--code-bg);color:var(--text);">Monitoring<br><span style="font-weight:400;font-size:0.7rem;">logging, eval</span></div>
+  </div>
+  <p style="margin-top:0.5rem; font-size:0.8rem; color: var(--muted);">A typical production architecture: user → gateway → orchestrator → LLM, with vector DB, cache, and monitoring infrastructure.</p>
+</div>
+
+<h2>Key Architectural Patterns</h2>
+
+<div class="pattern-card">
+<h3>1. Cache-Aside (Semantic Caching)</h3>
+<p>Cache responses for identical or similar queries. Instead of exact-match caching (useless for LLMs since no two prompts are identical), use <strong>semantic caching</strong> — store query embeddings and return a cached response if a new query's embedding is within a similarity threshold of a cached one. Dramatically reduces cost and latency for repeated query patterns.</p>
+</div>
+
+<div class="pattern-card">
+<h3>2. Model Router</h3>
+<p>Not every query needs GPT-4. Route simple queries to cheaper/faster models (GPT-4o-mini, Claude Haiku, Llama 3 8B) and complex ones to frontier models. The router can be a small classifier or a rules engine. In practice, 60-80% of queries can be handled by a small model, cutting costs by 5-10×.</p>
+</div>
+
+<div class="pattern-card">
+<h3>3. Guardrails Layer</h3>
+<p>A separate system that checks inputs (before they reach the LLM) and outputs (after generation) for safety, format compliance, and quality. Input guardrails: PII detection, prompt injection detection, topic filtering. Output guardrails: toxicity check, factuality check (against retrieved documents), format validation.</p>
+</div>
+
+<div class="pattern-card">
+<h3>4. Fallback Chain</h3>
+<p>If the LLM call fails (timeout, rate limit, hallucinated), have fallbacks: retry with backoff → fall back to a smaller model → return a cached response → return a graceful error. Never let an LLM failure surface as a 500 error to the user.</p>
+</div>
+
+<h2>Cost-Quality-Latency Triangle</h2>
+
+<p>Every AI system design decision is a trade-off between these three:</p>
+
+<table class="compare-table">
+  <tr><th>Strategy</th><th>Cost</th><th>Quality</th><th>Latency</th><th>When to Use</th></tr>
+  <tr><td>Small model (8B params)</td><td>Very low</td><td>Low-med</td><td>Very fast</td><td>Classification, extraction, simple chat</td></tr>
+  <tr><td>Frontier model (GPT-4, Claude)</td><td>High</td><td>Highest</td><td>2-5s</td><td>Complex reasoning, creative tasks, agent loops</td></tr>
+  <tr><td>Model routing</td><td>Medium</td><td>High</td><td>Fast</td><td>Mixed workloads — most use cases</td></tr>
+  <tr><td>Semantic caching</td><td>Low</td><td>Same as source</td><td>Instant on hit</td><td>Repeat queries, FAQs, common patterns</td></tr>
+  <tr><td>Streaming</td><td>Same</td><td>Same</td><td>TTFT* low</td><td>Any user-facing app (perceived speed)</td></tr>
+</table>
+
+<p>*TTFT = Time to First Token. Streaming lets the model start responding in milliseconds instead of waiting for the full response.</p>
+
+<h2>Production Must-Haves</h2>
+
+<table class="compare-table">
+  <tr><th>Concern</th><th>What to Do</th><th>Why</th></tr>
+  <tr><td><strong>Observability</strong></td><td>Log every prompt, response, latency, cost, tool call, and eval score</td><td>LLM failures are silent — you won't know quality degraded unless you measure</td></tr>
+  <tr><td><strong>Prompt versioning</strong></td><td>Store prompts in git, tag deployments with prompt version</td><td>A prompt change is a code change. Version it, review it, test it.</td></tr>
+  <tr><td><strong>Cost tracking</strong></td><td>Track tokens per user, per feature, per model</td><td>LLM costs scale linearly with usage. Without tracking, you get surprise bills.</td></tr>
+  <tr><td><strong>Rate limiting</strong></td><td>Per-user and per-API-key throttling</td><td>A buggy client or scraper can burn through your API budget in minutes.</td></tr>
+  <tr><td><strong>Retry with backoff</strong></td><td>Exponential backoff for API errors (429, 500)</td><td>LLM providers have transient failures. A robust retry handles them transparently.</td></tr>
+</table>
+
+<h2>Interview-Relevant System Design Questions</h2>
+
+<p>For AI system design interviews, be ready to discuss these:</p>
+<ul>
+  <li><strong>"Design a customer support chatbot":</strong> RAG + agent loop + human handoff + caching</li>
+  <li><strong>"Design a code review assistant":</strong> Large context window → chunk code → agent with specialized review tools</li>
+  <li><strong>"Design a document analysis system":</strong> Multi-stage pipeline: classify → extract → summarize → validate</li>
+  <li><strong>"Design a personal AI assistant":</strong> Multi-agent: planner + executor + memory + tool integration</li>
+</ul>
+
+<p>For each, be ready to discuss: model selection, caching strategy, retrieval approach, cost estimation, latency budget, fallback behavior, and how you'd evaluate quality.</p>
+
+<h2>Quiz</h2>
+
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">1. What is the primary benefit of semantic caching over exact-match caching for LLM applications?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="space" onclick="check1('space')"> It uses less storage space</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="similar" onclick="check1('similar')"> It can match similar queries, not just identical ones — most LLM queries are phrased differently</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="faster" onclick="check1('faster')"> It's computationally faster</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="quality" onclick="check1('quality')"> It produces higher-quality responses</label>
+
+  <div class="quiz-question" style="margin-top:1.5rem;">2. Why use a model router (small model for simple queries, large model for complex ones)?</div>
+  <div class="quiz-feedback" id="q2-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q2" value="cost" onclick="check2('cost')"> 60-80% of queries can be handled by a small model, cutting costs 5-10× without sacrificing quality</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="simpler" onclick="check2('simpler')"> It's simpler to implement</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="avoid" onclick="check2('avoid')"> It avoids using large models at all</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="redundant" onclick="check2('redundant')"> It provides redundancy in case one model fails</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Estimate the cost of serving an LLM chatbot to 100K daily active users."</p>
+<p><strong>A:</strong> Assume 10 queries/user/day = 1M queries/day. Average 500 input + 200 output tokens = 700 tokens/query. Total = 700M tokens/day. With GPT-4 API ($30/M input, $60/M output) = ~$35K/day. With GPT-4o-mini ($0.15/M input, $0.60/M output) = ~$210/day. Real-world architecture: use a model router (GPT-4o-mini for 80% of queries, GPT-4 for 20%) + semantic caching (30% cache hit rate) → ~$500-1000/day. At scale, self-hosting with vLLM can bring costs to ~$200-400/day.</p>
+
+<h2>Further Reading</h2>
+
+<ul>
+  <li><a href="https://github.com/anthropics/anthropic-cookbook">Anthropic Cookbook</a> — production patterns from Anthropic</li>
+  <li><a href="https://docs.guardrailsai.com/">Guardrails AI</a> — input/output guardrails for LLM applications</li>
+  <li><a href="https://docs.smith.langchain.com/">LangSmith</a> — observability and evaluation platform for LLM apps</li>
+</ul>
+
+<div class="footer">
+  <p>This concludes the core curriculum. <a href="../../reference/glossary.html">Glossary</a> · <a href="02-evaluation.html">Previous: Evaluation</a></p>
+  <p>All 15 lessons complete. <a href="../foundations/01-the-neuron.html">Start from Foundations</a> or ask me about any topic. → Ready to build something? Tell me what you want to create.</p>
+</div>
+
+<script>
+function check1(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'similar') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Semantic caching uses embedding similarity to match semantically similar queries. Since users ask the same thing in many different ways, this catches far more cache hits than exact-match.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The advantage is that semantic caching catches similar (not identical) queries via embedding similarity. Since LLM users rarely phrase the same query identically, this is much more effective than exact-match caching.'; }
+}
+function check2(v) {
+  const fb = document.getElementById('q2-fb');
+  if (v === 'cost') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Most queries (classification, extraction, simple Q&A) are well within the capability of small, cheap models. Routing simple queries to small models and complex ones to frontier models cuts costs dramatically while maintaining quality.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The key reason is cost optimization: most queries don\'t need a frontier model. Routing lets you pay $0.15/M tokens for 80% of traffic instead of $15/M tokens for everything.'; }
+}
+</script>
+
+</body>
+</html>

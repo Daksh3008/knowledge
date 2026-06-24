@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Statistics 3: Confidence Intervals & Bayesian Basics</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Confidence Intervals &amp; Bayesian Inference</h1>
+<p><strong>Statistics 3</strong> — Going beyond p-values: confidence intervals for practical decision-making and Bayesian reasoning for updating beliefs with data.</p>
+<div class="note"><strong>Why this matters:</strong> "The model is 95% accurate" is useless without confidence intervals. Senior engineers communicate uncertainty precisely.</div>
+
+<h2>Confidence Intervals</h2>
+<p>A 95% confidence interval means: if we repeated this experiment 100 times, the true value would fall within the interval in 95 of them. It tells you the <strong>precision</strong> of your estimate.</p>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+Model A: Accuracy 94% ± 1% (CI: 93%-95%) — precise, trustworthy<br>
+Model B: Accuracy 96% ± 8% (CI: 88%-104%) — imprecise, need more data
+</div>
+<p>Even though Model B's point estimate is higher, its wide CI makes it unreliable. Model A is the safer choice.</p>
+
+<h2>Bootstrapping</h2>
+<p>A powerful technique for estimating confidence intervals without assuming a normal distribution:</p>
+<ol>
+  <li>Resample your data with replacement N times (e.g., 10,000 times)</li>
+  <li>Compute your metric (accuracy, AUC) on each resample</li>
+  <li>The 2.5th and 97.5th percentiles of these values = 95% CI</li>
+</ol>
+<p>Bootstrapping works for any metric — accuracy, F1, AUC, latency percentiles. No math assumptions needed.</p>
+
+<h2>Bayesian Inference (Intuition)</h2>
+<p>Bayesian thinking: start with a <strong>prior</strong> belief, update it with <strong>evidence</strong> to get a <strong>posterior</strong> belief.</p>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+Prior: "I have no idea if this new model is better" (uniform 50/50)<br>
+Evidence: Model A wins 55 of 100 comparisons<br>
+Posterior: "The probability that Model A is better is 83%"
+</div>
+<p><strong>Key difference from frequentist:</strong> Bayesian gives you a probability that the hypothesis is true. Frequentist gives you a p-value (probability of the data given the hypothesis). Bayesian is more intuitive for decision-making.</p>
+
+<h2>Bayesian A/B Testing</h2>
+<p>Instead of p-values and "significant vs. not," Bayesian A/B testing gives you:</p>
+<ul>
+  <li>Probability that A is better than B (e.g., 83%)</li>
+  <li>Expected lift (e.g., +2.3% revenue)</li>
+  <li>Probability of practical significance (e.g., 72% chance lift > 1%)</li>
+</ul>
+<p>You can stop early when the probability crosses a threshold (e.g., 95%) — no peeking penalty because Bayesian inference doesn't depend on sampling plans.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Model A has 90% accuracy with CI [88%, 92%]. Model B has 91% accuracy with CI [70%, 99%]. Which would you deploy?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="check('a')"> Model A — narrow CI means we're confident in its performance. Model B's wide CI means we're uncertain — the true accuracy could be 70%.</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="check('b')"> Model B — higher point estimate</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="both" onclick="check('both')"> Deploy both and A/B test</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="neither" onclick="check('neither')"> Neither — both are too uncertain</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="04-bayesian-inference.html">Bayesian Inference Deep Dive</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="02-ab-testing.html">Previous: A/B Testing</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='a'){fb.className='quiz-feedback correct';fb.textContent='Correct! The CI tells you about precision. Model A\'s narrow CI [88-92%] means you have reliable evidence. Model B\'s wide CI [70-99%] means you need more data — the point estimate of 91% is misleading without the uncertainty.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. A narrow CI = reliable estimate. A wide CI = uncertain estimate. Model A\'s performance is more trustworthy even though its point estimate is slightly lower.';}
+}
+</script>
+</body></html>

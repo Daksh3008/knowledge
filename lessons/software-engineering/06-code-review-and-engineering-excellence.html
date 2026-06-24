@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Software Eng 6: Code Review & Engineering Excellence</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Code Review &amp; Engineering Excellence</h1>
+<p><strong>Software Engineering 6</strong> — How to be an effective code reviewer, receive feedback, and establish engineering standards that scale.</p>
+<div class="note"><strong>Why this matters:</strong> As a senior engineer, you'll spend 30-50% of your time reviewing code. Your ability to give constructive, actionable feedback defines your impact on the team.</div>
+
+<h2>What Senior Engineers Look For</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Category</th><th style="padding:0.4rem;text-align:left;">Questions They Ask</th></tr>
+  <tr><td><strong>Correctness</strong></td><td>Does the code do what it says? Are edge cases handled? Are there off-by-one errors?</td></tr>
+  <tr><td><strong>Test coverage</strong></td><td>Are there tests for the happy path? Edge cases? Failure modes? Do the tests actually test the right thing?</td></tr>
+  <tr><td><strong>Design & maintainability</strong></td><td>Is this over-engineered? Under-engineered? Will the next person understand it? Is it easy to change?</td></tr>
+  <tr><td><strong>Performance</strong></td><td>Are there N+1 queries? Unnecessary allocations? Can this be parallelized?</td></tr>
+  <tr><td><strong>Security</strong></td><td>Are inputs validated? Could prompt injection happen here? Is PII exposed?</td></tr>
+  <tr><td><strong>Observability</strong></td><td>If this fails, will we know? Are there logs, metrics, traces?</td></tr>
+</table>
+
+<h2>How to Give Good Code Review</h2>
+<ul>
+  <li><strong>Be specific:</strong> "This function doesn't handle empty input" > "This looks wrong"</li>
+  <li><strong>Explain why:</strong> "Use async here because the API call blocks for 2s" > "Make this async"</li>
+  <li><strong>Be timely:</strong> Within 24 hours for small PRs, 48 hours for large ones</li>
+  <li><strong>Separate style from logic:</strong> If code is correct but formatting is off, approve with a "nit:" comment</li>
+  <li><strong>Ask questions, don't dictate:</strong> "What happens when the model returns an empty response?" is better than "Fix this"</li>
+  <li><strong>Praise good solutions:</strong> "Nice use of the strategy pattern here — much cleaner than if/else" builds trust</li>
+</ul>
+
+<h2>Code Review Checklist for ML Code</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Check</th><th style="padding:0.4rem;text-align:left;">Why</th></tr>
+  <tr><td>Is the random seed fixed?</td><td>Reproducibility — same data should produce same results</td></tr>
+  <tr><td>Is the train/test split deterministic?</td><td>No data leakage between splits</td></tr>
+  <tr><td>Are feature transformations saved?</td><td>Same scaling/normalization must apply at inference</td></tr>
+  <tr><td>Is the model version logged?</td><td>Every prediction should be traceable to a model version</td></tr>
+  <tr><td>Are there data validation checks?</td><td>Catch bad data before it reaches the model</td></tr>
+  <tr><td>What happens on model failure?</td><td>Graceful degradation — cached response? Default? Error?</td></tr>
+</table>
+
+<h2>Engineering Excellence Standards</h2>
+<p>Things senior engineers maintain:</p>
+<ul>
+  <li><strong>Definition of Done:</strong> Code written + tests pass + reviewed + deployed + monitored + documented</li>
+  <li><strong>Postmortems:</strong> Every incident gets a blameless postmortem. Focus on system failures, not people.</li>
+  <li><strong>Tech debt tracking:</strong> Document tech debt in a shared tracker. Allocate 20% of sprint to pay it down.</li>
+  <li><strong>Knowledge sharing:</strong> Design docs, runbooks, and architecture decision records (ADRs) kept current.</li>
+</ul>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">A PR adds a new ML feature but has no tests. Do you approve?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="approve" onclick="check('approve')"> Approve — the feature works in local testing</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="reject" onclick="check('reject')"> Reject — ML code without tests is dangerous because failures are silent. Data bugs, edge cases, and regressions can't be caught without automated tests.</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="approve-conditionally" onclick="check('approve-conditionally')"> Approve with a comment that tests should be added</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="escalate" onclick="check('escalate')"> Escalate to the tech lead</label>
+</form>
+
+<div class="footer">
+  <p>Topic complete. → <a href="../data-engineering/01-sql-for-data-science.html">Next: Data Engineering</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="05-writing-design-docs.html">Previous: Design Docs</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='reject'){fb.className='quiz-feedback correct';fb.textContent='Correct! ML code fails silently — wrong predictions don\'t crash, they just degrade quality. Without tests, you can\'t catch data bugs, regression, or edge cases. Tests are not optional for ML code.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. ML code without tests should be rejected. Silent failures are the norm in ML — tests are the only way to catch data bugs and regressions before they reach users.';}
+}
+</script>
+</body></html>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Advanced DL 4: Multi-Modal Models</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Multi-Modal Models</h1>
+<p><strong>Advanced DL 4</strong> — Models that understand multiple modalities (text, images, audio, video): CLIP, vision-language models, image generation, and the unified architectures.</p>
+<div class="note"><strong>Why this matters:</strong> The industry is moving toward multi-modal models (GPT-4V, Gemini, Claude with vision). Understanding how they combine text and images is essential for modern AI engineering.</div>
+
+<h2>CLIP (Contrastive Language-Image Pre-training)</h2>
+<p>CLIP learns a shared embedding space for text and images:</p>
+<ul>
+  <li>Train a text encoder and an image encoder simultaneously</li>
+  <li>For a batch of (image, caption) pairs, maximize cosine similarity between matching pairs and minimize for non-matching pairs</li>
+  <li>Result: "a photo of a dog" and a picture of a dog have similar embeddings</li>
+</ul>
+<p>CLIP enables <strong>zero-shot transfer</strong> — classify images without training on them: "Does this image match the prompt 'cat' or 'dog'?" → whichever has higher similarity.</p>
+
+<h2>Vision-Language Models (VLMs)</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Model</th><th style="padding:0.4rem;text-align:left;">Architecture</th><th style="padding:0.4rem;text-align:left;">Capabilities</th></tr>
+  <tr><td><strong>LLaVA</strong></td><td>Vision encoder (CLIP) → projection → LLM (Vicuna/Llama)</td><td>Image understanding: describe, answer questions, reason about images</td></tr>
+  <tr><td><strong>GPT-4V / GPT-4o</strong></td><td>Proprietary — believed to be a fusion encoder + decoder</td><td>Text + image input, text output. Reads charts, identifies objects, reasons about visual scenes</td></tr>
+  <tr><td><strong>Gemini (1.5 Pro)</strong></td><td>Native multi-modal (trained on text, image, audio, video jointly)</td><td>Any input → any output. Understands images, video frames, audio, code</td></tr>
+  <tr><td><strong>Florence-2</strong></td><td>Encoder-decoder with visual question answering head</td><td>Captioning, object detection, OCR, visual grounding — task-specific outputs</td></tr>
+</table>
+
+<h2>The LLaVA Architecture (Simplified)</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+Input Image → CLIP Vision Encoder → image embeddings<br>
+&nbsp;&nbsp;&nbsp;&nbsp;↓<br>
+Projection Layer (linear or MLP) — maps vision to text embedding space<br>
+&nbsp;&nbsp;&nbsp;&nbsp;↓<br>
+Text prompt + image embeddings → LLM (autoregressive)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;↓<br>
+Text response
+</div>
+<p>The projection layer is the key innovation — it bridges the gap between vision encoders and language models. The LLM doesn't see pixels; it sees image embeddings that are "translated" into its representation space.</p>
+
+<h2>Image Generation (Reverse of VLM)</h2>
+<p>While VLMs understand images → generate text, image generation does text → generate images:</p>
+<ul>
+  <li><strong>Stable Diffusion:</strong> Text encoder (CLIP) → diffusion model → VAE decoder → image</li>
+  <li><strong>DALL-E 3:</strong> Text encoder → diffusion transformer (DiT) → image — higher quality, better text rendering</li>
+  <li><strong>Midjourney:</strong> Proprietary diffusion model — strongest aesthetic quality</li>
+</ul>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the projection layer's role in LLaVA-style vision-language models?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="compress" onclick="check('compress')"> Compress the image to save memory</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="bridge" onclick="check('bridge')"> Map vision encoder outputs into the LLM's embedding space so the language model can "understand" image content</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="generate" onclick="check('generate')"> Generate the image from text</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="classify" onclick="check('classify')"> Classify the image into categories</label>
+</form>
+
+<div class="footer">
+  <p>Topic complete.</p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="03-diffusion-models.html">Previous: Diffusion Models</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='bridge'){fb.className='quiz-feedback correct';fb.textContent='Correct! The projection layer maps image embeddings from the vision encoder\'s space into the LLM\'s text embedding space. This lets the LLM "see" images by receiving them as embeddings it can attend to alongside text tokens.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The projection layer translates vision encoder outputs into the LLM\'s embedding space. It\'s a learned bridge between two different representation spaces — vision and language.';}
+}
+</script>
+</body></html>

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modern Architecture 6: Mixture of Experts</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+  .formula-box { font-family: 'IBM Plex Mono', monospace; background: var(--code-bg); padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; text-align: center; font-size: 0.95rem; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<h1>Mixture of Experts (MoE)</h1>
+
+<p><strong>Modern Architecture 6</strong> — How models scale to trillions of parameters without costing trillions of FLOPs per forward pass.</p>
+
+<div class="note">
+<strong>What you'll get:</strong> Understanding of the architecture behind GPT-4, Mixtral, and DeepSeek — where only a fraction of parameters activate per token, enabling massive scale at reasonable cost.
+</div>
+
+<h2>The Idea: Sparse Activation</h2>
+<p>A dense 1T-parameter model costs 1T FLOPs per forward pass — impossibly expensive. <strong>Mixture of Experts</strong> splits the FFN layers into multiple "expert" sub-networks. Each token activates only a subset of experts (typically 2 of 8 or 8 of 64).</p>
+
+<div class="formula-box">
+<strong>Dense FFN:</strong> Everyone computes everything → every token uses all parameters<br>
+<strong>MoE FFN:</strong> A <strong>router</strong> picks top-2 experts per token → each token uses 10-20% of total params
+</div>
+
+<p>A 1T-parameter MoE model with top-2 out of 64 experts uses only ~30B parameters per forward pass — roughly the same compute as a dense 30B model, but with much more total knowledge capacity.</p>
+
+<h2>How the Router Works</h2>
+<p>The router (a tiny learned network) takes the token embedding and outputs a probability distribution over experts:</p>
+<ul>
+  <li>Each token is sent to the top-k experts (typically k=2)</li>
+  <li>The expert outputs are weighted by the router's probabilities and summed</li>
+  <li>Gradients flow through the router so experts learn to specialize</li>
+</ul>
+
+<p>An auxiliary <strong>load balancing loss</strong> prevents all tokens from choosing the same expert. It penalizes the router if the distribution across experts is too uneven.</p>
+
+<h2>Key Trade-Offs</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Pro</th><th style="padding:0.4rem; text-align:left;">Con</th></tr>
+  <tr><td style="padding:0.4rem;">More capacity per FLOP: same compute budget → larger total knowledge</td><td style="padding:0.4rem;">Communication overhead: experts may be on different GPUs, requiring all-to-all transfer</td></tr>
+  <tr><td style="padding:0.4rem;">Parallel training: experts can be sharded across GPUs</td><td style="padding:0.4rem;">Load balancing: some experts may be undertrained if router is biased</td></tr>
+  <tr><td style="padding:0.4rem;">Inference efficiency: only activate needed experts</td><td style="padding:0.4rem;">High memory: all expert parameters must fit in GPU memory even though few activate</td></tr>
+</table>
+
+<h2>Notable MoE Models</h2>
+<ul>
+  <li><strong>Mixtral 8x7B</strong> (Mistral, 2023): 8 experts, top-2. 46.7B total params, ~12B active per token. Competitive with Llama 2 70B at 1/6 the compute.</li>
+  <li><strong>GPT-4</strong> (OpenAI, 2023): rumored to be 8×220B MoE with ~1.7T total params.</li>
+  <li><strong>DeepSeek V2/V3</strong> (2024-2025): Fine-grained MoE with 256+ experts and shared experts. State-of-the-art efficiency.</li>
+</ul>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What problem does the load balancing loss solve in MoE?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="overfit" onclick="check('overfit')"> Overfitting</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="collapse" onclick="check('collapse')"> All tokens choosing the same expert, leaving others undertrained</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="gradient" onclick="check('gradient')"> Vanishing gradients in the router</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="memory" onclick="check('memory')"> High memory usage</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How does Mixture of Experts enable trillion-parameter models?"</p>
+<p><strong>A:</strong> MoE splits the FFN layers into many "expert" sub-networks. A learned router sends each token to only its top-2 experts (out of 8 or 64). So a 1T-parameter model with top-2/64 activation uses only ~30B parameters per forward pass — same compute as a dense 30B model, but with 1T parameters of total knowledge capacity. The trade-off: expert parallelism requires all-to-all GPU communication, and load balancing is a significant training challenge.</p>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1701.06538">"Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer" (Shazeer et al., 2017)</a></li>
+  <li><a href="https://arxiv.org/abs/2401.04088">"Mixtral of Experts" (Mistral, 2024)</a></li>
+  <li><a href="https://arxiv.org/abs/2405.04434">"DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model"</a></li>
+</ul>
+
+<div class="footer">
+  <p>Topic complete. → <a href="../llms/01-how-llms-are-built.html">Next: LLMs</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="05-positional-encoding.html">Previous: Positional Encoding</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'collapse') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Without load balancing, the router learns to route every token to the same "favorite" expert. The load balancing loss penalizes this, forcing the router to distribute tokens more evenly across experts.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The load balancing loss prevents "expert collapse" where all tokens route to the same expert. Without it, many experts would be undertrained and wasted.'; }
+}
+</script>
+</body>
+</html>

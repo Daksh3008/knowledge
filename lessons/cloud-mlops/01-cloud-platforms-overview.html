@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cloud & MLOps 1: Cloud Platforms Overview</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+</style>
+</head>
+<body>
+<h1>Cloud Platforms for AI/ML</h1>
+<p><strong>Cloud & MLOps 1</strong> — AWS SageMaker, GCP Vertex AI, Azure ML, and how to choose between managed services and self-hosted infrastructure.</p>
+<div class="note"><strong>You'll get:</strong> A comparative understanding of the three major cloud ML platforms — what they offer, when to use them, and how they differ from self-managed infrastructure.</div>
+
+<h2>The Three Major Platforms</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Feature</th><th style="padding:0.4rem; text-align:left;">AWS SageMaker</th><th style="padding:0.4rem; text-align:left;">GCP Vertex AI</th><th style="padding:0.4rem; text-align:left;">Azure ML</th></tr>
+  <tr><td><strong>Training</strong></td><td>SageMaker Training (managed instances)</td><td>Vertex AI Training (custom containers)</td><td>Azure ML Compute (clusters)</td></tr>
+  <tr><td><strong>Serving</strong></td><td>SageMaker Endpoints (real-time, async, serverless)</td><td>Vertex AI Endpoints (auto-scaling)</td><td>Azure ML Endpoints (managed, K8s)</td></tr>
+  <tr><td><strong>LLM support</strong></td><td>SageMaker JumpStart (pre-trained models)</td><td>Vertex AI Model Garden (Llama, Claude, Gemini)</td><td>Azure AI Studio (GPT-4, Llama)</td></tr>
+  <tr><td><strong>Pipelines</strong></td><td>SageMaker Pipelines</td><td>Vertex AI Pipelines (Kubeflow-based)</td><td>Azure ML Pipelines</td></tr>
+  <tr><td><strong>Feature Store</strong></td><td>SageMaker Feature Store</td><td>Vertex AI Feature Store</td><td>Azure Feature Store (preview)</td></tr>
+  <tr><td><strong>GPU availability</strong></td><td>Best (A100, H100 widely available)</td><td>Good (A100, TPU v5)</td><td>Good (A100, ND-series VMs)</td></tr>
+  <tr><td><strong>AI agents</strong></td><td>Bedrock Agents + Lambda</td><td>Vertex AI Agent Builder</td><td>Azure AI Agent Service</td></tr>
+</table>
+
+<h2>Managed vs. Self-Managed</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Dimension</th><th style="padding:0.4rem; text-align:left;">Managed (Cloud Platform)</th><th style="padding:0.4rem; text-align:left;">Self-Managed</th></tr>
+  <tr><td><strong>Setup time</strong></td><td>Minutes</td><td>Days-weeks</td></tr>
+  <tr><td><strong>Flexibility</strong></td><td>Limited to platform capabilities</td><td>Full control</td></tr>
+  <tr><td><strong>Vendor lock-in</strong></td><td>Significant (platform-specific APIs)</td><td>None (open-source tools)</td></tr>
+  <tr><td><strong>GPU cost</strong></td><td>Higher (managed premium)</td><td>Lower (raw instances, spot/preemptible)</td></tr>
+  <tr><td><strong>Ops overhead</strong></td><td>Minimal (auto-scaling, updates)</td><td>Significant (K8s, monitoring, backups)</td></tr>
+  <tr><td><strong>Best for</strong></td><td>Teams &lt; 5 ML engineers, startups</td><td>Large teams, custom infra needs, cost optimization</td></tr>
+</table>
+
+<h2>LLM-Specific Cloud Services</h2>
+<ul>
+  <li><strong>AWS Bedrock:</strong> Serverless API for foundation models (Claude, Llama, Titan). No GPU management. Integrates with LangChain/AWS tools.</li>
+  <li><strong>GCP Vertex AI Model Garden:</strong> Curated model hub (open-source + Google models). One-click deployment.</li>
+  <li><strong>Azure AI Studio:</strong> GPT-4 hub with safety tools, content filtering, and RAG-as-a-service.</li>
+</ul>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Would you use a managed ML platform or self-host for a production LLM application?"<br>
+<strong>A:</strong> Start with managed (API calls to Bedrock/Vertex) for speed. As you scale beyond 10M tokens/day, evaluate self-hosting with vLLM on raw GPU instances for cost savings. The transition point depends on GPU availability, team expertise, and tolerance for ops overhead. A common pattern: API for bursty traffic (no cold start), self-hosted for baseline traffic (lower per-token cost).</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">When would you choose self-managed GPU instances over a managed ML platform?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="small" onclick="check('small')"> For small prototypes and experiments</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="scale" onclick="check('scale')"> At large scale (consistent high traffic), when you need custom hardware configs, or to avoid vendor lock-in</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="always" onclick="check('always')"> Always — managed platforms are never worth the cost</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="never" onclick="check('never')"> Never — managed platforms are better in every way</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://docs.aws.amazon.com/sagemaker/">AWS SageMaker Docs</a></li>
+  <li><a href="https://cloud.google.com/vertex-ai">GCP Vertex AI Docs</a></li>
+  <li><a href="https://learn.microsoft.com/en-us/azure/machine-learning/">Azure ML Docs</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="02-ml-pipelines.html">ML Pipelines &amp; Feature Stores</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'scale') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Self-managed makes sense at large scale (consistent traffic), for custom GPU configs (multi-node training), or when avoiding vendor lock-in. For small-scale or variable traffic, managed is usually better.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Self-managed makes sense at large scale for cost optimization, or when you need custom hardware. Most teams should start with managed and consider self-host only when volume justifies it.'; }
+}
+</script>
+</body>
+</html>

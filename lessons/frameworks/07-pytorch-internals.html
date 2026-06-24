@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Frameworks 7: PyTorch Internals</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>PyTorch Internals</h1>
+<p><strong>Frameworks 7</strong> — Under the hood of PyTorch: autograd, torch.compile, DDP, FSDP, memory management, and CUDA operations.</p>
+<div class="note"><strong>Why this matters:</strong> Every ML interview assumes you know PyTorch. Senior engineers need to understand autograd (for debugging gradients), DDP/FSDP (for distributed training), and memory management (to fit models on GPUs).</div>
+
+<h2>Autograd: How Gradients Flow</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:white;border:1px solid var(--border);border-radius:6px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+x = torch.tensor([2.0], requires_grad=True)<br>
+y = x ** 2 + 3 * x + 1<br>
+y.backward()  # Compute gradients<br>
+print(x.grad)  # dy/dx = 2*x + 3 = 7.0
+</div>
+
+<p><strong>The computation graph:</strong> When you do <code>y.backward()</code>, PyTorch traces the operations from y backwards, applying the chain rule at each node. Each tensor with <code>requires_grad=True</code> stores its gradient in <code>.grad</code>. The graph is <strong>dynamic</strong> — rebuilt on every forward pass (define-by-run).</p>
+
+<div style="margin:0.5rem 0;padding:0.5rem;background:white;border:1px solid var(--border);border-radius:6px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+Forward graph: x → mul(2, x) → add(w) → ... → loss<br>
+&nbsp;&nbsp;&nbsp;&nbsp;↓<br>
+Backward graph: loss → ∂loss/∂w → ∂w/∂(..) → ... → ∇x<br>
+&nbsp;&nbsp;&nbsp;&nbsp;↓<br>
+Gradient: x.grad = d(loss)/d(x)
+</div>
+
+<h2>torch.compile — Graph Optimization</h2>
+<p>PyTorch 2.0+'s <code>torch.compile</code> converts your eager-mode PyTorch code into optimized GPU kernels:</p>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+model = torch.compile(model)  # One line — 20-40% speedup on training<br>
+# How it works:<br>
+# 1. Traces a few iterations of your model (warmup)<br>
+# 2. Fuses operations (kernel fusion — reduce GPU kernel launches)<br>
+# 3. Generates optimized Triton kernels for fused operations<br>
+# 4. Falls back to eager mode for dynamic shapes it can't optimize
+</div>
+
+<h2>DDP — Distributed Data Parallel</h2>
+<div style="margin:0.5rem 0;padding:0.5rem;background:white;border:1px solid var(--border);border-radius:6px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+Each GPU has a full copy of the model and processes a different batch.<br>
+&nbsp;&nbsp;↓<br>
+Every gradient computation step: all-reduce gradients across GPUs.<br>
+&nbsp;&nbsp;↓<br>
+All GPUs have identical gradients → all update weights identically.<br>
+&nbsp;&nbsp;↓<br>
+Result: batch_size × N_gpus = effective batch size. Near-linear speedup.
+</div>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+from torch.nn.parallel import DistributedDataParallel as DDP<br>
+model = DDP(model, device_ids=[local_rank])<br>
+# Training loop is identical — DDP handles gradient synchronization
+</div>
+
+<h2>FSDP — Fully Sharded Data Parallel</h2>
+<p>DDP replicates the full model on every GPU. FSDP <strong>shards</strong> model parameters, gradients, and optimizer states across GPUs. Each GPU holds only 1/N of the model. On forward/backward, FSDP gathers (all-gather) the needed parameters on the fly and discards them.</p>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Feature</th><th style="padding:0.4rem;text-align:left;">DDP</th><th style="padding:0.4rem;text-align:left;">FSDP</th></tr>
+  <tr><td>Memory per GPU</td><td>Full model (14GB for 7B)</td><td>Model/N + gather buffers (~3GB for 7B on 8 GPUs)</td></tr>
+  <tr><td>Communication</td><td>All-reduce gradients (once per step)</td><td>All-gather params (2× per layer per step)</td></tr>
+  <tr><td>Best for</td><td>Models that fit on one GPU</td><td>Models that don't fit on one GPU</td></tr>
+  <tr><td>Speed</td><td>Faster (less communication)</td><td>Slower (more communication), fits bigger models</td></tr>
+</table>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Your 7B model doesn't fit on one GPU. How do you train it with PyTorch?"<br>
+<strong>A:</strong> Use FSDP to shard parameters across GPUs. If it still doesn't fit, add activation checkpointing (trades compute for memory by recomputing activations during backward). For very large models (70B+), use DeepSpeed ZeRO-3 or tensor parallelism (splitting each layer's weights across GPUs). Always start with the simplest approach that fits — DDP if it fits, FSDP if it doesn't, DeepSpeed if FSDP isn't enough.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What's the key difference between DDP and FSDP?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="speed" onclick="check('speed')"> DDP is faster; FSDP is slower</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="memory" onclick="check('memory')"> DDP replicates the full model on every GPU. FSDP shards parameters across GPUs, trading communication overhead for memory savings.</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="simple" onclick="check('simple')"> DDP is simpler to use than FSDP</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="model" onclick="check('model')"> DDP works with any model; FSDP only works with transformers</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="08-vllm-and-serving.html">vLLM &amp; LLM Serving</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="06-huggingface-ecosystem.html">Previous: Hugging Face</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='memory'){fb.className='quiz-feedback correct';fb.textContent='Correct! DDP duplicates the model on each GPU — simple and fast, but memory-intensive. FSDP shards (distributes) parameters across GPUs and gathers them on demand, fitting larger models at the cost of extra communication. Both maintain the same effective batch size.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The fundamental difference is memory: DDP duplicates, FSDP shards. FSDP trades extra all-gather communication for the ability to fit models that don\'t fit on a single GPU.';}
+}
+</script>
+</body></html>

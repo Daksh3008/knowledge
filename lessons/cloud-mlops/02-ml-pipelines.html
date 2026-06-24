@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cloud & MLOps 2: ML Pipelines & Feature Stores</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+</style>
+</head>
+<body>
+<h1>ML Pipelines &amp; Feature Stores</h1>
+<p><strong>Cloud & MLOps 2</strong> — The infrastructure that connects data → features → training → deployment in a repeatable, automated way.</p>
+<div class="note"><strong>You'll get:</strong> Understanding of the MLOps pipeline: feature engineering, model training, evaluation, registration, and deployment — and the tools that automate each stage.</div>
+
+<h2>What Is an ML Pipeline?</h2>
+<p>An ML pipeline automates the end-to-end ML workflow as a series of interconnected steps. Each step outputs artifacts that feed into the next step.</p>
+<div style="margin:1rem 0; padding:1rem; background:white; border:1px solid var(--border); border-radius:8px; text-align:center; font-size:0.9rem;">
+  Data Ingestion → Validation → Feature Engineering → Training → Evaluation → Model Registry → Deployment
+</div>
+
+<h2>Pipeline Tools</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Tool</th><th style="padding:0.4rem; text-align:left;">Type</th><th style="padding:0.4rem; text-align:left;">When to Use</th></tr>
+  <tr><td><strong>Kubeflow</strong></td><td>K8s-native pipelines</td><td>Self-hosted ML platform, K8s shop</td></tr>
+  <tr><td><strong>MLflow</strong></td><td>Experiment tracking + registry</td><td>Tracking experiments, model versioning (universal)</td></tr>
+  <tr><td><strong>Airflow</strong></td><td>DAG-based scheduler</td><td>Data engineering pipelines (not ML-specific)</td></tr>
+  <tr><td><strong>Prefect / Dagster</strong></td><td>Modern workflow orchestrators</td><td>Python-native pipelines, better DX than Airflow</td></tr>
+  <tr><td><strong>ZenML / Metaflow</strong></td><td>ML-specific orchestrators</td><td>ML-focused pipelines with experiment tracking built-in</td></tr>
+</table>
+
+<h2>Feature Stores</h2>
+<p>A <strong>feature store</strong> is a centralized repository for ML features. Instead of each team re-computing the same features, features are computed once, stored, and shared.</p>
+<p><strong>Two types of features:</strong></p>
+<ul>
+  <li><strong>Batch features:</strong> Computed periodically (daily user stats). Stored in offline store (S3/Parquet). Used for training.</li>
+  <li><strong>Real-time features:</strong> Computed on-the-fly (user's last 5 clicks). Stored in online store (Redis/DynamoDB). Used for inference.</li>
+</ul>
+<p><strong>Training-Serving Skew:</strong> The feature values used during training must be computed the same way at inference. The feature store ensures consistency — the same feature engineering code runs in both pipelines.</p>
+
+<h2>Model Registry</h2>
+<p>A model registry tracks trained models and their metadata:</p>
+<ul>
+  <li>Model version, hyperparameters, training data hash</li>
+  <li>Evaluation metrics (accuracy, latency, size)</li>
+  <li>Stage: staging → production → archived</li>
+  <li>Artifact location (S3 path to model weights)</li>
+</ul>
+<p>MLflow Model Registry is the most widely used. Every model deployment should go through the registry — no manual copying of model files.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What problem does a feature store solve?"<br>
+<strong>A:</strong> Three problems: 1) <strong>Duplication</strong> — without a feature store, each team recomputes the same features, wasting compute and creating inconsistency. 2) <strong>Training-serving skew</strong> — features computed differently at training vs. inference time produce different results. A feature store uses the same code for both. 3) <strong>Point-in-time correctness</strong> — the feature store ensures training uses feature values that were available at prediction time, preventing data leakage from the future.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is training-serving skew?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="data" onclick="check('data')"> Using different training and test datasets</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="feature" onclick="check('feature')"> When feature values at inference time differ from those at training time because they were computed differently</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="model" onclick="check('model')"> When the training model differs from the deployed model</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="drift" onclick="check('drift')"> When the data distribution shifts over time</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://mlflow.org/">MLflow Docs</a></li>
+  <li><a href="https://www.featurestore.org/">Feature Store Architecture</a></li>
+  <li><a href="https://www.kubeflow.org/">Kubeflow Docs</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="03-model-deployment.html">Model Deployment Patterns</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-cloud-platforms-overview.html">Previous: Cloud Platforms</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'feature') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Training-serving skew is when the same feature has different values at training vs. inference because the computation logic differs. A feature store prevents this by using identical feature engineering code for both pipelines.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Training-serving skew is specifically about feature value mismatch between training and inference due to different computation. It\'s not about data drift or different datasets.'; }
+}
+</script>
+</body>
+</html>

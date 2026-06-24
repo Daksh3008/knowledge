@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Capstone 1: Building a Production RAG Pipeline</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .phase-box { margin:1rem 0; padding:0.8rem; background:white; border:1px solid var(--border); border-radius:6px; border-left:3px solid var(--accent); }
+  .phase-box h3 { margin-top:0; }
+  .tk-check { color:var(--green); font-weight:bold; }
+</style>
+</head>
+<body>
+
+<h1>Capstone: Building a Production RAG Pipeline</h1>
+<p><strong>Capstone 1</strong> — A multi-topic lesson combining embeddings, RAG, system design, infrastructure, and evaluation into one end-to-end build.</p>
+
+<div class="note"><strong>You'll get:</strong> A complete walkthrough of building a production RAG system — from document ingestion to deployment monitoring. This synthesizes knowledge from across the curriculum.</div>
+
+<h2>Prerequisites</h2>
+<p>This lesson assumes you understand: <span class="tk-check">✓</span> <a href="../modern-architecture/01-representing-meaning.html">Embeddings</a> · <span class="tk-check">✓</span> <a href="../llms/03-rag.html">RAG</a> · <span class="tk-check">✓</span> <a href="../system-design/02-hld-for-ai-applications.html">System Design</a> · <span class="tk-check">✓</span> <a href="../agents-production/02-evaluation.html">Evaluation</a></p>
+
+<h2>Phase 1: Ingestion Pipeline (Data Engineering)</h2>
+<div class="phase-box">
+  <p>Source: 50K PDFs (company policies, product specs, support tickets). Tools: <strong>Unstructured.io</strong> for PDF parsing, <strong>LangChain</strong> for chunking, <strong>text-embedding-3-small</strong> for embeddings, <strong>Qdrant</strong> for vector storage.</p>
+  <p><strong>Chunking strategy:</strong> Semantic chunking at section boundaries (markdown headers in source → split points). Chunk size: 512 tokens with 128 overlap. Store parent-child: parent = full section, child = sub-sections. For retrieval: return child chunks but show parent context.</p>
+  <p><strong>Embedding:</strong> Batch of 256 chunks per API call. 50K docs × ~20 chunks = 1M chunks → ~4K API calls. Total ingestion time: ~2 hours.</p>
+  <p><strong>Index:</strong> Store in Qdrant with metadata: source_type, department, date, author. Enable payload filtering + hybrid search (vector + BM25 keyword).</p>
+</div>
+
+<h2>Phase 2: Query Pipeline (Architecture)</h2>
+<div class="phase-box">
+  <p><strong>Step 1 — Classify:</strong> Is this a policy question, product question, or support issue? A small classifier (GPT-4o-mini) routes to the right index subset.</p>
+  <p><strong>Step 2 — Retrieve:</strong> Embed query → search top-10 chunks → rerank with cross-encoder (BGE-reranker-v2) → keep top-3.</p>
+  <p><strong>Step 3 — Build prompt:</strong> System prompt + top-3 chunks + user query. Instruction: "Answer based on the context. If the context doesn't contain the answer, say so."</p>
+  <p><strong>Step 4 — Generate:</strong> GPT-4o-mini for simple queries, GPT-4 for complex (model routing based on query classification confidence).</p>
+</div>
+
+<h2>Phase 3: Scale & Infrastructure</h2>
+<div class="phase-box">
+  <p><strong>Scale:</strong> 1M DAU, 200K support conversations/day. Peak: 50 QPS.</p>
+  <p><strong>Serving:</strong> vLLM for self-hosted models (or API for simplicity). Embedding: pre-compute for docs, cache for frequent query patterns.</p>
+  <p><strong>Cache:</strong> Semantic cache (RedisVL) with 0.92 similarity threshold. Estimated 30% cache hit rate → saves 30% on LLM costs.</p>
+  <p><strong>Bottleneck:</strong> Reranker latency (~100ms). Mitigation: only rerank when initial retrieval confidence is low. Skip reranker for simple FAQ queries.</p>
+  <p><strong>Cost estimate:</strong> ~$5K/month for 200K conversations (80% GPT-4o-mini, 20% GPT-4). With caching: ~$3.5K/month.</p>
+</div>
+
+<h2>Phase 4: Evaluation & Monitoring</h2>
+<div class="phase-box">
+  <p><strong>Offline eval:</strong> 500 golden Q&A pairs. Metrics: answer accuracy, citation accuracy (does the answer cite the right chunk?), hallucination rate.</p>
+  <p><strong>Online monitoring:</strong> Trace every query (LangFuse). Track: latency p50/p95/p99, cost per conversation, user satisfaction (thumbs), retrieval relevance (did the user rephrase?).</p>
+  <p><strong>Alerting:</strong> If hallucination rate > 2% OR cost per conversation > $0.10 OR p99 latency > 5s → alert.</p>
+</div>
+
+<h2>System Diagram (Interview-Ready)</h2>
+<div style="margin:1rem 0; padding:1rem; background:white; border:1px solid var(--border); border-radius:8px; text-align:center; font-family:'IBM Plex Mono',monospace; font-size:0.85rem; line-height:1.8;">
+  User → API Gateway → Classifier<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;↓<br>
+  &nbsp;&nbsp;Query Embedder → [Cache hit? → Return cached response]<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;↓ (cache miss)<br>
+  &nbsp;&nbsp;Vector Search (Qdrant) → [top-10 chunks]<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;↓<br>
+  &nbsp;&nbsp;Reranker → [top-3 chunks]<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;↓<br>
+  &nbsp;&nbsp;Prompt Builder → LLM (routed)<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;↓<br>
+  &nbsp;&nbsp;Guardrails → Response → User + Trace log
+</div>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How would you improve retrieval quality if users report irrelevant answers?"</p>
+<p><strong>A:</strong> 1) Check chunk quality — are chunks too large (noise) or too small (missing context)? Try 384-token chunks. 2) Improve embedding — domain fine-tune the embedding model on your data. 3) Add hybrid search — some queries are keyword-dependent (product codes, names). 4) Improve reranking — switch to a stronger reranker or adjust the threshold. 5) Add query rewriting — rewrite user query before embedding (expand acronyms, fix typos).</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the primary benefit of a cross-encoder reranker vs. just relying on vector search scores?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="faster" onclick="check('faster')"> It's faster than vector search</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="precise" onclick="check('precise')"> It computes relevance between the query and each chunk directly (not just embedding distance), giving more precise ranking</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="cheaper" onclick="check('cheaper')"> It's cheaper to run</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="simpler" onclick="check('simpler')"> It's simpler to implement</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://docs.pinecone.io/learn/rag">Pinecone RAG Guide</a> — practical RAG implementation patterns</li>
+  <li><a href="https://github.com/langchain-ai/rag-from-scratch">RAG From Scratch</a> — step-by-step RAG implementation</li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="02-building-an-agent-platform.html">Building an Agent Platform</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="../system-design/05-interview-system-design-guide.html">Previous: System Design Interview Guide</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'precise') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! A cross-encoder takes the query-chunk pair and computes relevance directly (full attention between them), which is more accurate than embedding cosine similarity (bi-encoder approach). The trade-off: it\'s slower (must process each candidate pair individually).'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. A cross-encoder computes query-chunk relevance directly (rather than via embedding distance), giving much better ranking at the cost of needing to process each candidate pair individually.'; }
+}
+</script>
+</body>
+</html>

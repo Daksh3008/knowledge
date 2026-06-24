@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Data Engineering 5: Data Warehousing & Lakehouses</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+<h1>Data Warehousing &amp; Lakehouses</h1>
+<p><strong>Data Engineering 5</strong> — Data architecture for ML: star schemas, data warehouses (Snowflake, BigQuery), data lakes, and the lakehouse paradigm (Databricks, Iceberg).</p>
+<div class="note"><strong>Why this matters:</strong> Understanding data architecture is critical for senior roles. You need to know where your training data lives, how it's organized, and how to query it efficiently at scale.</div>
+
+<h2>Data Warehouse vs. Data Lake vs. Lakehouse</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Feature</th><th style="padding:0.4rem;text-align:left;">Data Warehouse</th><th style="padding:0.4rem;text-align:left;">Data Lake</th><th style="padding:0.4rem;text-align:left;">Lakehouse</th></tr>
+  <tr><td><strong>Data format</strong></td><td>Structured, tabular</td><td>Raw (structured, semi, unstructured)</td><td>Open formats (Parquet, Delta, Iceberg)</td></tr>
+  <tr><td><strong>Schema</strong></td><td>Schema-on-write (rigid)</td><td>Schema-on-read (flexible)</td><td>Schema-on-write with evolution</td></tr>
+  <tr><td><strong>Query speed</strong></td><td>Fast (precomputed aggregates, indexes)</td><td>Slow (raw data, needs preprocessing)</td><td>Fast (optimized file formats + metadata)</td></tr>
+  <tr><td><strong>ACID</strong></td><td>Yes</td><td>No</td><td>Yes (Delta, Iceberg)</td></tr>
+  <tr><td><strong>ML support</strong></td><td>Poor (can't store raw features)</td><td>Good (store raw + processed)</td><td>Excellent (single copy for BI + ML)</td></tr>
+  <tr><td><strong>Examples</strong></td><td>Snowflake, BigQuery, Redshift</td><td>S3 + Glue, ADLS</td><td>Databricks, Delta Lake, Iceberg</td></tr>
+</table>
+
+<h2>The Star Schema (for ML Features)</h2>
+<p><strong>Fact table:</strong> The events you're predicting (orders, clicks, signups). Contains foreign keys to dimension tables.</p>
+<p><strong>Dimension tables:</strong> Contextual information (users, products, stores). Slowly changing dimensions track history.</p>
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;">
+-- Training dataset from star schema<br>
+SELECT f.order_id, f.amount, f.timestamp,<br>
+&nbsp;&nbsp;u.tenure_days, u.total_orders_30d,<br>
+&nbsp;&nbsp;p.category, p.avg_rating<br>
+FROM fact_orders f<br>
+JOIN dim_users u ON f.user_id = u.user_id<br>
+JOIN dim_products p ON f.product_id = p.product_id
+</div>
+
+<h2>Delta Lake / Iceberg — The Lakehouse</h2>
+<p>These are <strong>storage formats</strong> (not databases) that bring ACID to data lakes:</p>
+<ul>
+  <li><strong>ACID transactions:</strong> Concurrent reads/writes, no partial writes</li>
+  <li><strong>Schema evolution:</strong> Add/drop/rename columns without rewriting data</li>
+  <li><strong>Time travel:</strong> Query a table as-of any point in the last N days</li>
+  <li><strong>Partitioning:</strong> Organize data by date, category for fast pruning</li>
+  <li><strong>Z-ordering:</strong> Collocate related data within partitions</li>
+</ul>
+
+<h2>BigQuery / Snowflake for ML</h2>
+<p>Modern warehouses have built-in ML capabilities:</p>
+<ul>
+  <li><strong>BigQuery ML:</strong> CREATE MODEL using SQL. Train linear/xgboost/deep models directly on warehouse data.</li>
+  <li><strong>Snowpark ML:</strong> Python ML pipelines that run inside Snowflake (no data movement).</li>
+  <li><strong>Feature engineering in SQL:</strong> Window functions for time-series features, UDFs for custom logic.</li>
+</ul>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why are lakehouses (Delta Lake, Iceberg) becoming the standard for ML infrastructure?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="fast" onclick="check('fast')"> They're faster than data warehouses</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="single" onclick="check('single')"> They combine data lake flexibility (store any format, cheap storage) with warehouse ACID/performance — one copy of data for BI and ML</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="cheap" onclick="check('cheap')"> They're cheaper than data lakes</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="sql" onclick="check('sql')"> They only support SQL, making them easier to use</label>
+</form>
+
+<div class="footer">
+  <p>Next: <a href="06-data-quality-and-lineage.html">Data Quality &amp; Lineage</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="04-airflow-and-orchestration.html">Previous: Airflow</a></p>
+</div>
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='single'){fb.className='quiz-feedback correct';fb.textContent='Correct! Lakehouses solve the dual-storage problem — data lakes for ML (cheap, flexible) and warehouses for BI (fast, consistent). With ACID on object storage, you maintain one copy of data that serves both use cases.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The key advantage is unifying BI and ML on a single data copy. Before lakehouses, teams copied data between data lakes (for ML) and warehouses (for BI), causing inconsistency and waste.';}
+}
+</script>
+</body></html>

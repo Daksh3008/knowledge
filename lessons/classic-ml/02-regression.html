@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classic ML 2: Regression</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Regression</h1>
+<p><strong>Classic ML 2</strong> — Linear regression, logistic regression, and how to evaluate them.</p>
+<div class="note"><strong>You'll get:</strong> Understanding of the two most fundamental ML models. Linear regression predicts numbers. Logistic regression predicts probabilities (and powers classifiers). Both are essential interview topics.</div>
+
+<h2>Linear Regression</h2>
+<p>Predict a continuous value: house price, temperature, stock price.</p>
+<div class="formula-box">ŷ = w₁x₁ + w₂x₂ + ... + wₙxₙ + b</div>
+<p>This is the same formula as a neuron without activation! Linear regression <strong>is</strong> a single-neuron network with no activation function.</p>
+<p><strong>Loss:</strong> Mean Squared Error (MSE) = (1/n)Σ(ŷ - y)². Minimized analytically via Normal Equation or iteratively via gradient descent.</p>
+<p><strong>Assumptions:</strong> Linearity, independence of errors, homoscedasticity (constant error variance), normality of errors. In practice, these often don't hold — but the model still works well.</p>
+
+<h2>Logistic Regression</h2>
+<p>Predict a probability between 0 and 1: spam or not, click or no-click.</p>
+<div class="formula-box">P(y=1|x) = σ(w·x + b) where σ(z) = 1 / (1 + e<sup>-z</sup>)</div>
+<p>Despite the name, logistic regression is a <strong>classification</strong> algorithm. The sigmoid squashes the output to (0,1), interpretable as a probability. Decision boundary: P > 0.5 → class 1.</p>
+<p><strong>Loss:</strong> Binary Cross-Entropy (log loss): -y log(ŷ) - (1-y) log(1-ŷ). This heavily penalizes confident wrong predictions.</p>
+
+<h2>Evaluation Metrics</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Task</th><th style="padding:0.4rem; text-align:left;">Metrics</th></tr>
+  <tr><td><strong>Regression</strong></td><td>MSE, RMSE (√MSE, same units as target), MAE (absolute error), R² (variance explained, 0-1)</td></tr>
+  <tr><td><strong>Classification</strong></td><td>Accuracy, Precision (TP/(TP+FP)), Recall (TP/(TP+FN)), F1 (harmonic mean of P and R), ROC-AUC (area under curve)</td></tr>
+</table>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What's the difference between MSE and MAE?"<br>
+<strong>A:</strong> MSE squares the error, so it penalizes large errors much more than small ones — it's sensitive to outliers. MAE takes absolute value, treating all errors linearly. Use MSE when large errors are unacceptable (don't want any big mistakes). Use MAE when you want a more robust measure that doesn't amplify outliers.</p>
+<p><strong>Q:</strong> "When would you use logistic regression over a neural network?"<br>
+<strong>A:</strong> When you need interpretability (coefficients = feature importance), have limited data (logistic regression needs less), or need fast training/deployment. Linear models are also less prone to overfitting on small datasets.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why does logistic regression use cross-entropy loss instead of MSE?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="simple" onclick="check('simple')"> MSE is simpler but less accurate</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="convex" onclick="check('convex')"> MSE with sigmoid creates a non-convex loss landscape (many local minima). Cross-entropy is convex, guaranteeing a unique global minimum.</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="fast" onclick="check('fast')"> Cross-entropy is faster to compute</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="scale" onclick="check('scale')"> Cross-entropy handles imbalanced classes better</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://scikit-learn.org/stable/modules/linear_model.html">scikit-learn Linear Models</a></li>
+  <li><a href="https://www.youtube.com/watch?v=yIYKR4sgzI8">StatQuest: Logistic Regression</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="03-tree-methods.html">Tree Methods (Random Forest, XGBoost)</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-intro-to-ml.html">Previous: Intro to ML</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'convex') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! MSE with sigmoid creates a non-convex loss (sigmoid is nonlinear), so gradient descent can get stuck in local minima. Cross-entropy with sigmoid is convex, guaranteeing a unique global minimum.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The key issue is convexity: MSE + sigmoid = non-convex (many local minima). Cross-entropy + sigmoid = convex (one global minimum). This guarantees optimal convergence.'; }
+}
+</script>
+</body>
+</html>

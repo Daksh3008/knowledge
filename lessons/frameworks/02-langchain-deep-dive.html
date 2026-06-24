@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Frameworks 2: LangChain Deep Dive</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+</style>
+</head>
+<body>
+<h1>LangChain Deep Dive</h1>
+<p><strong>Frameworks 2</strong> — Practical deep-dive into LangChain v1.x: create_agent, tools, middleware, streaming, and production patterns.</p>
+<div class="note"><strong>Prerequisite:</strong> <a href="../langchain/01-welcome-to-langchain.html">LangChain Overview</a> covers the evolution and package structure. This lesson covers how to use it.</div>
+
+<h2>create_agent — The Core API</h2>
+<div style="margin:1rem 0; padding:0.8rem; background:var(--code-bg); border-radius:6px; font-family:'IBM Plex Mono',monospace; font-size:0.85rem; line-height:1.5;">
+from langchain import create_agent<br>
+from langchain_openai import ChatOpenAI<br><br>
+agent = create_agent(<br>
+&nbsp;&nbsp;model=ChatOpenAI(model="gpt-4o"),<br>
+&nbsp;&nbsp;tools=[search_tool, calculator_tool],<br>
+&nbsp;&nbsp;system_prompt="You are a helpful assistant that can search and do math."<br>
+)<br><br>
+response = agent.invoke({"messages": [("user", "What's AAPL's P/E ratio?")]})
+</div>
+<p><code>create_agent</code> handles the full loop: model → decides to call tool → executes tool → observes result → calls model again → ... → final answer. All you provide: the model, the tools, and the instructions.</p>
+
+<h2>Tools — The LangWay</h2>
+<div style="margin:1rem 0; padding:0.8rem; background:var(--code-bg); border-radius:6px; font-family:'IBM Plex Mono',monospace; font-size:0.85rem; line-height:1.5;">
+from langchain import tool<br><br>
+@tool<br>
+def calculate(expression: str) -> float:<br>
+&nbsp;&nbsp;"""Evaluate a mathematical expression."""<br>
+&nbsp;&nbsp;return eval(expression)<br><br>
+@tool<br>
+def search_web(query: str) -> str:<br>
+&nbsp;&nbsp;"""Search the web for current information."""<br>
+&nbsp;&nbsp;return tavily_search(query)
+</div>
+<p>Tools are just decorated Python functions. The function name, docstring, and type hints become the tool definition that the LLM sees. Keep names and descriptions clear — the model chooses tools based on them.</p>
+
+<h2>Middleware System</h2>
+<p>LangChain v1's middleware lets you hook into the agent loop at specific points:</p>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Hook Point</th><th style="padding:0.4rem; text-align:left;">Use Case</th></tr>
+  <tr><td><strong>before_model</strong></td><td>Modify the prompt before sending to LLM (add instructions, redact PII)</td></tr>
+  <tr><td><strong>after_model</strong></td><td>Inspect/modify the model's response (validate format, check safety)</td></tr>
+  <tr><td><strong>before_tool</strong></td><td>Check permissions, log tool calls, add approval gates</td></tr>
+  <tr><td><strong>after_tool</strong></td><td>Validate tool output before feeding back to model</td></tr>
+  <tr><td><strong>wrap_tool</strong></td><td>Add caching, retry logic, or monitoring around tool execution</td></tr>
+</table>
+
+<h2>Content Blocks</h2>
+<p>Content blocks are a provider-agnostic way to access structured LLM outputs:</p>
+<div style="margin:1rem 0; padding:0.8rem; background:var(--code-bg); border-radius:6px; font-family:'IBM Plex Mono',monospace; font-size:0.85rem; line-height:1.5;">
+response = agent.invoke({"messages": [("user", "What's 2+2?")]})<br>
+for block in response.content_blocks:<br>
+&nbsp;&nbsp;if block.type == "text": print(block.text)<br>
+&nbsp;&nbsp;if block.type == "tool_use": print(block.name, block.input)
+</div>
+<p>This works the same for OpenAI, Anthropic, Google, etc. No provider-specific parsing needed.</p>
+
+<h2>Production Checklist</h2>
+<ul>
+  <li>Set <code>max_turns</code> to prevent infinite loops (default 25)</li>
+  <li>Use <code>before_model</code> middleware for input guardrails (PII redaction, injection detection)</li>
+  <li>Use <code>after_model</code> middleware for output validation (JSON format, safety check)</li>
+  <li>Set up tracing with LangSmith or LangFuse for every agent run</li>
+  <li>Define tools with narrow scopes — each tool does ONE thing well</li>
+  <li>Test tool error handling — the agent should recover gracefully from tool failures</li>
+</ul>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">In LangChain v1, where would you add logic to redact PII from user messages before they reach the LLM?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="tool" onclick="check('tool')"> In a tool function</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="before_model" onclick="check('before_model')"> In a before_model middleware</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="after_model" onclick="check('after_model')"> In an after_model middleware</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="prompt" onclick="check('prompt')"> In the system prompt</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://docs.langchain.com/oss/python">LangChain v1 Docs</a></li>
+  <li><a href="https://docs.langchain.com/oss/python/concepts/middleware">Middleware Guide</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="03-langgraph-and-graph-agents.html">LangGraph &amp; Graph Agents</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-agent-sdks-overview.html">Previous: Agent SDKs Overview</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'before_model') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! before_model middleware runs after the user message is received but before it\'s sent to the LLM. This is where you add input guardrails: PII redaction, injection detection, format checking.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. before_model middleware is the right place — it intercepts the prompt before it reaches the LLM, so you can modify or validate it. Tools run during the agent loop, not before the LLM.'; }
+}
+</script>
+</body>
+</html>

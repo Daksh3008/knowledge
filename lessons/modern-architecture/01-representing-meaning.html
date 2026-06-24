@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 7: Representing Meaning</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .formula-box { font-family: 'IBM Plex Mono', monospace; background: var(--code-bg); padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; text-align: center; font-size: 0.95rem; line-height: 1.6; }
+  .analogy-box { margin: 1.5rem 0; padding: 1.2rem; background: white; border: 1px solid var(--border); border-radius: 8px; text-align: center; font-size: 1.1rem; }
+  .analogy-box .vec { position: relative; display: inline-block; }
+  .analogy-box .vec span { display: inline-block; background: var(--accent-light); color: var(--accent); padding: 0.2rem 0.5rem; margin: 0.1rem; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 0.9rem; }
+  .vec2d-demo { margin: 1.5rem 0; padding: 1rem; background: white; border: 1px solid var(--border); border-radius: 8px; text-align: center; }
+  .vec2d-demo svg { max-width: 100%; }
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+  .dim-table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  .dim-table th { background: var(--accent); color: white; padding: 0.4rem; text-align: left; }
+  .dim-table td { padding: 0.4rem; border-bottom: 1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<h1>Representing Meaning</h1>
+
+<p><strong>Lesson 7 of ?</strong> — How words become vectors, why "meaning" is a point in space, and the key idea that unlocked modern NLP.</p>
+
+<div class="note">
+<strong>What you'll get:</strong> An intuitive understanding of embeddings — the bridge between human language and neural networks. This is the single most important concept for understanding how LLMs process text.
+</div>
+
+<h2>The Problem: Neural Networks Eat Numbers</h2>
+
+<p>Neural networks operate on vectors of numbers. Words are not numbers. To process language, we first need to convert words into a numeric form. The simplest approach — <strong>one-hot encoding</strong> — is a dead end:</p>
+
+<div class="formula-box">
+  <strong>One-hot vector for "dog" in a 10,000-word vocabulary:</strong><br>
+  dog → [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, ...]  (49 more zeros)<br><br>
+  <strong>Problem:</strong><br>
+  - Every word is equally distant from every other word<br>
+  - "dog" · "cat" = 0 (perpendicular, no similarity)<br>
+  - "dog" · "canine" = 0 (same distance as "dog" · "finance")<br>
+  - A 10K-dim vector where only 1 entry is nonzero = incredibly wasteful
+</div>
+
+<p>One-hot ignores all semantics. We need <strong>dense vectors</strong> where similar words have similar representations.</p>
+
+<h2>The Solution: Embeddings</h2>
+
+<p>An <strong>embedding</strong> is a dense vector (typically 128-4096 dimensions) where each dimension captures a latent semantic feature. These features are not interpretable by humans — they represent whatever patterns the training process discovered.</p>
+
+<div class="formula-box">
+  <strong>Embedding vectors (300-dim, simplified to 2):</strong><br><br>
+  king → [0.72, 0.13]<br>
+  queen → [0.68, -0.21]<br>
+  man → [0.74, 0.35]<br>
+  woman → [0.70, 0.02]<br><br>
+  Similar words cluster together. The pattern: king and queen are close; man and woman are close.
+</div>
+
+<h2>The Famous Example: Vector Arithmetic</h2>
+
+<p>Embeddings capture relationships as vector directions. The canonical example (from word2vec, 2013):</p>
+
+<div class="analogy-box">
+  <span>vec("king") − vec("man") + vec("woman") </span>
+  <span style="font-size:1.5rem; color: var(--accent);">≈</span>
+  <span>vec("queen")</span>
+</div>
+
+<p>This isn't magic — it's a property of how the embedding space was shaped during training. The direction "masculine → feminine" is consistent across the space. Similarly:</p>
+
+<ul>
+  <li>vec("Paris") − vec("France") + vec("Italy") ≈ vec("Rome")</li>
+  <li>vec("walked") − vec("walk") + vec("swim") ≈ vec("swam")</li>
+</ul>
+
+<p>These analogies emerge <em>without ever being taught</em>. The network discovers linguistic structure as a byproduct of predicting words from context.</p>
+
+<h2>How Embeddings Are Learned: Distributional Semantics</h2>
+
+<p>The core insight is older than neural networks: <strong>"You shall know a word by the company it keeps"</strong> (Firth, 1957). Words that appear in similar contexts have similar meanings.</p>
+
+<p>Modern embedding methods (word2vec, GloVe, and now the embeddings inside LLMs) learn by solving this task:</p>
+
+<div class="formula-box">
+  <strong>Word2vec (Skip-gram):</strong><br>
+  Given the word "bank," predict the surrounding words<br>
+  ("river", "money", "account", "teller", "loan", ...)<br><br>
+  <strong>This forces the embedding of "bank" to capture</strong><br>
+  information about both the financial and river meanings.
+</div>
+
+<p>The embedding layer is just a lookup table. For a vocabulary of 50K words and 512 embedding dimensions, it's a 50K × 512 matrix. Indexing into it gives you the word's vector. During training, the entire matrix is learned via backpropagation.</p>
+
+<h2>From Word Embeddings to Contextual Embeddings</h2>
+
+<p>Classic word embeddings (word2vec, GloVe) give every word a <strong>single fixed vector</strong>. But "bank" means different things in "river bank" vs. "savings bank." This is the <strong>polysemy problem</strong>.</p>
+
+<p>Transformers (which we'll cover next) solve this by computing <strong>contextual embeddings</strong> — the representation of "bank" changes depending on the surrounding words. This is the key advance that made language models like GPT and BERT possible.</p>
+
+<table class="dim-table">
+  <tr><th>Era</th><th>Embedding Type</th><th>Context-Aware?</th><th>Example</th></tr>
+  <tr><td>2013</td><td>Static (word2vec)</td><td>No</td><td>Same vector for "bank" always</td></tr>
+  <tr><td>2018</td><td>Contextual (BERT/GPT)</td><td>Yes</td><td>Different vector for "bank" based on context</td></tr>
+</table>
+
+<h2>Why This Matters for Everything After This</h2>
+
+<p>Every LLM starts with an embedding layer. The 4096-dimensional embedding of each token is the network's internal representation of meaning. All subsequent transformer layers refine these embeddings by letting them interact with each other (attention). The output is a sequence of refined embeddings that the model uses to predict the next token.</p>
+
+<div class="note">
+<strong>Key insight:</strong> An LLM is, at its core, a very sophisticated embedding refiner. It takes raw token embeddings, passes them through layers that let each token "look at" others (attention), and produces better embeddings that encode more context. The final embedding is used to predict the next token.
+</div>
+
+<h2>Quiz</h2>
+
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">1. Why are one-hot vectors bad for representing words?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="big" onclick="check1('big')"> They take too much memory</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="sim" onclick="check1('sim')"> All words are equally distant from each other — no notion of similarity</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="slow" onclick="check1('slow')"> They're slow to compute</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="sparse" onclick="check1('sparse')"> They're sparse</label>
+
+  <div class="quiz-question" style="margin-top:1.5rem;">2. What does vec("king") – vec("man") + vec("woman") approximately equal?</div>
+  <div class="quiz-feedback" id="q2-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q2" value="child" onclick="check2('child')"> vec("child")</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="prince" onclick="check2('prince')"> vec("prince")</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="queen" onclick="check2('queen')"> vec("queen")</label>
+  <label class="quiz-option"><input type="radio" name="q2" value="mother" onclick="check2('mother')"> vec("mother")</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What's the key difference between static embeddings (word2vec) and contextual embeddings (from transformers)?"</p>
+<p><strong>A:</strong> Static embeddings give every word a single fixed vector regardless of context — "bank" has one vector whether it's "river bank" or "savings bank." Contextual embeddings compute a different vector for each occurrence based on surrounding words — the representation of "bank" shifts depending on its neighbors. This is why transformers outperform word2vec: language is context-dependent, and static embeddings can't capture polysemy.</p>
+
+<h2>Further Reading</h2>
+
+<ul>
+  <li><a href="https://jalammar.github.io/illustrated-word2vec/">Jay Alammar: "The Illustrated Word2Vec"</a> — visual explanation of how embeddings are learned</li>
+  <li><a href="https://arxiv.org/abs/1301.3781">"Efficient Estimation of Word Representations in Vector Space" (Mikolov et al., 2013)</a> — the original word2vec paper</li>
+  <li><a href="https://projector.tensorflow.org/">TensorFlow Embedding Projector</a> — interactive visualization of real embedding spaces</li>
+</ul>
+
+<div class="footer">
+  <p>Next lesson: <a href="02-why-we-needed-the-transformer.html">Why We Needed the Transformer</a> — RNNs and their limitations.</p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="../foundations/05-training-in-practice.html">Previous: Training in Practice</a></p>
+</div>
+
+<script>
+function check1(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'sim') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! The fatal flaw of one-hot vectors is that "dog" and "canine" are as distant as "dog" and "finance" — all pairs have zero dot product. They capture zero semantic information.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'They are indeed sparse and big, but the fatal flaw is semantic: one-hot vectors have no notion of similarity between words. Every word is orthogonal to every other word.'; }
+}
+function check2(v) {
+  const fb = document.getElementById('q2-fb');
+  if (v === 'queen') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! vec("king") – vec("man") + vec("woman") ≈ vec("queen"). The "royalty" direction and "gender" direction are independent axes in the embedding space.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The vector arithmetic captures the analogy: king is to queen as man is to woman. The result is vec("queen").'; }
+}
+</script>
+
+</body>
+</html>

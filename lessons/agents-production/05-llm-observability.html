@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agents & Production 5: LLM Observability</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display: block; margin: 0.3rem 0; padding: 0.5rem; background: var(--code-bg); border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .quiz-option:hover { border-color: var(--accent); }
+  .quiz-option input { margin-right: 0.5rem; }
+  .quiz-feedback { margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; display: none; }
+  .quiz-feedback.correct { background: #d1fae5; color: var(--green); display: block; }
+  .quiz-feedback.wrong { background: #fee2e2; color: var(--red); display: block; }
+  .obs-table { width:100%; border-collapse: collapse; margin:1rem 0; }
+  .obs-table th { background: var(--accent); color:white; padding:0.4rem; text-align:left; }
+  .obs-table td { padding:0.4rem; border-bottom:1px solid var(--border); font-size:0.9rem; }
+</style>
+</head>
+<body>
+
+<h1>LLM Observability & Tracing</h1>
+
+<p><strong>Agents & Production 5</strong> — The tools and practices for understanding what your LLM application is actually doing in production.</p>
+
+<div class="note">
+<strong>What you'll get:</strong> A practical framework for observing LLM systems — tracing, logging, cost tracking, and debugging — so you can catch failures before users do.
+</div>
+
+<h2>The Observability Gap</h2>
+<p>Traditional software observability (logs, metrics, traces) falls short for LLM apps. You can't just log "status=200" — you need to see the prompt, the response, the retrieved documents, the tool calls, and the latency breakdown. LLM failures are silent and semantic (the model returned plausible-sounding nonsense).</p>
+
+<h2>What to Trace</h2>
+<table class="obs-table">
+  <tr><th>Signal</th><th>What to Capture</th><th>Why</th></tr>
+  <tr><td><strong>Prompt</strong></td><td>Full system prompt + user message + retrieved context</td><td>Debug injections, bad retrievals, prompt drift</td></tr>
+  <tr><td><strong>Response</strong></td><td>Full output text, token usage, finish reason</td><td>Detect truncation, refusal, hallucination</td></tr>
+  <tr><td><strong>Latency</strong></td><td>TTFT, TPOT, total time, queue time</td><td>Identify bottlenecks (model vs. retrieval vs. tool)</td></tr>
+  <tr><td><strong>Cost</strong></td><td>Input tokens, output tokens, model used</td><td>Track per-user cost, detect anomalies</td></tr>
+  <tr><td><strong>Retrieval</strong></td><td>Chunks retrieved, similarity scores, which source</td><td>Debug RAG quality, find missing documents</td></tr>
+  <tr><td><strong>Tool calls</strong></td><td>Tool name, arguments, result, duration</td><td>Debug agent behavior, detect loops</td></tr>
+  <tr><td><strong>Eval scores</strong></td><td>Accuracy, hallucination rate, safety checks</td><td>Track quality over time, catch regressions</td></tr>
+</table>
+
+<h2>Tools of the Trade</h2>
+<table class="obs-table">
+  <tr><th>Tool</th><th>What It Does</th></tr>
+  <tr><td><strong>LangSmith</strong></td><td>Full tracing for LangChain applications. Traces every step of agent loops, RAG pipelines, and chain executions.</td></tr>
+  <tr><td><strong>LangFuse</strong></td><td>Open-source LLM observability. Prompt management, cost tracking, evaluation.</td></tr>
+  <tr><td><strong>Parea AI</strong></td><td>Testing and evaluation platform. A/B test prompts, create eval datasets from production data.</td></tr>
+  <tr><td><strong>Weights & Biases (W&B) Prompts</strong></td><td>Trace LLM calls alongside model training runs.</td></tr>
+  <tr><td><strong>OpenTelemetry</strong></td><td>Standard protocol for LLM observability (Semantic Conventions for LLM spans). Integrates with your existing observability stack.</td></tr>
+</table>
+
+<h2>Building a Debug Workflow</h2>
+<ol>
+  <li><strong>Tag every trace</strong> with user_id, session_id, model version, prompt version</li>
+  <li><strong>Flag anomalous traces</strong> — high latency, high cost, repeated tool calls, empty responses</li>
+  <li><strong>Sample traces for manual review</strong> — randomly select 1-5% of traces for human inspection</li>
+  <li><strong>Create eval datasets from traces</strong> — the best eval data is your production data</li>
+  <li><strong>Alert on key metrics</strong> — hallucination rate spike, cost per user > threshold, latency p99 > 10s</li>
+</ol>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why is traditional observability (status codes, response times) insufficient for LLM applications?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="fast" onclick="check('fast')"> LLMs are too fast for traditional logging</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="semantic" onclick="check('semantic')"> LLM failures are semantic (wrong but plausible) — you need to see prompts, responses, and retrieval context</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="scale" onclick="check('scale')"> LLMs generate too much data for traditional tools</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="cloud" onclick="check('cloud')"> LLM APIs don't support traditional logging</label>
+</form>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What traces would you collect for a production agent system?"</p>
+<p><strong>A:</strong> Seven signals: 1) Full prompt (system + user + retrieved context), 2) Full response + token usage + finish reason, 3) Per-turn latency (TTFT + TPOT), 4) Cost per turn, 5) Retrieved chunks with similarity scores, 6) Every tool call with arguments, result, and duration, 7) Eval scores (accuracy, hallucination, safety). Tag every trace with user_id, session_id, model version, and prompt version. Sample 1-5% for manual review. Flag anomalies: repeated tool calls, high latency, high cost, empty responses.</p>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://docs.smith.langchain.com/">LangSmith Docs</a></li>
+  <li><a href="https://langfuse.com/">LangFuse</a></li>
+  <li><a href="https://opentelemetry.io/docs/specs/semconv/gen-ai/">OpenTelemetry GenAI Semantic Conventions</a></li>
+</ul>
+
+<div class="footer">
+  <p>Topic complete. → <a href="../../reference/glossary.html">Glossary</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="04-advanced-agent-patterns.html">Previous: Agent Patterns</a></p>
+</div>
+
+<script>
+function check(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'semantic') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! LLMs fail in non-obvious ways — they return plausible-sounding wrong answers, not error codes. You need to see the full context (prompt, retrieved docs, model response, tool calls) to debug semantic failures.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The key issue is semantic — LLM failures are wrong answers that look right, not HTTP 500s. You must trace prompts, retrieved context, and outputs to catch these failures.'; }
+}
+</script>
+</body>
+</html>
