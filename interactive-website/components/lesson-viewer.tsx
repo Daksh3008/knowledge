@@ -1,9 +1,19 @@
 'use client'
 
-import { useState } from 'react'
-import { Canvas } from '@react-three/fiber'
+import dynamic from 'next/dynamic'
+
+const BabylonViewer = dynamic(() => import('./babylon-viewer'), { ssr: false })
+
+const LESSON_3D_MAP: Record<string, string> = {
+  'foundations/01-the-neuron': 'neuron',
+  'foundations/02-from-neuron-to-network': 'neuron',
+  'modern-architecture/03-the-transformer': 'transformer',
+  'modern-architecture/07-attention-variants': 'transformer',
+}
 
 export default function LessonViewer({ html, title, lessonId }: { html: string; title: string; lessonId: string }) {
+  const sceneType = LESSON_3D_MAP[lessonId] || null
+
   return (
     <div className="flex h-screen bg-[#0a0a1a]">
       <div className="w-1/2 overflow-y-auto p-8 border-r border-slate-800">
@@ -11,16 +21,13 @@ export default function LessonViewer({ html, title, lessonId }: { html: string; 
           dangerouslySetInnerHTML={{ __html: html }} />
       </div>
       <div className="w-1/2 relative">
-        <div className="canvas-container" style={{ position: 'relative', width: '100%', height: '100%' }}>
-          <Canvas camera={{ position: [0, 0, 30], fov: 50 }}>
-            <ambientLight intensity={0.5} />
-            <pointLight position={[10, 10, 10]} />
-            <mesh rotation={[0.5, 0.5, 0]}>
-              <boxGeometry args={[8, 8, 8]} />
-              <meshStandardMaterial color="#2563eb" wireframe />
-            </mesh>
-          </Canvas>
-        </div>
+        {sceneType ? (
+          <BabylonViewer sceneType={sceneType} />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-slate-500">
+            <p>No 3D visualization for this lesson</p>
+          </div>
+        )}
       </div>
     </div>
   )
