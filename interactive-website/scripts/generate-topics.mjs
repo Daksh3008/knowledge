@@ -12,8 +12,8 @@ function extractTitle(html) {
 }
 
 function extractDescription(html) {
-  const match = html.match(/<p><strong>.*?<\/strong> — (.*?)\./)
-  return match ? match[1] : ''
+  const match = html.match(/[—–\-] (.+?)\.?\s*<\/p>/)
+  return match ? match[1].trim() : ''
 }
 
 function walkDir(dir, basePath = '') {
@@ -62,16 +62,9 @@ for (const [, group] of Object.entries(topicGroups)) {
   }
 }
 
-// Cross-reference edges: topics that mention each other's names
-const topicKeywords = {
-  foundations: ['neuron', 'backprop', 'gradient', 'neural network'],
-  'modern-architecture': ['transformer', 'attention', 'positional encoding', 'kv-cache'],
-  llms: ['llm', 'fine-tuning', 'rag', 'prompt', 'rlhf', 'alignment'],
-}
-
+// Cross-reference edges: topics that mention each other's titles
 for (const node of nodes) {
   const html = readFileSync(join(lessonsDir, node.id + '.html'), 'utf-8').toLowerCase()
-  const keywords = topicKeywords[node.topic] || []
   for (const other of nodes) {
     if (other.id === node.id) continue
     if (other.topic === node.topic) continue
