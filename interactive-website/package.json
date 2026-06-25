@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "npm run generate-topics && next build",
+    "build": "next build",
     "start": "next start",
     "generate-topics": "node scripts/generate-topics.mjs"
   },
