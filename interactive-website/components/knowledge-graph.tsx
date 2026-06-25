@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { Canvas, useThree } from '@react-three/fiber'
+import { useEffect, useState } from 'react'
+import { Canvas } from '@react-three/fiber'
 import { OrbitControls, Text } from '@react-three/drei'
 import * as THREE from 'three'
 import { useRouter } from 'next/navigation'
@@ -140,7 +140,8 @@ export default function KnowledgeGraph({ data, initialTopic }: { data: GraphData
   useEffect(() => {
     const w = typeof window !== 'undefined' ? window.innerWidth : 800
     const h = typeof window !== 'undefined' ? window.innerHeight : 600
-    const newPos = applyForceLayout(data.nodes, data.edges, w * 0.6, h * 0.6)
+    const spread = Math.min(w, h) * 0.25
+    const newPos = applyForceLayout(data.nodes, data.edges, spread, spread)
     setPositions(newPos)
   }, [data])
 
@@ -154,11 +155,11 @@ export default function KnowledgeGraph({ data, initialTopic }: { data: GraphData
 
   return (
     <div className="canvas-container">
-      <Canvas camera={{ position: [0, 0, 500], fov: 60 }}>
+      <Canvas camera={{ position: [0, 0, 350], fov: 55 }}>
         <ambientLight intensity={0.5} />
         <pointLight position={[200, 200, 200]} intensity={0.8} />
         <pointLight position={[-200, -200, -200]} intensity={0.3} />
-        <OrbitControls enableDamping dampingFactor={0.1} />
+        <OrbitControls enableDamping dampingFactor={0.1} minDistance={50} maxDistance={1500} />
         
         <GraphEdges edges={filteredEdges} positions={positions} />
         {filteredNodes.map(node => {
