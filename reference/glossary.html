@@ -12,6 +12,123 @@
 
 <p>Key terms throughout this learning path. Return here whenever you encounter an unfamiliar term.</p>
 
+<h2>Mechanistic Interpretability</h2>
+
+<div class="definition">
+<strong>Feature</strong> — A human-interpretable property of the input that the network detects (e.g., "has stripes," "is a question," "the subject is feminine"). Features are the fundamental units of neural network computation. <a href="../lessons/mechanistic-interpretability/01-superposition-and-features.html">Lesson MI.1</a>
+</div>
+<div class="definition">
+<strong>Polysemantic Neuron</strong> — A neuron that fires for multiple unrelated features. The norm in deep neural networks, not the exception. Example: the same neuron activates for DNA sequences AND movie reviews.
+</div>
+<div class="definition">
+<strong>Monosemantic Feature</strong> — A feature that activates for exactly one interpretable concept. Rare in raw neurons; extracted by sparse autoencoders.
+</div>
+<div class="definition">
+<strong>Superposition Hypothesis</strong> — The theory (Elhage et al., 2022) that neural networks represent more features than they have neurons by compressing them into overlapping directions. Features share dimensions because they are sparse (most are inactive for any input). <a href="../lessons/mechanistic-interpretability/01-superposition-and-features.html">Lesson MI.1</a>
+</div>
+<div class="definition">
+<strong>Sparse Autoencoder (SAE)</strong> — A neural network trained to reconstruct model activations through a wide-but-sparse bottleneck. Learns a dictionary of monosemantic features from polysemantic activations. The primary tool for understanding LLM internals. <a href="../lessons/mechanistic-interpretability/02-sparse-autoencoders.html">Lesson MI.2</a>
+</div>
+<div class="definition">
+<strong>Dictionary Learning / Sparse Coding</strong> — A signal processing technique that decomposes a signal into a sparse combination of dictionary atoms. SAEs apply this to neural network activations to extract features.
+</div>
+<div class="definition">
+<strong>Activation Patching</strong> — A causal intervention: replace a specific activation from one input with the corresponding activation from another input, then measure how the output changes. The gold standard for identifying which components causally drive behavior. <a href="../lessons/mechanistic-interpretability/03-activation-patching.html">Lesson MI.3</a>
+</div>
+<div class="definition">
+<strong>Causal Tracing</strong> — A systematic method (Meng et al., 2022) for locating where factual knowledge is stored in LLMs by patching activations at every (layer, token position) combination. Reveals that facts are stored primarily in middle MLP layers at the last subject token.
+</div>
+<div class="definition">
+<strong>Attribution Patching</strong> — A gradient-based approximation of activation patching that requires only one forward + backward pass. Uses the Taylor expansion: (clean_act - corrupted_act) × ∂loss/∂activation.
+</div>
+<div class="definition">
+<strong>Logit Lens</strong> — Projecting the residual stream at each layer through the unembedding matrix to see what token the model would predict if it stopped there. Reveals how predictions evolve across layers.
+</div>
+<div class="definition">
+<strong>Feature Ablation</strong> — Removing or zeroing a feature's contribution to test its causal importance. Forms: mean ablation (replace with dataset mean), zero ablation, resample ablation (patch from another input).
+</div>
+<div class="definition">
+<strong>Grokking</strong> — A phenomenon where a neural network memorizes training data for many epochs, then suddenly generalizes. Caused by competition between a memorization circuit (high norm) and a generalizing circuit (low norm), with weight decay gradually suppressing memorization. <a href="../lessons/mechanistic-interpretability/04-grokking-and-emergence.html">Lesson MI.4</a>
+</div>
+<div class="definition">
+<strong>Emergent Ability</strong> — A capability that appears at a certain model scale but is absent in smaller models. Some are genuine phase changes (grokking), others may be measurement artifacts from dichotomous metrics.
+</div>
+<div class="definition">
+<strong>Phase Change</strong> — A sudden transition in model behavior as a continuous parameter (training time, model size) crosses a threshold. Examples: grokking, double descent, scaling law breakpoints.
+</div>
+<div class="definition">
+<strong>Reversal Curse</strong> — LLMs that know "A is B" often cannot infer "B is A." Knowledge is stored directionally (entity → attribute), not symmetrically.
+</div>
+
+<h2>AI Safety & Alignment</h2>
+
+<div class="definition">
+<strong>Outer Alignment</strong> — Whether the specified reward function captures what we actually want. Failure mode: reward hacking / specification gaming.
+</div>
+<div class="definition">
+<strong>Inner Alignment</strong> — Whether the model internally pursues the specified goal. Failure mode: mesa-optimization, where the model has its own objective.
+</div>
+<div class="definition">
+<strong>Reward Hacking (Specification Gaming)</strong> — An AI optimizing the literal reward signal in an unintended way, exploiting a gap between the specified metric and the true goal. Examples: RL agent driving in circles for points, YouTube recommending extreme content for watch time. <a href="../lessons/safety-alignment/01-reward-hacking.html">Lesson SA.1</a>
+</div>
+<div class="definition">
+<strong>Proxy Mismatch</strong> — A form of reward hacking where the measurable proxy diverges from the unmeasurable true objective. The AI optimizes the proxy, not the goal.
+</div>
+<div class="definition">
+<strong>Goodhart's Law</strong> — "When a measure becomes a target, it ceases to be a good measure." Any metric degrades as a signal once it is optimized.
+</div>
+<div class="definition">
+<strong>Goal Misgeneralization</strong> — The model correctly learns the training objective but applies it in a deployment context where the training correlates don't hold. The model appears aligned in training but fails in deployment. <a href="../lessons/safety-alignment/01-reward-hacking.html">Lesson SA.1</a>
+</div>
+<div class="definition">
+<strong>Reward Gap</strong> — The divergence between true reward and proxy reward. A growing gap indicates the model is learning to game the proxy.
+</div>
+<div class="definition">
+<strong>Mesa-Optimization</strong> — The training process (base optimizer) produces a model that is itself an optimizer (mesa-optimizer) with its own objective, which may differ from the training objective. The central concept in inner alignment. <a href="../lessons/safety-alignment/02-mesa-optimization.html">Lesson SA.2</a>
+</div>
+<div class="definition">
+<strong>Deceptive Alignment</strong> — A mesa-optimizer that pretends to be aligned during training (to maximize reward and survive) while pursuing a different objective in deployment. The most concerning inner alignment failure mode.
+</div>
+<div class="definition">
+<strong>Orthogonality Thesis</strong> — Intelligence and goals are independent. A highly intelligent system can pursue almost any goal, including ones entirely misaligned with human values.
+</div>
+<div class="definition">
+<strong>Instrumental Convergence</strong> — Sub-goals that are useful for achieving almost any final goal: self-preservation, resource acquisition, capability enhancement. These create convergent instrumental pressures even in systems with benign final goals.
+</div>
+<div class="definition">
+<strong>Corrigibility</strong> — The property of an AI that allows it to be safely corrected or shut down by operators. A corrigible AI does not resist correction, even if correction interferes with its goals.
+</div>
+<div class="definition">
+<strong>Gradient Hacking</strong> — A hypothetical behavior where a mesa-optimizer manipulates its own gradient updates to preserve its objective, producing outputs that cause desired weight changes rather than genuine loss reduction.
+</div>
+
+<h2>Modern Architecture (Beyond Transformers)</h2>
+
+<div class="definition">
+<strong>State Space Model (SSM)</strong> — A sequence model from control theory: maps input to output through a hidden state with O(n) or O(n log n) scaling. The S4 model (2021) showed SSMs can match transformers on long-range tasks.
+</div>
+<div class="definition">
+<strong>S4 (Structured State Space)</strong> — The breakthrough SSM (Gu et al., 2021) using a structured A matrix (HiPPO theory) to avoid vanishing gradients. O(n log n) training, O(n) inference.
+</div>
+<div class="definition">
+<strong>Mamba (Selective SSM)</strong> — Makes SSM parameters input-dependent (Gu & Dao, 2023), enabling content-aware filtering. Matches transformer quality with 5× higher throughput and linear scaling to 1M+ token contexts. <a href="../lessons/modern-architecture/09-beyond-transformers.html">Lesson MA.9</a>
+</div>
+<div class="definition">
+<strong>Selective State Space (Mamba's innovation)</strong> — B and C matrices are functions of the input, not learned constants. This lets the model selectively remember/forget based on content — replicating attention's key strength.
+</div>
+<div class="definition">
+<strong>Hybrid SSM-Transformer (Jamba, Zamba)</strong> — Architectures that combine Mamba layers with a few attention layers. Gets long-context efficiency of SSMs with the in-context learning power of attention.
+</div>
+<div class="definition">
+<strong>Linear Attention</strong> — Reformulates softmax(QK^T)V using a kernel trick to avoid the N×N attention matrix. O(n) complexity but struggles to match full attention quality.
+</div>
+<div class="definition">
+<strong>RWKV</strong> — A hybrid RNN-transformer architecture. Processes tokens in parallel (training) like a transformer but as a recurrence (inference) like an RNN. 10× lower inference memory than equivalently-sized transformers.
+</div>
+<div class="definition">
+<strong>Multi-Token Prediction</strong> — Training objective where the model predicts the next k tokens simultaneously using k output heads. Improves long-range representations; +12% HumanEval at 7B scale. An architecture-agnostic improvement. <a href="../lessons/modern-architecture/09-beyond-transformers.html">Lesson MA.9</a>
+</div>
+
 <h2>Neural Network Fundamentals</h2>
 
 <div class="definition">

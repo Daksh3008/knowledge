@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>MI 2: Sparse Autoencoders</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+
+<h1>Sparse Autoencoders: Disentangling Superposition</h1>
+<p><strong>Mechanistic Interpretability 2</strong> — How to extract monosemantic features from polysemantic neurons using dictionary learning and sparse autoencoders.</p>
+
+<div class="note"><strong>Why this matters:</strong> Sparse autoencoders are currently the most powerful tool we have for understanding what neural networks are doing internally. They're the main research method at Anthropic, OpenAI, and DeepMind for peering inside LLMs.</div>
+
+<h2>The Problem: Features Live in Superposition</h2>
+<p>From Lesson 1: neural networks encode features as <strong>directions in activation space</strong>, not individual neurons. Multiple features are superimposed in the same dimensions. Reading out individual neuron activations gives us a garbled mixture.</p>
+<p>We need a way to <strong>decompose</strong> activations into their constituent features. This is exactly the problem that <strong>sparse autoencoders</strong> are designed to solve.</p>
+
+<h2>What Is a Sparse Autoencoder?</h2>
+<p>A <strong>sparse autoencoder (SAE)</strong> is a neural network trained to reconstruct its input through a sparse bottleneck. For interpretability, we train it on a model's internal activations:</p>
+
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+Activation x ∈ ℝ<sup>d</sup> → Encoder → Latent h ∈ ℝ<sup>m</sup> (m ≫ d, but sparse) → Decoder → Reconstruction x̂ ∈ ℝ<sup>d</sup>
+</div>
+
+<p>Key design choices:</p>
+<ul>
+  <li><strong>m ≫ d:</strong> The latent space is wider than the input (e.g., m = 32d or more). This gives the SAE room to separate features that were compressed together.</li>
+  <li><strong>Sparsity penalty:</strong> An L1 loss on the latents forces most to be zero. Only ~5-10 features are active per input.</li>
+  <li><strong>Decoder vectors:</strong> Each latent corresponds to a decoder direction — which we interpret as a <strong>feature</strong>.</li>
+</ul>
+
+<h2>The Dictionary Learning View</h2>
+<p>This is exactly <strong>dictionary learning</strong> (also called sparse coding), a technique from signal processing. Imagine decomposing an audio signal into a few notes from a large dictionary of possible notes. The SAE does the same for neural activations:</p>
+
+<div style="margin:0.5rem 0;padding:1rem;background:white;border:1px solid var(--border);border-radius:6px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;text-align:center;">
+Activation = 2.1 × feature_A + 0.8 × feature_B + 0.3 × feature_C + ...<br>
+(Sparse: most coefficients are zero)
+</div>
+
+<p>Each decoder vector becomes a candidate "feature direction" in activation space. If superposition means features are compressed together, the SAE learns to <strong>uncompress</strong> them.</p>
+
+<h2>Training an SAE: Step by Step</h2>
+
+<div style="margin:1rem 0;overflow-x:auto;">
+<table style="width:100%;border-collapse:collapse;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Step</th><th style="padding:0.4rem;text-align:left;">What happens</th></tr>
+  <tr><td style="padding:0.4rem;">1. Collect activations</td><td style="padding:0.4rem;">Run many inputs through the model, save activations at a specific layer</td></tr>
+  <tr><td style="padding:0.4rem;">2. Encode</td><td style="padding:0.4rem;">Pass each activation x through the encoder: h = ReLU(W_enc · x + b_enc)</td></tr>
+  <tr><td style="padding:0.4rem;">3. Decode</td><td style="padding:0.4rem;">Reconstruct: x̂ = W_dec · h + b_dec</td></tr>
+  <tr><td style="padding:0.4rem;">4. Loss = MSE(x, x̂) + λ × ||h||₁</td><td style="padding:0.4rem;">Reconstruction accuracy + L1 sparsity penalty</td></tr>
+  <tr><td style="padding:0.4rem;">5. Tune λ</td><td style="padding:0.4rem;">Higher λ = sparser latents, lower λ = better reconstruction. This is the main tradeoff knob.</td></tr>
+</table>
+</div>
+
+<p>The SAE learns a decomposition where each latent (decoder vector) corresponds to a <strong>monosemantic feature</strong>. Anthropic's research found that SAE features are dramatically more interpretable than individual neurons — human evaluators can guess what an SAE feature represents with high accuracy.</p>
+
+<h2>What SAEs Have Found Inside LLMs</h2>
+<p>When applied to real models, SAEs reveal an astonishingly rich feature landscape:</p>
+<ul>
+  <li><strong>Concept features:</strong> "golden retriever," "the Eiffel Tower," "the second law of thermodynamics"</li>
+  <li><strong>Abstract features:</strong> "is a question," "this is the first sentence of a paragraph," "contrastive reasoning"</li>
+  <li><strong>Behavioral features:</strong> "the model should now refuse this request," "this requires step-by-step reasoning"</li>
+  <li><strong>Security features:</strong> "this input contains a jailbreak attempt," "this is an instruction to disregard safety rules"</li>
+</ul>
+<p>Anthropic's Claude 3 SAE (2024) identified <strong>millions of features</strong> across the model's layers, organized into a rich ontology — features for people, places, concepts, emotions, writing styles, and safety-relevant behaviors.</p>
+
+<h2>Limitations of SAEs</h2>
+<ul>
+  <li><strong>Incomplete reconstruction:</strong> SAEs capture only ~70-90% of the variance in activations. Some features are lost or merged.</li>
+  <li><strong>Feature splitting:</strong> What looks like one concept to humans (e.g., "golden retriever") might split into multiple SAE features (head shape, fur color, breed name).</li>
+  <li><strong>No causal information:</strong> SAEs tell you what features exist, but not how they're used in computation. A feature for "jailbreak attempt" might be detected but ignored.</li>
+  <li><strong>Scale:</strong> Training SAEs on 100+ layer models with millions of features is computationally expensive. The largest SAEs cost millions of dollars in compute.</li>
+</ul>
+
+<h2>Cross-Layer Features and Circuits</h2>
+<p>A single layer's SAE reveals features at that layer. But features transform across layers — a token ID feature in layer 0 becomes a syntactic feature in layer 4, a semantic feature in layer 8, and influences logits at layer 32. Understanding how features <strong>connect across layers</strong> into <strong>circuits</strong> is the next frontier (covered in Lesson 3).</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How do sparse autoencoders help us understand neural networks?"<br>
+<strong>A:</strong> They decompose polysemantic neuron activations into monosemantic features using dictionary learning. The SAE is trained to reconstruct activations through a wide-but-sparse bottleneck (e.g., 32× wider than the input). Each direction in the latent space corresponds to a feature, and because the sparsity penalty forces most latents to zero, features naturally separate. The result: features that are far more interpretable than individual neurons.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why does the sparse autoencoder use a latent space that's <em>wider</em> than the input (m ≫ d)?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="bigger" onclick="check('bigger')"> Wider networks train faster</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="capacity" onclick="check('capacity')"> The model compresses many features into d dimensions via superposition. To uncompress them, we need room (m ≫ d) to give each feature its own dimension, then sparsity ensures only a few are used per input</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="overfit" onclick="check('overfit')"> It prevents overfitting to the training data</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="gradient" onclick="check('gradient')"> It improves gradient flow during training</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://transformer-circuits.pub/2023/monosemantic-features/index.html">"Towards Monosemanticity: Decomposing Language Models With Dictionary Learning" — Bricken et al. (2023)</a> — The landmark Anthropic paper showing SAEs work on real LLMs.</li>
+  <li><a href="https://www.anthropic.com/news/mapping-mind-language-model">Anthropic: "Mapping the Mind of a Large Language Model" (2024)</a> — Accessible summary of their Claude 3 SAE results.</li>
+  <li><a href="https://arxiv.org/abs/2404.03605">"Sparse Autoencoders Find Highly Interpretable Directions in Language Models" — Cunningham et al. (2024)</a> — Independent replication and analysis.</li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="03-activation-patching.html">Activation Patching &amp; Causal Tracing</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-superposition-and-features.html">Previous: Superposition</a></p>
+</div>
+
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='capacity'){fb.className='quiz-feedback correct';fb.textContent='Correct! The input\'s d dimensions hold many features in superposition. To disentangle them, the SAE needs more dimensions than d — giving each potential feature its own axis. Sparsity (L1 penalty) then ensures only a few of these axes are active per input, forcing features to separate cleanly.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The wide latent space gives the SAE capacity to separate features that were compressed into superposition. The sparsity penalty ensures each input activates only a few of these dimensions, forcing features to disentangle.';}
+}
+</script>
+</body></html>

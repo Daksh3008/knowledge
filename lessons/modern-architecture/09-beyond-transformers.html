@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Architecture 9: Beyond Transformers</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+
+<h1>Beyond Transformers: Mamba, SSMs & the Next Generation</h1>
+<p><strong>Modern Architecture 9</strong> — Why the transformer's O(n²) attention cost is becoming the bottleneck, and the architectures that aim to replace it: State Space Models (Mamba), linear attention, and multi-token prediction.</p>
+
+<div class="note"><strong>Why this matters:</strong> The transformer has dominated since 2017, but its O(n²) attention cost limits context length and throughput. A new wave of architectures aims to match transformer quality with O(n) or O(n log n) scaling. This is the most active area of architecture research today.</div>
+
+<h2>The Transformer's Bottleneck</h2>
+<p>The transformer's self-attention mechanism computes pairwise interactions between all tokens. For a sequence of length n, this is <strong>O(n²)</strong> in both computation and memory. At 128K context, that's 16 billion attention scores — per layer, per head.</p>
+
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+Attention cost = O(n² × d) computation, O(n²) memory<br><br>
+n = 1K: 1M scores ← negligible<br>
+n = 32K: 1B scores ← expensive but feasible<br>
+n = 128K: 16B scores ← very expensive<br>
+n = 1M: 1T scores ← infeasible without tricks
+</div>
+
+<p>All current solutions (Flash Attention, sparse attention, sliding windows) are <strong>optimizations</strong> that work around the O(n²) bottleneck. They don't eliminate it. The search for <strong>sub-quadratic</strong> architectures that scale to arbitrary-length sequences is the holy grail.</p>
+
+<h2>State Space Models (SSMs)</h2>
+<p><strong>State space models</strong> are a class of sequence models derived from control theory. They map an input sequence u(t) to an output y(t) through a hidden state x(t):</p>
+
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+x'(t) = A · x(t) + B · u(t)   ← state evolution<br>
+y(t) = C · x(t) + D · u(t)    ← output from state
+</div>
+
+<p>In discrete form (for neural networks), this becomes a recurrent computation — like an RNN but with a carefully designed state transition matrix A that avoids vanishing gradients:</p>
+
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+h<sub>t</sub> = A · h<sub>t-1</sub> + B · x<sub>t</sub><br>
+y<sub>t</sub> = C · h<sub>t</sub>
+</div>
+
+<h2>The Structured State Space (S4)</h2>
+<p>The breakthrough came with the <strong>S4</strong> model (Gu, Goel, Ré, 2021), which showed that by constraining the A matrix to a specific structure (HiPPO theory), SSMs could match transformers on long-range tasks while scaling as <strong>O(n log n)</strong> in training (via convolution) and <strong>O(n)</strong> in inference (via recurrence).</p>
+
+<div style="margin:1rem 0;overflow-x:auto;">
+<table style="width:100%;border-collapse:collapse;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Property</th><th style="padding:0.4rem;text-align:left;">Transformer</th><th style="padding:0.4rem;text-align:left;">S4 / Mamba</th></tr>
+  <tr><td style="padding:0.4rem;">Training complexity</td><td style="padding:0.4rem;">O(n² d)</td><td style="padding:0.4rem;">O(n d log n)</td></tr>
+  <tr><td style="padding:0.4rem;">Inference complexity</td><td style="padding:0.4rem;">O(n² d) (or O(n d) with KV-cache)</td><td style="padding:0.4rem;"><strong>O(d)</strong> per step — constant time</td></tr>
+  <tr><td style="padding:0.4rem;">KV-cache</td><td style="padding:0.4rem;">O(n × d) — grows linearly with context</td><td style="padding:0.4rem;">O(d) — fixed size, no caching needed</td></tr>
+  <tr><td style="padding:0.4rem;">Long-range (16K+)</td><td style="padding:0.4rem;">Good with Flash Attention</td><td style="padding:0.4rem;">Excellent — no quadratic bottleneck</td></tr>
+  <tr><td style="padding:0.4rem;">Quality (perplexity)</td><td style="padding:0.4rem;">Baseline</td><td style="padding:0.4rem;">Competitive, slightly behind at large scale</td></tr>
+</table>
+</div>
+
+<h2>Mamba (Selective SSM)</h2>
+<p><strong>Mamba</strong> (Gu & Dao, 2023) improved on S4 with a crucial insight: the SSM parameters (A, B, C) should be <strong>input-dependent</strong>, not fixed. This makes Mamba "selective" — it can decide what to remember and what to forget based on the current input, just like a transformer's attention decides what to attend to.</p>
+
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+S4: A, B, C are learned constants (same for all inputs)<br>
+Mamba: B and C are functions of the input x<sub>t</sub> (content-dependent)<br><br>
+This lets the model selectively ignore irrelevant tokens — a capability<br>
+that was previously only possible with attention.
+</div>
+
+<p>Mamba achieves:</p>
+<ul>
+  <li><strong>5× higher throughput</strong> than a similarly sized transformer at large batch sizes</li>
+  <li><strong>Linear scaling</strong> with sequence length — 1M token contexts are feasible</li>
+  <li><strong>Competitive quality</strong> — Mamba-3B matches transformer Pythia-3B on perplexity and downstream tasks</li>
+</ul>
+
+<h2>Mamba-2 and Hybrids</h2>
+<p><strong>Mamba-2</strong> (2024) simplified the architecture further by connecting SSMs to attention through the SSD (Structured State Space Dual) framework, showing that SSMs and attention are two ends of a spectrum. Mamba-2 is faster and trains more stably.</p>
+<p>The current frontier is <strong>hybrid architectures</strong> that combine Mamba layers with a few attention layers — getting the long-context efficiency of SSMs with the in-context learning power of attention. Jamba (AI21 Labs, 2024) and Zamba (Zyphra, 2024) are examples.</p>
+
+<h2>Other Alternatives</h2>
+
+<h3>Linear Attention</h3>
+<p><strong>Linear attention</strong> (Katharopoulos et al., 2020) reformulates the attention computation to avoid materializing the N×N matrix. Instead of softmax(QK^T)V, it computes the product in a different order using a kernel trick:</p>
+
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+Standard: softmax(QK^T)V → O(n²)<br>
+Linear: φ(Q) · (φ(K)^T · V) → O(n) where φ is a feature map
+</div>
+
+<p>This is <strong>O(n)</strong> in both training and inference, but struggles to match full attention quality — the feature map φ loses the sharp "focus" that softmax attention provides.</p>
+
+<h3>RWKV (Receptance Weighted Key Value)</h3>
+<p><strong>RWKV</strong> (Peng et al., 2023) is a hybrid that combines transformer-style token-shift with RNN-style recurrence. It processes tokens in parallel during training (like a transformer) but as a recurrence during inference (like an RNN). RWKV-14B matches GPT-NeoX quality with 10× lower memory during inference.</p>
+
+<h3>Multi-Token Prediction</h3>
+<p><strong>Multi-token prediction</strong> (Meta, 2024) is not an architecture replacement but a training objective that improves any architecture. Instead of predicting the next token, the model predicts the next <strong>k tokens</strong> simultaneously using k independent output heads. This forces the model to build better long-range representations and improves downstream performance — especially on coding tasks (+12% on HumanEval for a 7B model).</p>
+
+<h2>The Current Landscape (2025-2026)</h2>
+
+<div style="margin:0.5rem 0;padding:1rem;background:white;border:1px solid var(--border);border-radius:6px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;text-align:center;">
+<strong>Production-ready:</strong> Transformer (dominant) with GQA + Flash Attention + MoE<br>
+<strong>Rising:</strong> Mamba-2 hybrids (Mamba + attention layers)<br>
+<strong>Experimental:</strong> Pure SSMs, linear attention<br>
+<strong>Consensus:</strong> Pure next-token prediction may be replaced by multi-token prediction<br>
+<strong>Future:</strong> Architectures that adapt their compute budget per token (Mixture-of-Depths)
+</div>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What's the fundamental limitation of transformers, and how do SSMs solve it?"<br>
+<strong>A:</strong> Transformers have O(n²) attention — every token attends to every other token, which becomes prohibitive at long sequences. SSMs (Mamba, S4) replace attention with a recurrent state update that's O(n) in training (via convolution) and O(1) per step in inference (via recurrence). The tradeoff: attention's content-dependent "look at relevant tokens" is harder to replicate in an SSM. Mamba solved this by making the SSM's state transition input-dependent (selective), achieving transformer-like quality with linear scaling.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What was the key innovation in Mamba over the earlier S4 model?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="parallel" onclick="check('parallel')"> Mamba uses parallel processing while S4 is sequential</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="selective" onclick="check('selective')"> Mamba makes the SSM parameters input-dependent (selective), so the model can decide what to remember/forget based on content — matching attention's ability to focus on relevant tokens</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="depth" onclick="check('depth')"> Mamba uses more layers than S4</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="attention" onclick="check('attention')"> Mamba adds an attention layer on top of the SSM</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2312.00752">"Mamba: Linear-Time Sequence Modeling with Selective State Spaces" — Gu & Dao (2023)</a> — The original Mamba paper. Clear, well-written.</li>
+  <li><a href="https://arxiv.org/abs/2111.00396">"Efficiently Modeling Long Sequences with Structured State Spaces" — Gu et al. (2021)</a> — The S4 paper that started the SSM revolution.</li>
+  <li><a href="https://srush.github.io/annotated-mamba/hardware.html">"The Annotated Mamba" — Rush (2024)</a> — Walkthrough of the Mamba implementation.</li>
+  <li><a href="https://arxiv.org/abs/2404.19737">"Better & Faster Large Language Models via Multi-Token Prediction" — Meta (2024)</a> — Multi-token prediction results.</li>
+</ul>
+
+<div class="footer">
+  <p>Topic complete. Next: <a href="../safety-alignment/01-reward-hacking.html">Safety: Reward Hacking</a> (or back to <a href="01-representing-meaning.html">Architecture start</a>)</p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="08-gpu-infrastructure.html">Previous: GPU Infrastructure</a></p>
+</div>
+
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='selective'){fb.className='quiz-feedback correct';fb.textContent='Correct! S4\'s parameters (A, B, C) were fixed after training. Mamba made B and C input-dependent, so the model can selectively remember or forget information based on content. This was the key insight that let SSMs match transformer quality — the ability to focus on relevant tokens is what makes attention powerful, and selective SSMs replicate it.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The key innovation was making the SSM parameters input-dependent (selective). S4 used fixed parameters for all inputs, which limited its ability to selectively focus on relevant information. Mamba\'s input-dependent B and C matrices gave it this capability, matching attention\'s key strength.';}
+}
+</script>
+</body></html>

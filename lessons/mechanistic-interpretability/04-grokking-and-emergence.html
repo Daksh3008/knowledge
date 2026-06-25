@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>MI 4: Grokking & Emergence</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+
+<h1>Grokking, Emergent Abilities & Phase Changes</h1>
+<p><strong>Mechanistic Interpretability 4</strong> — Why neural networks sometimes suddenly "get it" after long training, and how abilities appear abruptly at scale.</p>
+
+<div class="note"><strong>Why this matters:</strong> Grokking and emergence challenge the assumption that neural networks learn smoothly. Understanding them is essential for knowing when models will surprise us — and for building reliable AI systems.</div>
+
+<h2>Grokking: The Sudden Generalization Phenomenon</h2>
+<p><strong>Grokking</strong> (Power et al., 2022) is a phenomenon where a network memorizes the training data perfectly for a long time, then <strong>suddenly generalizes</strong> to unseen data after extended training — long after training loss has converged.</p>
+
+<div style="margin:0.5rem 0;padding:1rem;background:white;border:1px solid var(--border);border-radius:6px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;text-align:center;">
+Training: arithmetic task (e.g., a + b mod 67)<br><br>
+Epoch 0-100: train loss ↓, test loss stays high (memorization phase)<br>
+Epoch 100-200: training loss ≈ 0, test loss ≈ train loss (overfit)<br>
+Epoch 200-400: train loss flat, test loss <strong>suddenly drops</strong> (grokking)<br>
+Epoch 400+: both losses near zero (generalization)
+</div>
+
+<h2>Why Does Grokking Happen?</h2>
+<p>The mechanistic explanation (Nanda et al., 2023; Liu et al., 2022):</p>
+<ul>
+  <li><strong>Phase 1 — Memorization:</strong> The network learns to memorize individual training examples using a complex, brittle circuit. It's like memorizing that "23 + 45 = 68" vs learning modular addition.</li>
+  <li><strong>Phase 2 — Competition:</strong> The memorization circuit is wasteful (high norm, high loss curvature). A simpler, general circuit starts forming alongside it. The general circuit's weights grow slowly because they compete with the memorization circuit.</li>
+  <li><strong>Phase 3 — Phase Change:</strong> Weight decay (or some other implicit regularization) gradually suppresses the memorization circuit. Once the general circuit's signal passes a threshold, it takes over in a cascade — the network suddenly "gets" modular arithmetic.</li>
+</ul>
+
+<p>Nanda et al. (2023) reverse-engineered a one-layer transformer that grokked modular addition. The model learned <strong>discrete Fourier transform circuits</strong> — it computes embeddings that represent numbers as points on a circle, then uses trigonometric identities to add them. This circuit inherently generalizes to all pairs, not just training pairs.</p>
+
+<h2>Emergent Abilities</h2>
+<p><strong>Emergent abilities</strong> are capabilities that seem to appear suddenly at a certain model scale — not present in smaller models, present in larger ones. Examples:</p>
+
+<div style="margin:1rem 0;overflow-x:auto;">
+<table style="width:100%;border-collapse:collapse;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Ability</th><th style="padding:0.4rem;text-align:left;">Scale threshold</th><th style="padding:0.4rem;text-align:left;">What changes</th></tr>
+  <tr><td style="padding:0.4rem;">Multi-digit arithmetic</td><td style="padding:0.4rem;">~10B params</td><td style="padding:0.4rem;">Below threshold: random. Above: ~50-80% accuracy.</td></tr>
+  <tr><td style="padding:0.4rem;">Chain-of-thought reasoning</td><td style="padding:0.4rem;">~100B params</td><td style="padding:0.4rem;">Below threshold: CoT doesn't help. Above: CoT dramatically improves accuracy.</td></tr>
+  <tr><td style="padding:0.4rem;">Instruction following</td><td style="padding:0.4rem;">~1B params+</td><td style="padding:0.4rem;">Gradual in some models, sharp in others.</td></tr>
+  <tr><td style="padding:0.4rem;">In-context learning</td><td style="padding:0.4rem;">~1B params+</td><td style="padding:0.4rem;">Gradual improvement with scale, but qualitatively different at 100B+.</td></tr>
+</table>
+</div>
+
+<h2>Controversy: Emergent vs Gradual</h2>
+<p>Schaeffer et al. (2023) argued that many "emergent" abilities are actually <strong>measurement artifacts</strong>, not genuine phase changes. When you measure accuracy with a coarse metric (e.g., exact match), performance appears to jump abruptly even if the underlying capability improves smoothly — because below the threshold the model's outputs are close but not exact.</p>
+
+<div style="margin:0.5rem 0;padding:1rem;background:white;border:1px solid var(--border);border-radius:6px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;text-align:center;">
+Counter-example: With continuous metrics (log-probability, Brier score),<br>
+many "emergent" abilities improve smoothly with scale.<br>
+The sharp appearance is an artifact of dichotomous evaluation.
+</div>
+
+<p>However, some abilities genuinely emerge abruptly — grokking is a real phase change. The debate is about <strong>which</strong> abilities are truly emergent vs measurement artifacts.</p>
+
+<h2>Phase Changes in Neural Networks</h2>
+<p>Both grokking and emergence are examples of <strong>phase changes</strong> — sudden transitions in behavior as a continuous parameter (training time or model scale) crosses a threshold. This pattern appears throughout deep learning:</p>
+<ul>
+  <li><strong>Double descent:</strong> Test error initially falls, then rises as the model enters the overfitting regime, then <strong>falls again</strong> as the model becomes wide enough to interpolate — a sharp transition at the interpolation threshold.</li>
+  <li><strong>Scaling laws breakpoints:</strong> Performance scales as a power law with compute, but there are "breakpoints" where the exponent changes (e.g., Chinchilla showed many models were overtrained).</li>
+  <li><strong>In-context learning emergence:</strong> Small transformers are Bayesian predictors in-context. At a certain scale, they switch from "copy the nearest neighbor" to "actually compute the function" — a qualitative shift.</li>
+</ul>
+
+<h2>The Reversal Curse</h2>
+<p>A related phenomenon: LLMs that know "A is B" often cannot infer "B is A." If trained on "The Eiffel Tower is in Paris," the model will answer "Paris is home to..." with a vague answer rather than "the Eiffel Tower." This suggests knowledge is stored in a <strong>directional</strong> way — the model learns "entity → attribute" mappings, not symmetric relationships.</p>
+<p>This has implications for grokking and emergence: the circuits the model discovers might be inherently directional, and the phase change to generalization only happens for the training distribution's direction.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Is grokking a real phenomenon or just an artifact of how we measure?"<br>
+<strong>A:</strong> Grokking is a real phase change — Nanda et al. (2023) reverse-engineered the circuits and showed that two circuits (memorization and generalizing) compete during training, with weight decay gradually suppressing memorization until the generalizing circuit takes over. This is a genuine dynamical phase transition. However, many other "emergent" abilities in LLMs may be measurement artifacts where continuous improvements appear sharp due to dichotomous metrics.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the mechanistic explanation for grokking in modular addition?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="noise" onclick="check('noise')"> Random noise in training eventually triggers generalization</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="circuits" onclick="check('circuits')"> Two circuits compete: a memorization circuit (high norm) and a Fourier-transform circuit (low norm). Weight decay gradually suppresses memorization until the generalizing circuit wins</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="data" onclick="check('data')"> The model needs to see each example many times before it learns the pattern</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="depth" onclick="check('depth')"> Deeper layers activate later in training, enabling generalization</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2201.02177">"Grokking: Generalization Beyond Overfitting on Small Algorithmic Datasets" — Power et al. (2022)</a> — The original grokking paper.</li>
+  <li><a href="https://arxiv.org/abs/2301.05217">"Progress Measures for Grokking via Mechanistic Interpretability" — Nanda et al. (2023)</a> — Reverse-engineering how a transformer groks modular addition.</li>
+  <li><a href="https://arxiv.org/abs/2206.07682">"Emergent Abilities of Large Language Models" — Wei et al. (2022)</a> — The landmark taxonomy of emergent abilities.</li>
+  <li><a href="https://arxiv.org/abs/2304.15004">"Are Emergent Abilities of Large Language Models a Mirage?" — Schaeffer et al. (2023)</a> — The counter-argument that many emergences are measurement artifacts.</li>
+</ul>
+
+<div class="footer">
+  <p>Topic complete. → <a href="../safety-alignment/01-reward-hacking.html">Next: Reward Hacking</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="03-activation-patching.html">Previous: Activation Patching</a></p>
+</div>
+
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='circuits'){fb.className='quiz-feedback correct';fb.textContent='Correct! Two circuits compete during training: a wasteful memorization circuit (high weight norm) and an efficient Fourier-transform circuit (low norm). Weight decay penalizes the higher-norm circuit, and once the generalizing circuit\'s signal crosses a threshold, the network transitions to generalization in a cascade.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Grokking occurs because a generalizing circuit (discrete Fourier transform for modular addition) competes with a memorization circuit. Weight decay favors the lower-norm generalizing circuit, leading to a sudden phase transition.';}
+}
+</script>
+</body></html>

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>MI 1: Superposition & Features</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}</style>
+</head>
+<body>
+
+<h1>Superposition, Features & the Interpretability Crisis</h1>
+<p><strong>Mechanistic Interpretability 1</strong> — What a "feature" is inside a neural network, why neurons are polysemantic, and the superposition hypothesis that explains why.</p>
+
+<div class="note"><strong>Why this matters:</strong> We don't actually know how neural networks work internally. Superposition is the leading theory for why interpretability is so hard — and why we might need entirely new methods (like sparse autoencoders) to fix it. This is the frontier of AI research.</div>
+
+<h2>What Is a Feature?</h2>
+<p>A <strong>feature</strong> is a human-interpretable property of the input that the network detects. Examples:</p>
+<ul>
+  <li>In an image model: "has stripes," "is red," "is a cat's ear"</li>
+  <li>In a language model: "is a question," "contains a number," "the subject is feminine," "this character is the protagonist"</li>
+  <li>In a game-playing AI: "opponent has a rook on an open file," "I'm ahead by 3 points"</li>
+</ul>
+<p>The core belief of mechanistic interpretability is that networks compute using <strong>features</strong> — and if we can find which features exist and how they're used, we can understand what the network is doing.</p>
+
+<h2>The Naive View: One Neuron = One Feature</h2>
+<p>Early interpretability work assumed each neuron detects one feature. This is the "grandmother cell" hypothesis — a single neuron that fires for your grandmother.</p>
+<p>This view is <strong>almost entirely wrong</strong> in modern deep neural networks. Real neurons are <strong>polysemantic</strong> — they activate for multiple unrelated inputs.</p>
+
+<div style="margin:0.5rem 0;padding:1rem;background:white;border:1px solid var(--border);border-radius:6px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;text-align:center;">
+Neuron 537 in a language model fires for:<br>
+"DNA sequences" AND "movie reviews" AND "Python function definitions" AND "the word 'helix'"<br><br>
+→ Not one feature. Many features. <strong>Polysemantic.</strong>
+</div>
+
+<h2>The Superposition Hypothesis</h2>
+<p>The <strong>superposition hypothesis</strong> (Elhage et al., 2022) proposes that neural networks represent <strong>more features than they have neurons</strong> by encoding them in overlapping, compressed patterns — like multiple images superimposed on the same photographic plate.</p>
+
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+Why superposition exists:<br>
+• A model has d neurons (dimensions) in a layer<br>
+• The world has &gt; d features the model cares about<br>
+• The model <strong>must</strong> compress — so features share neurons<br>
+• This creates interference, which the model mitigates through sparsity
+</div>
+
+<h3>The Compression Analogy: JPEG for Neural Nets</h3>
+<p>Think of JPEG compression: a 1000×1000 image has 1M pixels, but you can compress it to 200KB because images have <strong>structure</strong> — large uniform areas, repeating patterns. The decompressed image is not pixel-perfect, but it's close enough.</p>
+<p>A neural network does the same with features. It has limited "pixels" (neurons), so it compresses features together. The decompression (interpreting activations) introduces "artifacts" — entangled features that are hard to separate.</p>
+
+<h2>Polysemantic vs Monosemantic Neurons</h2>
+
+<div style="margin:1rem 0;overflow-x:auto;">
+<table style="width:100%;border-collapse:collapse;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Type</th><th style="padding:0.4rem;text-align:left;">Definition</th><th style="padding:0.4rem;text-align:left;">Example</th></tr>
+  <tr><td style="padding:0.4rem;"><strong>Monosemantic</strong></td><td style="padding:0.4rem;">Neuron fires for exactly one interpretable feature</td><td style="padding:0.4rem;">A neuron that activates ONLY for "cat" images</td></tr>
+  <tr><td style="padding:0.4rem;"><strong>Polysemantic</strong></td><td style="padding:0.4rem;">Neuron fires for multiple unrelated features</td><td style="padding:0.4rem;">A neuron that activates for cat images AND code snippets AND French text</td></tr>
+</table>
+</div>
+
+<p>Anthropic's research found that <strong>the vast majority of neurons in real models are polysemantic</strong>. Training larger models for longer actually <em>increases</em> polysemanticity — because larger models have more capacity, but they're trained to represent even more features.</p>
+
+<h2>The Four-Feature Model (Toy Example)</h2>
+<p>To understand superposition, consider a tiny model with <strong>2 neurons</strong> that must represent <strong>4 features</strong>: {dog, cat, car, house}.</p>
+<p>If the input is "a dog in a house," the ideal activation vector might be [1, 0, 0, 1]. But with only 2 neurons, the model cannot represent all 4 features independently. It must find a compromise:</p>
+
+<div style="margin:0.5rem 0;padding:1rem;background:white;border:1px solid var(--border);border-radius:6px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;text-align:center;">
+Neuron 1: dog + car (reuses for two animal-like features)<br>
+Neuron 2: cat + house (reuses for indoor-related features)<br><br>
+Problem: "dog in house" fires both neurons → ambiguous<br>
+How the model resolves it: <strong>sparsity</strong> — most inputs only have a few features active at once
+</div>
+
+<h2>Sparsity: The Key That Makes Superposition Work</h2>
+<p>Superposition only works because features are <strong>sparse</strong> — most features are inactive (zero) for any given input. "DNA sequence" and "movie review" almost never co-occur. This means the interference between overlapping features rarely matters.</p>
+
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+Superposition requires:<br>
+1. F features &gt; d neurons (compression is necessary)<br>
+2. Features are sparse (each input activates ~k ≪ d features)<br>
+3. The model uses high-dimensional geometry to pack features
+</div>
+
+<p>The relationship: a model can represent <strong>O(d²)</strong> sparse features in d dimensions. Each feature is a direction (vector) in activation space, and with sparse activation patterns, these vectors can be nearly orthogonal even if they're not exactly orthogonal.</p>
+
+<h2>The Geometric Picture</h2>
+<p>Think of each feature as an <strong>axis in activation space</strong>. With 2 neurons, you have a 2D plane — two orthogonal axes. But if your features are sparse (at most 1 active at a time), you can pack <strong>many more</strong> directions into that plane — like spokes on a wheel — because no two features ever need to fire together, so they never interfere.</p>
+
+<p>If features are <strong>k-sparse</strong> (at most k active at once), the model can represent roughly <strong>O(d × k)</strong> features. Modern LLMs exploit this ruthlessly — they represent far more features than they have dimensions, all held in superposition.</p>
+
+<h2>Empirical Evidence</h2>
+<ul>
+  <li><strong>Anthropic's Toy Models of Superposition (2022):</strong> Trained toy neural networks with known ground-truth features. Confirmed that networks preferentially use superposition when features are sparse and numerous.</li>
+  <li><strong>Polysemantic neuron studies:</strong> Manual inspection of GPT-2 neurons found most are polysemantic. Neuron 221 in GPT-2's layer 4 fires for "African American names," "Islam," and "crime" — a troubling entanglement of social concepts.</li>
+  <li><strong>Sparse autoencoders:</strong> The same team showed that features extracted by SAEs are far more monosemantic than individual neurons — strong evidence that superposition is real and that features, not neurons, are the fundamental units of computation.</li>
+</ul>
+
+<h2>Why This Matters for AI Safety</h2>
+<p>If we can't interpret individual neurons, we can't easily check what a model is "thinking." Superposition means the model's internal representations are <strong>opaque by design</strong> — compression produces entanglement. This is the core challenge that motivates sparse autoencoders (next lesson), activation patching, and the entire field of mechanistic interpretability.</p>
+<p>Understanding superposition is the foundation for understanding deceptive alignment and the harder safety problems. If we can't read the model's internal features, we can't tell if it's planning something we didn't intend.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why can't we just look at a neuron's activation to understand what a neural network is doing?"<br>
+<strong>A:</strong> Because most neurons are polysemantic — they fire for multiple unrelated features. The superposition hypothesis explains why: models represent more features than they have neurons by compressing features into overlapping directions. A single neuron's activation is a mixture of multiple features, not a clean signal.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why does superposition allow a neural network to represent more features than it has neurons?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="magic" onclick="check('magic')"> Neurons can multiply their information capacity through quantum effects</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="sparsity" onclick="check('sparsity')"> Features are sparse — most are inactive for any input — so they can share neurons without interfering, letting O(d²) features pack into d dimensions</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="weight" onclick="check('weight')"> Weights can store more information than activations reveal</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="layers" onclick="check('layers')"> Deeper layers compress the output of shallower layers</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://transformer-circuits.pub/2022/toy_model/index.html">"Toy Models of Superposition" — Elhage et al. (2022)</a> — The original paper. The clearest explanation of the superposition hypothesis.</li>
+  <li><a href="https://distill.pub/2020/circuits/zoom-in/">"Zoom In: An Introduction to Circuits" — Olah et al. (2020)</a> — Precursor work on features and circuits.</li>
+  <li><a href="https://www.anthropic.com/news/toy-models-of-superposition">Anthropic's accessible summary of superposition research</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="02-sparse-autoencoders.html">Sparse Autoencoders</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a></p>
+</div>
+
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='sparsity'){fb.className='quiz-feedback correct';fb.textContent='Correct! Feature sparsity is the key. Most features are inactive for any given input, so they can share neurons without interfering. A 2-neuron layer can represent 4+ features if at most 1-2 are active at a time. This lets the network pack O(d²) features into d dimensions.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The key mechanism is sparsity — features rarely co-occur, so overlapping representations don\'t interfere. This allows networks to pack far more features than neurons into each layer.';}
+}
+</script>
+</body></html>

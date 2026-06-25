@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>MI 3: Activation Patching & Causal Tracing</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{font-family:'IBM Plex Mono',monospace;background:var(--code-bg);padding:0.8rem 1rem;border-radius:6px;margin:1rem 0;text-align:center;font-size:0.9rem;line-height:1.6;}</style>
+</head>
+<body>
+
+<h1>Activation Patching & Causal Tracing</h1>
+<p><strong>Mechanistic Interpretability 3</strong> — How to find which components of a neural network causally drive its behavior using activation patching, causal tracing, and the logit lens.</p>
+
+<div class="note"><strong>Why this matters:</strong> SAEs tell us what features exist. Activation patching tells us <strong>which features actually matter</strong> for the model's decisions. This is how we go from a feature atlas to understanding the model's actual reasoning.</div>
+
+<h2>The Causal Question</h2>
+<p>SAEs can detect that "this neuron fires for golden retrievers." But does the model actually <strong>use</strong> that feature to make decisions? Or is it a dead feature — computed but never consumed?</p>
+<p>To answer this, we need <strong>causal intervention</strong>: deliberately change part of the model's computation and observe what happens to the output.</p>
+
+<h2>Activation Patching (aka Resample-Activation)</h2>
+<p>The core idea is simple:</p>
+<ol>
+  <li>Run the model on an input that produces Output A (the "clean" run)</li>
+  <li>Run the model on an input that produces Output B (the "corrupted" run)</li>
+  <li>Run the model on the corrupted input, but <strong>replace</strong> one specific activation with the clean-run value</li>
+  <li>If the output switches back toward A, that activation is <strong>causally important</strong></li>
+</ol>
+
+<div style="margin:0.5rem 0;padding:1rem;background:white;border:1px solid var(--border);border-radius:6px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;text-align:center;">
+Input: "The capital of France is [MASK]" → Output: "Paris"<br>
+Input: "The capital of Germany is [MASK]" → Output: "Berlin"<br><br>
+Patch: replace layer 5, position 4 activation from "France" run into "Germany" run<br>
+Result: output changes from "Berlin" toward "Paris"<br>
+→ Layer 5, position 4 is causally involved in the "capital of France" computation
+</div>
+
+<h2>Logit Lens</h2>
+<p>The <strong>logit lens</strong> (nostalgebraist, 2020) is a simpler, non-causal technique. At each layer, take the residual stream and project it through the unembedding matrix to see what token the model would predict if it stopped there:</p>
+
+<div class="formula-box">
+logits_at_layer_L = W_unembed · residual_stream[L]
+</div>
+
+<p>This reveals how predictions evolve across layers. Early layers might predict "the" → "capital" → "France" → "is" → "Paris" as the model builds the representation step by step.</p>
+<p><strong>Limitation:</strong> The logit lens shows correlation, not causation. The representation at layer L might not actually be used by later layers.</p>
+
+<h2>Causal Tracing (Meng et al., 2022)</h2>
+<p>Causal tracing is a more rigorous version of activation patching, developed to identify where factual knowledge is stored in GPT-2. The method:</p>
+
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+1. Clean run: "The Eiffel Tower is in [MASK]" → "Paris"<br>
+2. Corrupted run: "The Colosseum is in [MASK]" → "Rome"<br>
+3. For each token position × layer combination:<br>
+&nbsp;&nbsp;&nbsp;a. Run corrupted forward until that layer<br>
+&nbsp;&nbsp;&nbsp;b. Replace the activation with clean-run value<br>
+&nbsp;&nbsp;&nbsp;c. Continue forward; measure how much the output shifts toward "Paris"<br>
+4. The positions/layers with the biggest effect = where the fact is stored
+</div>
+
+<p>Key finding: factual knowledge is stored primarily in the <strong>middle MLP layers</strong> at the <strong>last subject token position</strong>. For "The Eiffel Tower is in...", the fact "Eiffel Tower → Paris" is mostly stored in the MLP at the "Tower" token position in mid-to-late layers.</p>
+
+<h2>Feature Ablation</h2>
+<p>Once we have SAE features, we can do <strong>feature-level ablation</strong>:</p>
+<ul>
+  <li><strong>Mean ablation:</strong> Replace a feature's activation with its mean value across the dataset. Removes the feature's signal while keeping the distribution roughly intact.</li>
+  <li><strong>Zero ablation:</strong> Set the feature to zero. More aggressive — may introduce artifacts.</li>
+  <li><strong>Resample ablation (patching):</strong> Replace with a different input's activation. The most rigorous — controls for distributional effects.</li>
+</ul>
+<p>If ablating a feature changes the model's output, that feature is <strong>causally active</strong>. If not, it's a <strong>free rider</strong> — present in the activation but unused in that computation.</p>
+
+<h2>Attribution Patching (The Efficient Version)</h2>
+<p>Full activation patching requires <strong>O(layers × positions)</strong> forward passes — too expensive for large models. <strong>Attribution patching</strong> (Nanda et al., 2023) approximates it in a single forward + backward pass using gradients:</p>
+
+<div class="formula-box">
+attribution_score = (activation_clean - activation_corrupted) × (∂loss / ∂activation)
+</div>
+
+<p>This is a first-order Taylor approximation of the actual patching effect. It's an order of magnitude faster and surprisingly accurate — correlations of 0.9+ with ground-truth patching.</p>
+
+<h2>A Complete Interpretability Pipeline</h2>
+
+<div style="margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;">
+1. Train SAE on layer L → get feature dictionary<br>
+2. Use logit lens / probes to associate features with behaviors<br>
+3. Patch/ablate features to test causation<br>
+4. Trace circuits across layers using causal tracing<br>
+5. Verify: edit a feature → observe predicted behavioral change
+</div>
+
+<p>This pipeline is the state of the art for understanding neural network internals. In 2024, researchers used it to find "safety features" in Claude — directions in activation space that control whether the model refuses harmful requests.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How is activation patching different from looking at attention weights or gradients?"<br>
+<strong>A:</strong> Attention weights and gradients show <strong>correlation</strong> — what the model <em>could</em> be using. Activation patching shows <strong>causation</strong> — what actually <em>drives</em> the output. You can have high attention weight on a token that doesn't matter (attention sink) or high gradient norm on a parameter that's already optimal. Patching is the gold standard for identifying which components are actually doing causal work.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">You patch the activation at layer 10, token 5 from a "clean" run into a "corrupted" run. The output switches from the corrupted answer to the clean answer. What does this mean?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="everything" onclick="check('everything')"> The entire computation happens at layer 10, token 5</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="causal" onclick="check('causal')"> The activation at layer 10, token 5 is causally sufficient for the clean output — the model uses information at that position and layer to make its decision</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="storage" onclick="check('storage')"> The fact is stored at layer 10</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="only" onclick="check('only')"> Only layer 10 matters for this decision</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2202.05262">"Locating and Editing Factual Associations in GPT" — Meng et al. (2022)</a> — Introduces causal tracing and ROME.</li>
+  <li><a href="https://arxiv.org/abs/2304.05936">"Attribution Patching: Activation Patching At Industrial Scale" — Nanda et al. (2023)</a> — Gradient-based approximation for efficient patching.</li>
+  <li><a href="https://arxiv.org/abs/2406.11794">"Scaling Monosemanticity: Extracting Interpretable Features from Claude 3" — Templeton et al. (2024)</a> — Combines SAEs with causal analysis at scale.</li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="04-grokking-and-emergence.html">Grokking &amp; Emergence</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="02-sparse-autoencoders.html">Previous: Sparse Autoencoders</a></p>
+</div>
+
+<script>
+function check(v){const fb=document.getElementById('q1-fb');if(v==='causal'){fb.className='quiz-feedback correct';fb.textContent='Correct! The clean-run activation at (layer 10, token 5) contains information that, when injected into the corrupted run, is sufficient to produce the clean output. This means that layer and position is part of the causal chain the model uses to compute the answer. It doesn\'t mean it\'s the only part — just that it\'s causally relevant.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Patching shows that the patched activation is causally sufficient to change the output toward the clean answer. It means that activation is part of the causal chain, not necessarily the whole story.';}
+}
+</script>
+</body></html>
