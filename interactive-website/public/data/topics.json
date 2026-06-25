@@ -1,0 +1,2596 @@
+{
+  "nodes": [
+    {
+      "id": "advanced-dl/01-reinforcement-learning",
+      "title": "Reinforcement Learning Basics",
+      "description": "RL fundamentals: MDP, Q-learning, policy gradients, and the connection to RLHF (how LLMs are aligned)",
+      "topic": "advanced-dl",
+      "path": "/lessons/advanced-dl/01-reinforcement-learning"
+    },
+    {
+      "id": "advanced-dl/02-model-explainability",
+      "title": "Model Explainability",
+      "description": "Techniques for understanding why your model makes predictions: SHAP, LIME, integrated gradients, feature importance, and when to use each",
+      "topic": "advanced-dl",
+      "path": "/lessons/advanced-dl/02-model-explainability"
+    },
+    {
+      "id": "advanced-dl/03-diffusion-models",
+      "title": "Diffusion Models",
+      "description": "How diffusion models generate images, audio, and video: the forward/reverse process, DDPM, latent diffusion, and Stable Diffusion",
+      "topic": "advanced-dl",
+      "path": "/lessons/advanced-dl/03-diffusion-models"
+    },
+    {
+      "id": "advanced-dl/04-multi-modal-models",
+      "title": "Multi-Modal Models",
+      "description": "Models that understand multiple modalities (text, images, audio, video): CLIP, vision-language models, image generation, and the unified architectures",
+      "topic": "advanced-dl",
+      "path": "/lessons/advanced-dl/04-multi-modal-models"
+    },
+    {
+      "id": "agents-production/01-agents",
+      "title": "Agents",
+      "description": "The architecture that turns LLMs from passive text generators into autonomous problem-solvers",
+      "topic": "agents-production",
+      "path": "/lessons/agents-production/01-agents"
+    },
+    {
+      "id": "agents-production/02-evaluation",
+      "title": "Evaluation",
+      "description": "How to measure whether your AI system is actually good — and avoid being fooled by a few impressive demos",
+      "topic": "agents-production",
+      "path": "/lessons/agents-production/02-evaluation"
+    },
+    {
+      "id": "agents-production/03-system-design-for-ai",
+      "title": "System Design for AI",
+      "description": "The architectural patterns, trade-offs, and operational concerns that separate a demo from a production AI application",
+      "topic": "agents-production",
+      "path": "/lessons/agents-production/03-system-design-for-ai"
+    },
+    {
+      "id": "agents-production/04-advanced-agent-patterns",
+      "title": "Advanced Agent Patterns",
+      "description": "Beyond basic ReAct: planning, reflection, multi-agent coordination, and human-in-the-loop",
+      "topic": "agents-production",
+      "path": "/lessons/agents-production/04-advanced-agent-patterns"
+    },
+    {
+      "id": "agents-production/05-llm-observability",
+      "title": "LLM Observability & Tracing",
+      "description": "The tools and practices for understanding what your LLM application is actually doing in production",
+      "topic": "agents-production",
+      "path": "/lessons/agents-production/05-llm-observability"
+    },
+    {
+      "id": "capstone/01-building-a-rag-pipeline",
+      "title": "Capstone: Building a Production RAG Pipeline",
+      "description": "A multi-topic lesson combining embeddings, RAG, system design, infrastructure, and evaluation into one end-to-end build",
+      "topic": "capstone",
+      "path": "/lessons/capstone/01-building-a-rag-pipeline"
+    },
+    {
+      "id": "capstone/02-building-an-agent-platform",
+      "title": "Capstone: Building an Agent Platform",
+      "description": "Multi-topic lesson combining agents, tool design, system design, security, and production patterns",
+      "topic": "capstone",
+      "path": "/lessons/capstone/02-building-an-agent-platform"
+    },
+    {
+      "id": "capstone/03-ai-interview-masterclass",
+      "title": "AI Interview Masterclass",
+      "description": "Comprehensive interview prep across the full curriculum",
+      "topic": "capstone",
+      "path": "/lessons/capstone/03-ai-interview-masterclass"
+    },
+    {
+      "id": "capstone/04-behavioral-interviews",
+      "title": "Behavioral &amp; Leadership Interviews",
+      "description": "The behavioral round is where senior engineers are made or broken",
+      "topic": "capstone",
+      "path": "/lessons/capstone/04-behavioral-interviews"
+    },
+    {
+      "id": "capstone/05-ml-coding-and-interview-math",
+      "title": "ML Coding &amp; Interview Math",
+      "description": "The coding and math questions that appear in ML interviews: implementing algorithms from scratch, probability puzzles, and estimation problems",
+      "topic": "capstone",
+      "path": "/lessons/capstone/05-ml-coding-and-interview-math"
+    },
+    {
+      "id": "classic-ml/01-intro-to-ml",
+      "title": "Introduction to Machine Learning",
+      "description": "The foundations every AI engineer needs: supervised vs unsupervised, train/test splits, and the bias-variance tradeoff",
+      "topic": "classic-ml",
+      "path": "/lessons/classic-ml/01-intro-to-ml"
+    },
+    {
+      "id": "classic-ml/02-regression",
+      "title": "Regression",
+      "description": "Linear regression, logistic regression, and how to evaluate them",
+      "topic": "classic-ml",
+      "path": "/lessons/classic-ml/02-regression"
+    },
+    {
+      "id": "classic-ml/03-tree-methods",
+      "title": "Tree Methods",
+      "description": "Decision trees, random forests, and gradient boosting (XGBoost, LightGBM)",
+      "topic": "classic-ml",
+      "path": "/lessons/classic-ml/03-tree-methods"
+    },
+    {
+      "id": "classic-ml/04-svm-and-knn",
+      "title": "SVM &amp; k-Nearest Neighbors",
+      "description": "Support Vector Machines (with kernels) and k-NN — two very different but important algorithms",
+      "topic": "classic-ml",
+      "path": "/lessons/classic-ml/04-svm-and-knn"
+    },
+    {
+      "id": "classic-ml/05-clustering",
+      "title": "Clustering",
+      "description": "Unsupervised learning: K-Means, DBSCAN, hierarchical clustering, and evaluation",
+      "topic": "classic-ml",
+      "path": "/lessons/classic-ml/05-clustering"
+    },
+    {
+      "id": "classic-ml/06-dimensionality-reduction",
+      "title": "Dimensionality Reduction",
+      "description": "PCA, t-SNE, UMAP, and why reducing dimensions matters for visualization, speed, and generalization",
+      "topic": "classic-ml",
+      "path": "/lessons/classic-ml/06-dimensionality-reduction"
+    },
+    {
+      "id": "classic-ml/07-ml-evaluation",
+      "title": "ML Evaluation &amp; Cross-Validation",
+      "description": "How to properly measure model performance, compare models, and avoid common evaluation traps",
+      "topic": "classic-ml",
+      "path": "/lessons/classic-ml/07-ml-evaluation"
+    },
+    {
+      "id": "cloud-mlops/01-cloud-platforms-overview",
+      "title": "Cloud Platforms for AI/ML",
+      "description": "AWS SageMaker, GCP Vertex AI, Azure ML, and how to choose between managed services and self-hosted infrastructure",
+      "topic": "cloud-mlops",
+      "path": "/lessons/cloud-mlops/01-cloud-platforms-overview"
+    },
+    {
+      "id": "cloud-mlops/02-ml-pipelines",
+      "title": "ML Pipelines &amp; Feature Stores",
+      "description": "The infrastructure that connects data → features → training → deployment in a repeatable, automated way",
+      "topic": "cloud-mlops",
+      "path": "/lessons/cloud-mlops/02-ml-pipelines"
+    },
+    {
+      "id": "cloud-mlops/03-model-deployment",
+      "title": "Model Deployment Patterns",
+      "description": "How to serve models in production: real-time, batch, streaming, A/B testing, and deployment strategies",
+      "topic": "cloud-mlops",
+      "path": "/lessons/cloud-mlops/03-model-deployment"
+    },
+    {
+      "id": "cloud-mlops/04-ml-monitoring",
+      "title": "ML Monitoring",
+      "description": "Data drift, concept drift, model decay, and how to know when your model needs retraining",
+      "topic": "cloud-mlops",
+      "path": "/lessons/cloud-mlops/04-ml-monitoring"
+    },
+    {
+      "id": "cloud-mlops/05-docker-and-k8s-for-ml",
+      "title": "Docker &amp; Kubernetes for ML",
+      "description": "Containerization and orchestration for ML workloads: GPU Docker, K8s for model serving, and cluster management",
+      "topic": "cloud-mlops",
+      "path": "/lessons/cloud-mlops/05-docker-and-k8s-for-ml"
+    },
+    {
+      "id": "cloud-mlops/06-experiment-tracking",
+      "title": "Experiment Tracking",
+      "description": "How to track, compare, and manage ML experiments: MLflow, Weights & Biases, and building a culture of reproducible experimentation",
+      "topic": "cloud-mlops",
+      "path": "/lessons/cloud-mlops/06-experiment-tracking"
+    },
+    {
+      "id": "cloud-mlops/07-cicd-for-ml",
+      "title": "CI/CD for ML",
+      "description": "Automating ML pipelines: CI for data/model tests, CD for model deployment, and the differences from traditional CI/CD",
+      "topic": "cloud-mlops",
+      "path": "/lessons/cloud-mlops/07-cicd-for-ml"
+    },
+    {
+      "id": "cloud-mlops/08-distributed-training",
+      "title": "Distributed Training",
+      "description": "Training models across multiple GPUs and nodes: parallelism strategies, DeepSpeed, FSDP, and the communication patterns that make it work",
+      "topic": "cloud-mlops",
+      "path": "/lessons/cloud-mlops/08-distributed-training"
+    },
+    {
+      "id": "data-engineering/01-sql-for-data-science",
+      "title": "SQL for Data Science &amp; ML",
+      "description": "SQL skills that separate junior from senior: window functions, CTEs, query optimization, and analytical SQL patterns",
+      "topic": "data-engineering",
+      "path": "/lessons/data-engineering/01-sql-for-data-science"
+    },
+    {
+      "id": "data-engineering/02-spark-and-pyspark",
+      "title": "Spark &amp; PySpark for ML",
+      "description": "Distributed data processing with Spark: DataFrames, Spark SQL, MLlib, and optimization for large-scale ML workloads",
+      "topic": "data-engineering",
+      "path": "/lessons/data-engineering/02-spark-and-pyspark"
+    },
+    {
+      "id": "data-engineering/03-kafka-and-streaming",
+      "title": "Kafka &amp; Stream Processing",
+      "description": "Event streaming architecture: Kafka producers/consumers, stream processing, and real-time ML feature computation",
+      "topic": "data-engineering",
+      "path": "/lessons/data-engineering/03-kafka-and-streaming"
+    },
+    {
+      "id": "data-engineering/04-airflow-and-orchestration",
+      "title": "Airflow &amp; Orchestration",
+      "description": "Scheduling and orchestrating ML pipelines with Airflow: DAGs, operators, sensors, and production patterns",
+      "topic": "data-engineering",
+      "path": "/lessons/data-engineering/04-airflow-and-orchestration"
+    },
+    {
+      "id": "data-engineering/05-data-warehousing-and-lakehouses",
+      "title": "Data Warehousing &amp; Lakehouses",
+      "description": "Data architecture for ML: star schemas, data warehouses (Snowflake, BigQuery), data lakes, and the lakehouse paradigm (Databricks, Iceberg)",
+      "topic": "data-engineering",
+      "path": "/lessons/data-engineering/05-data-warehousing-and-lakehouses"
+    },
+    {
+      "id": "data-engineering/06-data-quality-and-lineage",
+      "title": "Data Quality &amp; Lineage",
+      "description": "Ensuring trustworthy data for ML: validation frameworks, data contracts, lineage tracking, and the tools that maintain data reliability",
+      "topic": "data-engineering",
+      "path": "/lessons/data-engineering/06-data-quality-and-lineage"
+    },
+    {
+      "id": "foundations/01-the-neuron",
+      "title": "The Neuron — Atomic Unit of AI",
+      "description": "How a single artificial neuron works: the building block of every neural network from the simplest classifier to GPT-4",
+      "topic": "foundations",
+      "path": "/lessons/foundations/01-the-neuron"
+    },
+    {
+      "id": "foundations/02-from-neuron-to-network",
+      "title": "From Neuron to Network",
+      "description": "How single neurons connect into layers, how data flows through a deep network, and why depth gives neural nets their power",
+      "topic": "foundations",
+      "path": "/lessons/foundations/02-from-neuron-to-network"
+    },
+    {
+      "id": "foundations/03-how-networks-learn",
+      "title": "How Networks Learn",
+      "description": "Loss functions, gradient descent, and the mechanism that turns random weights into useful patterns",
+      "topic": "foundations",
+      "path": "/lessons/foundations/03-how-networks-learn"
+    },
+    {
+      "id": "foundations/04-backpropagation",
+      "title": "Backpropagation",
+      "description": "The algorithm that made deep learning possible: how to efficiently compute gradients through a network with millions of parameters",
+      "topic": "foundations",
+      "path": "/lessons/foundations/04-backpropagation"
+    },
+    {
+      "id": "foundations/05-training-in-practice",
+      "title": "Training in Practice",
+      "description": "Why training fails, how to diagnose it, and the practical toolkit that makes deep learning work in the real world",
+      "topic": "foundations",
+      "path": "/lessons/foundations/05-training-in-practice"
+    },
+    {
+      "id": "foundations/06-weight-init-and-normalization",
+      "title": "Weight Initialization & Normalization",
+      "description": "Why deep networks are hard to train, and the two techniques that make them work: smart weight initialization and normalization layers",
+      "topic": "foundations",
+      "path": "/lessons/foundations/06-weight-init-and-normalization"
+    },
+    {
+      "id": "foundations/07-optimizers",
+      "title": "Optimizers: Beyond SGD",
+      "description": "Why plain SGD is rarely the best choice, and how modern optimizers (Adam, AdamW) adapt the learning rate per parameter",
+      "topic": "foundations",
+      "path": "/lessons/foundations/07-optimizers"
+    },
+    {
+      "id": "frameworks/01-agent-sdks-overview",
+      "title": "Agent SDKs Overview",
+      "description": "A comparative guide to the major AI agent frameworks: LangChain, LangGraph, CrewAI, AutoGen, Semantic Kernel, and when to use each",
+      "topic": "frameworks",
+      "path": "/lessons/frameworks/01-agent-sdks-overview"
+    },
+    {
+      "id": "frameworks/02-langchain-deep-dive",
+      "title": "LangChain Deep Dive",
+      "description": "Practical deep-dive into LangChain v1",
+      "topic": "frameworks",
+      "path": "/lessons/frameworks/02-langchain-deep-dive"
+    },
+    {
+      "id": "frameworks/03-langgraph-and-graph-agents",
+      "title": "LangGraph — Graph-Based Agents",
+      "description": "LangGraph's state-graph architecture: nodes, edges, conditional routing, checkpointing, and human-in-the-loop",
+      "topic": "frameworks",
+      "path": "/lessons/frameworks/03-langgraph-and-graph-agents"
+    },
+    {
+      "id": "frameworks/04-llamaindex",
+      "title": "LlamaIndex — Data Framework for LLMs",
+      "description": "LlamaIndex is the leading data framework for LLM applications: connecting custom data sources to LLMs with advanced indexing, retrieval, and agent capabilities",
+      "topic": "frameworks",
+      "path": "/lessons/frameworks/04-llamaindex"
+    },
+    {
+      "id": "frameworks/05-dspy",
+      "title": "DSPy — Programmatic Prompting",
+      "description": "DSPy replaces manual prompt engineering with a programmatic compiler that optimizes prompts and fine-tunes models automatically",
+      "topic": "frameworks",
+      "path": "/lessons/frameworks/05-dspy"
+    },
+    {
+      "id": "frameworks/06-huggingface-ecosystem",
+      "title": "Hugging Face Ecosystem",
+      "description": "The central ecosystem for modern ML: Transformers, Datasets, Accelerate, PEFT, TRL, and Tokenizers",
+      "topic": "frameworks",
+      "path": "/lessons/frameworks/06-huggingface-ecosystem"
+    },
+    {
+      "id": "frameworks/07-pytorch-internals",
+      "title": "PyTorch Internals",
+      "description": "Under the hood of PyTorch: autograd, torch",
+      "topic": "frameworks",
+      "path": "/lessons/frameworks/07-pytorch-internals"
+    },
+    {
+      "id": "frameworks/08-vllm-and-serving",
+      "title": "vLLM &amp; LLM Serving Infrastructure",
+      "description": "How LLMs are actually served in production: vLLM, PagedAttention, continuous batching, tensor parallelism, and the serving stack",
+      "topic": "frameworks",
+      "path": "/lessons/frameworks/08-vllm-and-serving"
+    },
+    {
+      "id": "langchain/01-welcome-to-langchain",
+      "title": "Welcome to LangChain",
+      "description": "A bird's-eye view of LangChain: what it is, why it exists, and how it evolved from v0",
+      "topic": "langchain",
+      "path": "/lessons/langchain/01-welcome-to-langchain"
+    },
+    {
+      "id": "llms/01-how-llms-are-built",
+      "title": "How LLMs Are Built",
+      "description": "The three-phase process that turns a transformer into ChatGPT: pre-training, fine-tuning, and alignment (RLHF)",
+      "topic": "llms",
+      "path": "/lessons/llms/01-how-llms-are-built"
+    },
+    {
+      "id": "llms/02-using-llms",
+      "title": "Using LLMs",
+      "description": "Tokenization, inference parameters, and prompt engineering — the practical skills for working with LLMs",
+      "topic": "llms",
+      "path": "/lessons/llms/02-using-llms"
+    },
+    {
+      "id": "llms/03-rag",
+      "title": "RAG — Retrieval Augmented Generation",
+      "description": "The pattern that makes LLMs useful for real-world applications: giving them access to external knowledge",
+      "topic": "llms",
+      "path": "/lessons/llms/03-rag"
+    },
+    {
+      "id": "llms/04-lora-fine-tuning",
+      "title": "LoRA: Parameter-Efficient Fine-Tuning",
+      "description": "How to fine-tune a 70B model on a single GPU without going bankrupt",
+      "topic": "llms",
+      "path": "/lessons/llms/04-lora-fine-tuning"
+    },
+    {
+      "id": "llms/05-prompt-injection-and-security",
+      "title": "Prompt Injection & Security",
+      "description": "The unique security challenges of LLM applications and how to defend against them",
+      "topic": "llms",
+      "path": "/lessons/llms/05-prompt-injection-and-security"
+    },
+    {
+      "id": "llms/06-structured-output",
+      "title": "Structured Output & Function Calling",
+      "description": "How to make LLMs output valid JSON, follow schemas, and call functions reliably",
+      "topic": "llms",
+      "path": "/lessons/llms/06-structured-output"
+    },
+    {
+      "id": "llms/07-rlhf-dpo-alignment",
+      "title": "RLHF, DPO &amp; Alignment",
+      "description": "How LLMs learn to be helpful, honest, and harmless: reward modeling, PPO, DPO, rejection sampling, and the alignment landscape",
+      "topic": "llms",
+      "path": "/lessons/llms/07-rlhf-dpo-alignment"
+    },
+    {
+      "id": "mechanistic-interpretability/01-superposition-and-features",
+      "title": "Superposition, Features & the Interpretability Crisis",
+      "description": "What a \"feature\" is inside a neural network, why neurons are polysemantic, and the superposition hypothesis that explains why",
+      "topic": "mechanistic-interpretability",
+      "path": "/lessons/mechanistic-interpretability/01-superposition-and-features"
+    },
+    {
+      "id": "mechanistic-interpretability/02-sparse-autoencoders",
+      "title": "Sparse Autoencoders: Disentangling Superposition",
+      "description": "How to extract monosemantic features from polysemantic neurons using dictionary learning and sparse autoencoders",
+      "topic": "mechanistic-interpretability",
+      "path": "/lessons/mechanistic-interpretability/02-sparse-autoencoders"
+    },
+    {
+      "id": "mechanistic-interpretability/03-activation-patching",
+      "title": "Activation Patching & Causal Tracing",
+      "description": "How to find which components of a neural network causally drive its behavior using activation patching, causal tracing, and the logit lens",
+      "topic": "mechanistic-interpretability",
+      "path": "/lessons/mechanistic-interpretability/03-activation-patching"
+    },
+    {
+      "id": "mechanistic-interpretability/04-grokking-and-emergence",
+      "title": "Grokking, Emergent Abilities & Phase Changes",
+      "description": "Why neural networks sometimes suddenly \"get it\" after long training, and how abilities appear abruptly at scale",
+      "topic": "mechanistic-interpretability",
+      "path": "/lessons/mechanistic-interpretability/04-grokking-and-emergence"
+    },
+    {
+      "id": "model-optimization/01-quantization",
+      "title": "Quantization",
+      "description": "How to compress large models to fit on fewer GPUs with minimal quality loss",
+      "topic": "model-optimization",
+      "path": "/lessons/model-optimization/01-quantization"
+    },
+    {
+      "id": "model-optimization/02-distillation",
+      "title": "Knowledge Distillation",
+      "description": "Training smaller \"student\" models to replicate larger \"teacher\" models — the key technique behind efficient deployment",
+      "topic": "model-optimization",
+      "path": "/lessons/model-optimization/02-distillation"
+    },
+    {
+      "id": "model-optimization/03-pruning-and-sparsity",
+      "title": "Pruning &amp; Sparsity",
+      "description": "Removing unnecessary weights and computations from neural networks to reduce size and speed up inference",
+      "topic": "model-optimization",
+      "path": "/lessons/model-optimization/03-pruning-and-sparsity"
+    },
+    {
+      "id": "model-optimization/04-inference-optimization",
+      "title": "Inference Optimization",
+      "description": "The runtime techniques that make LLM inference fast: vLLM, TensorRT-LLM, FlashAttention, continuous batching, and more",
+      "topic": "model-optimization",
+      "path": "/lessons/model-optimization/04-inference-optimization"
+    },
+    {
+      "id": "modern-architecture/01-representing-meaning",
+      "title": "Representing Meaning",
+      "description": "How words become vectors, why \"meaning\" is a point in space, and the key idea that unlocked modern NLP",
+      "topic": "modern-architecture",
+      "path": "/lessons/modern-architecture/01-representing-meaning"
+    },
+    {
+      "id": "modern-architecture/02-why-we-needed-the-transformer",
+      "title": "Why We Needed the Transformer",
+      "description": "The sequence models that came before the transformer, why they hit a wall, and how that sets the stage for the architecture that changed everything",
+      "topic": "modern-architecture",
+      "path": "/lessons/modern-architecture/02-why-we-needed-the-transformer"
+    },
+    {
+      "id": "modern-architecture/03-the-transformer",
+      "title": "The Transformer",
+      "description": "The architecture behind every modern LLM: attention, QKV, multi-head attention, and why \"attention is all you need",
+      "topic": "modern-architecture",
+      "path": "/lessons/modern-architecture/03-the-transformer"
+    },
+    {
+      "id": "modern-architecture/04-kv-cache-and-inference",
+      "title": "KV-Cache & Inference Optimization",
+      "description": "The mechanism that makes LLM inference fast enough for real-time use, and the trade-offs behind context window scaling",
+      "topic": "modern-architecture",
+      "path": "/lessons/modern-architecture/04-kv-cache-and-inference"
+    },
+    {
+      "id": "modern-architecture/05-positional-encoding",
+      "title": "Positional Encoding",
+      "description": "How transformers know the order of tokens, from sinusoidal PE to RoPE to ALiBi",
+      "topic": "modern-architecture",
+      "path": "/lessons/modern-architecture/05-positional-encoding"
+    },
+    {
+      "id": "modern-architecture/06-mixture-of-experts",
+      "title": "Mixture of Experts (MoE)",
+      "description": "How models scale to trillions of parameters without costing trillions of FLOPs per forward pass",
+      "topic": "modern-architecture",
+      "path": "/lessons/modern-architecture/06-mixture-of-experts"
+    },
+    {
+      "id": "modern-architecture/07-attention-variants",
+      "title": "Attention Variants",
+      "description": "Beyond the original attention: Grouped-Query Attention, Multi-Query Attention, Flash Attention, sliding window, and sparse attention",
+      "topic": "modern-architecture",
+      "path": "/lessons/modern-architecture/07-attention-variants"
+    },
+    {
+      "id": "modern-architecture/08-gpu-infrastructure",
+      "title": "GPU Infrastructure",
+      "description": "GPU types, memory hierarchy, interconnects (NVLink, InfiniBand), GPU topology, and how they determine training and inference performance",
+      "topic": "modern-architecture",
+      "path": "/lessons/modern-architecture/08-gpu-infrastructure"
+    },
+    {
+      "id": "modern-architecture/09-beyond-transformers",
+      "title": "Beyond Transformers: Mamba, SSMs & the Next Generation",
+      "description": "Why the transformer's O(n²) attention cost is becoming the bottleneck, and the architectures that aim to replace it: State Space Models (Mamba), linear attention, and multi-token prediction",
+      "topic": "modern-architecture",
+      "path": "/lessons/modern-architecture/09-beyond-transformers"
+    },
+    {
+      "id": "safety-alignment/01-reward-hacking",
+      "title": "Reward Hacking & Goal Misgeneralization",
+      "description": "What happens when an AI finds a way to maximize its reward signal without doing what we actually wanted — and why this is the central failure mode of optimization",
+      "topic": "safety-alignment",
+      "path": "/lessons/safety-alignment/01-reward-hacking"
+    },
+    {
+      "id": "safety-alignment/02-mesa-optimization",
+      "title": "Mesa-Optimization & Deceptive Alignment",
+      "description": "The most concerning scenarios in AI safety: what happens if a model learns to become an optimizer itself, and whether it could pretend to be aligned while pursuing its own goals",
+      "topic": "safety-alignment",
+      "path": "/lessons/safety-alignment/02-mesa-optimization"
+    },
+    {
+      "id": "software-engineering/01-api-design-rest-grpc",
+      "title": "API Design — REST &amp; gRPC",
+      "description": "Designing APIs that ML systems expose and consume: RESTful design, OpenAPI, gRPC, and versioning strategies",
+      "topic": "software-engineering",
+      "path": "/lessons/software-engineering/01-api-design-rest-grpc"
+    },
+    {
+      "id": "software-engineering/02-system-design-general",
+      "title": "General System Design",
+      "description": "The building blocks of large-scale systems: load balancing, caching, databases, message queues, and CDNs — applied to real architectures",
+      "topic": "software-engineering",
+      "path": "/lessons/software-engineering/02-system-design-general"
+    },
+    {
+      "id": "software-engineering/03-testing-strategies-for-ml",
+      "title": "Testing Strategies for ML Systems",
+      "description": "How to test ML systems: data tests, model tests, infrastructure tests, and the test pyramid for AI",
+      "topic": "software-engineering",
+      "path": "/lessons/software-engineering/03-testing-strategies-for-ml"
+    },
+    {
+      "id": "software-engineering/04-design-patterns-for-ai",
+      "title": "Design Patterns for AI Systems",
+      "description": "Software design patterns applied to ML: Strategy, Factory, Observer, Pipeline, and Adapter patterns in AI contexts",
+      "topic": "software-engineering",
+      "path": "/lessons/software-engineering/04-design-patterns-for-ai"
+    },
+    {
+      "id": "software-engineering/05-writing-design-docs",
+      "title": "Writing Design Docs",
+      "description": "How to write technical design documents that get buy-in, align teams, and serve as the source of truth during implementation",
+      "topic": "software-engineering",
+      "path": "/lessons/software-engineering/05-writing-design-docs"
+    },
+    {
+      "id": "software-engineering/06-code-review-and-engineering-excellence",
+      "title": "Code Review &amp; Engineering Excellence",
+      "description": "How to be an effective code reviewer, receive feedback, and establish engineering standards that scale",
+      "topic": "software-engineering",
+      "path": "/lessons/software-engineering/06-code-review-and-engineering-excellence"
+    },
+    {
+      "id": "software-engineering/07-fastapi-for-ml",
+      "title": "FastAPI for ML Serving",
+      "description": "Building production-grade ML inference APIs with FastAPI: request/response models, async endpoints, streaming, dependency injection, and testing",
+      "topic": "software-engineering",
+      "path": "/lessons/software-engineering/07-fastapi-for-ml"
+    },
+    {
+      "id": "statistics-experimentation/01-hypothesis-testing",
+      "title": "Hypothesis Testing",
+      "description": "The statistical tests that prove your model actually works: null hypothesis, p-values, t-tests, chi-square, and common pitfalls",
+      "topic": "statistics-experimentation",
+      "path": "/lessons/statistics-experimentation/01-hypothesis-testing"
+    },
+    {
+      "id": "statistics-experimentation/02-ab-testing",
+      "title": "A/B Testing for ML",
+      "description": "Designing and analyzing A/B tests for ML models: sample size calculation, novelty effect, peeking, and practical significance",
+      "topic": "statistics-experimentation",
+      "path": "/lessons/statistics-experimentation/02-ab-testing"
+    },
+    {
+      "id": "statistics-experimentation/03-confidence-intervals",
+      "title": "Confidence Intervals &amp; Bayesian Inference",
+      "description": "Going beyond p-values: confidence intervals for practical decision-making and Bayesian reasoning for updating beliefs with data",
+      "topic": "statistics-experimentation",
+      "path": "/lessons/statistics-experimentation/03-confidence-intervals"
+    },
+    {
+      "id": "statistics-experimentation/04-bayesian-inference",
+      "title": "Bayesian Inference Deep Dive",
+      "description": "Bayes' theorem, priors, posteriors, conjugate distributions, and practical applications in ML",
+      "topic": "statistics-experimentation",
+      "path": "/lessons/statistics-experimentation/04-bayesian-inference"
+    },
+    {
+      "id": "statistics-experimentation/05-experimental-design",
+      "title": "Experimental Design",
+      "description": "Designing experiments that produce trustworthy results: randomization, blocking, factorial designs, and bias sources",
+      "topic": "statistics-experimentation",
+      "path": "/lessons/statistics-experimentation/05-experimental-design"
+    },
+    {
+      "id": "statistics-experimentation/06-causal-inference",
+      "title": "Causal Inference",
+      "description": "Moving beyond correlation to causation: DAGs, confounders, randomized experiments, difference-in-differences, and why this matters for ML",
+      "topic": "statistics-experimentation",
+      "path": "/lessons/statistics-experimentation/06-causal-inference"
+    },
+    {
+      "id": "system-design/01-intro-to-system-design",
+      "title": "System Design for AI — Intro",
+      "description": "What system design means for AI applications: HLD vs LLD, the building blocks, and how to reason about scale",
+      "topic": "system-design",
+      "path": "/lessons/system-design/01-intro-to-system-design"
+    },
+    {
+      "id": "system-design/02-hld-for-ai-applications",
+      "title": "HLD for AI Applications",
+      "description": "High-level design patterns for AI systems: architecture choices, trade-offs, and real-world examples",
+      "topic": "system-design",
+      "path": "/lessons/system-design/02-hld-for-ai-applications"
+    },
+    {
+      "id": "system-design/03-ai-infrastructure-deep-dive",
+      "title": "AI Infrastructure Deep Dive",
+      "description": "GPU serving, model deployment, batching, autoscaling, and the real costs of running AI in production",
+      "topic": "system-design",
+      "path": "/lessons/system-design/03-ai-infrastructure-deep-dive"
+    },
+    {
+      "id": "system-design/04-designing-data-pipelines",
+      "title": "Designing Data Pipelines for AI",
+      "description": "The data infrastructure that powers RAG, fine-tuning, eval, and monitoring: ingestion, processing, storage, and serving",
+      "topic": "system-design",
+      "path": "/lessons/system-design/04-designing-data-pipelines"
+    },
+    {
+      "id": "system-design/05-interview-system-design-guide",
+      "title": "System Design Interview Guide",
+      "description": "The most common AI system design interview questions, with frameworks, sample answers, and what interviewers are looking for",
+      "topic": "system-design",
+      "path": "/lessons/system-design/05-interview-system-design-guide"
+    }
+  ],
+  "edges": [
+    {
+      "source": "advanced-dl/01-reinforcement-learning",
+      "target": "advanced-dl/02-model-explainability",
+      "label": "same topic"
+    },
+    {
+      "source": "advanced-dl/01-reinforcement-learning",
+      "target": "advanced-dl/03-diffusion-models",
+      "label": "same topic"
+    },
+    {
+      "source": "advanced-dl/01-reinforcement-learning",
+      "target": "advanced-dl/04-multi-modal-models",
+      "label": "same topic"
+    },
+    {
+      "source": "advanced-dl/02-model-explainability",
+      "target": "advanced-dl/03-diffusion-models",
+      "label": "same topic"
+    },
+    {
+      "source": "advanced-dl/02-model-explainability",
+      "target": "advanced-dl/04-multi-modal-models",
+      "label": "same topic"
+    },
+    {
+      "source": "advanced-dl/03-diffusion-models",
+      "target": "advanced-dl/04-multi-modal-models",
+      "label": "same topic"
+    },
+    {
+      "source": "agents-production/01-agents",
+      "target": "agents-production/02-evaluation",
+      "label": "same topic"
+    },
+    {
+      "source": "agents-production/01-agents",
+      "target": "agents-production/03-system-design-for-ai",
+      "label": "same topic"
+    },
+    {
+      "source": "agents-production/01-agents",
+      "target": "agents-production/04-advanced-agent-patterns",
+      "label": "same topic"
+    },
+    {
+      "source": "agents-production/01-agents",
+      "target": "agents-production/05-llm-observability",
+      "label": "same topic"
+    },
+    {
+      "source": "agents-production/02-evaluation",
+      "target": "agents-production/03-system-design-for-ai",
+      "label": "same topic"
+    },
+    {
+      "source": "agents-production/02-evaluation",
+      "target": "agents-production/04-advanced-agent-patterns",
+      "label": "same topic"
+    },
+    {
+      "source": "agents-production/02-evaluation",
+      "target": "agents-production/05-llm-observability",
+      "label": "same topic"
+    },
+    {
+      "source": "agents-production/03-system-design-for-ai",
+      "target": "agents-production/04-advanced-agent-patterns",
+      "label": "same topic"
+    },
+    {
+      "source": "agents-production/03-system-design-for-ai",
+      "target": "agents-production/05-llm-observability",
+      "label": "same topic"
+    },
+    {
+      "source": "agents-production/04-advanced-agent-patterns",
+      "target": "agents-production/05-llm-observability",
+      "label": "same topic"
+    },
+    {
+      "source": "capstone/01-building-a-rag-pipeline",
+      "target": "capstone/02-building-an-agent-platform",
+      "label": "same topic"
+    },
+    {
+      "source": "capstone/01-building-a-rag-pipeline",
+      "target": "capstone/03-ai-interview-masterclass",
+      "label": "same topic"
+    },
+    {
+      "source": "capstone/01-building-a-rag-pipeline",
+      "target": "capstone/04-behavioral-interviews",
+      "label": "same topic"
+    },
+    {
+      "source": "capstone/01-building-a-rag-pipeline",
+      "target": "capstone/05-ml-coding-and-interview-math",
+      "label": "same topic"
+    },
+    {
+      "source": "capstone/02-building-an-agent-platform",
+      "target": "capstone/03-ai-interview-masterclass",
+      "label": "same topic"
+    },
+    {
+      "source": "capstone/02-building-an-agent-platform",
+      "target": "capstone/04-behavioral-interviews",
+      "label": "same topic"
+    },
+    {
+      "source": "capstone/02-building-an-agent-platform",
+      "target": "capstone/05-ml-coding-and-interview-math",
+      "label": "same topic"
+    },
+    {
+      "source": "capstone/03-ai-interview-masterclass",
+      "target": "capstone/04-behavioral-interviews",
+      "label": "same topic"
+    },
+    {
+      "source": "capstone/03-ai-interview-masterclass",
+      "target": "capstone/05-ml-coding-and-interview-math",
+      "label": "same topic"
+    },
+    {
+      "source": "capstone/04-behavioral-interviews",
+      "target": "capstone/05-ml-coding-and-interview-math",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/01-intro-to-ml",
+      "target": "classic-ml/02-regression",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/01-intro-to-ml",
+      "target": "classic-ml/03-tree-methods",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/01-intro-to-ml",
+      "target": "classic-ml/04-svm-and-knn",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/01-intro-to-ml",
+      "target": "classic-ml/05-clustering",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/01-intro-to-ml",
+      "target": "classic-ml/06-dimensionality-reduction",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/01-intro-to-ml",
+      "target": "classic-ml/07-ml-evaluation",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/02-regression",
+      "target": "classic-ml/03-tree-methods",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/02-regression",
+      "target": "classic-ml/04-svm-and-knn",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/02-regression",
+      "target": "classic-ml/05-clustering",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/02-regression",
+      "target": "classic-ml/06-dimensionality-reduction",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/02-regression",
+      "target": "classic-ml/07-ml-evaluation",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/03-tree-methods",
+      "target": "classic-ml/04-svm-and-knn",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/03-tree-methods",
+      "target": "classic-ml/05-clustering",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/03-tree-methods",
+      "target": "classic-ml/06-dimensionality-reduction",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/03-tree-methods",
+      "target": "classic-ml/07-ml-evaluation",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/04-svm-and-knn",
+      "target": "classic-ml/05-clustering",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/04-svm-and-knn",
+      "target": "classic-ml/06-dimensionality-reduction",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/04-svm-and-knn",
+      "target": "classic-ml/07-ml-evaluation",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/05-clustering",
+      "target": "classic-ml/06-dimensionality-reduction",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/05-clustering",
+      "target": "classic-ml/07-ml-evaluation",
+      "label": "same topic"
+    },
+    {
+      "source": "classic-ml/06-dimensionality-reduction",
+      "target": "classic-ml/07-ml-evaluation",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/01-cloud-platforms-overview",
+      "target": "cloud-mlops/02-ml-pipelines",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/01-cloud-platforms-overview",
+      "target": "cloud-mlops/03-model-deployment",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/01-cloud-platforms-overview",
+      "target": "cloud-mlops/04-ml-monitoring",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/01-cloud-platforms-overview",
+      "target": "cloud-mlops/05-docker-and-k8s-for-ml",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/01-cloud-platforms-overview",
+      "target": "cloud-mlops/06-experiment-tracking",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/01-cloud-platforms-overview",
+      "target": "cloud-mlops/07-cicd-for-ml",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/01-cloud-platforms-overview",
+      "target": "cloud-mlops/08-distributed-training",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/02-ml-pipelines",
+      "target": "cloud-mlops/03-model-deployment",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/02-ml-pipelines",
+      "target": "cloud-mlops/04-ml-monitoring",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/02-ml-pipelines",
+      "target": "cloud-mlops/05-docker-and-k8s-for-ml",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/02-ml-pipelines",
+      "target": "cloud-mlops/06-experiment-tracking",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/02-ml-pipelines",
+      "target": "cloud-mlops/07-cicd-for-ml",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/02-ml-pipelines",
+      "target": "cloud-mlops/08-distributed-training",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/03-model-deployment",
+      "target": "cloud-mlops/04-ml-monitoring",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/03-model-deployment",
+      "target": "cloud-mlops/05-docker-and-k8s-for-ml",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/03-model-deployment",
+      "target": "cloud-mlops/06-experiment-tracking",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/03-model-deployment",
+      "target": "cloud-mlops/07-cicd-for-ml",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/03-model-deployment",
+      "target": "cloud-mlops/08-distributed-training",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/04-ml-monitoring",
+      "target": "cloud-mlops/05-docker-and-k8s-for-ml",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/04-ml-monitoring",
+      "target": "cloud-mlops/06-experiment-tracking",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/04-ml-monitoring",
+      "target": "cloud-mlops/07-cicd-for-ml",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/04-ml-monitoring",
+      "target": "cloud-mlops/08-distributed-training",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/05-docker-and-k8s-for-ml",
+      "target": "cloud-mlops/06-experiment-tracking",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/05-docker-and-k8s-for-ml",
+      "target": "cloud-mlops/07-cicd-for-ml",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/05-docker-and-k8s-for-ml",
+      "target": "cloud-mlops/08-distributed-training",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/06-experiment-tracking",
+      "target": "cloud-mlops/07-cicd-for-ml",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/06-experiment-tracking",
+      "target": "cloud-mlops/08-distributed-training",
+      "label": "same topic"
+    },
+    {
+      "source": "cloud-mlops/07-cicd-for-ml",
+      "target": "cloud-mlops/08-distributed-training",
+      "label": "same topic"
+    },
+    {
+      "source": "data-engineering/01-sql-for-data-science",
+      "target": "data-engineering/02-spark-and-pyspark",
+      "label": "same topic"
+    },
+    {
+      "source": "data-engineering/01-sql-for-data-science",
+      "target": "data-engineering/03-kafka-and-streaming",
+      "label": "same topic"
+    },
+    {
+      "source": "data-engineering/01-sql-for-data-science",
+      "target": "data-engineering/04-airflow-and-orchestration",
+      "label": "same topic"
+    },
+    {
+      "source": "data-engineering/01-sql-for-data-science",
+      "target": "data-engineering/05-data-warehousing-and-lakehouses",
+      "label": "same topic"
+    },
+    {
+      "source": "data-engineering/01-sql-for-data-science",
+      "target": "data-engineering/06-data-quality-and-lineage",
+      "label": "same topic"
+    },
+    {
+      "source": "data-engineering/02-spark-and-pyspark",
+      "target": "data-engineering/03-kafka-and-streaming",
+      "label": "same topic"
+    },
+    {
+      "source": "data-engineering/02-spark-and-pyspark",
+      "target": "data-engineering/04-airflow-and-orchestration",
+      "label": "same topic"
+    },
+    {
+      "source": "data-engineering/02-spark-and-pyspark",
+      "target": "data-engineering/05-data-warehousing-and-lakehouses",
+      "label": "same topic"
+    },
+    {
+      "source": "data-engineering/02-spark-and-pyspark",
+      "target": "data-engineering/06-data-quality-and-lineage",
+      "label": "same topic"
+    },
+    {
+      "source": "data-engineering/03-kafka-and-streaming",
+      "target": "data-engineering/04-airflow-and-orchestration",
+      "label": "same topic"
+    },
+    {
+      "source": "data-engineering/03-kafka-and-streaming",
+      "target": "data-engineering/05-data-warehousing-and-lakehouses",
+      "label": "same topic"
+    },
+    {
+      "source": "data-engineering/03-kafka-and-streaming",
+      "target": "data-engineering/06-data-quality-and-lineage",
+      "label": "same topic"
+    },
+    {
+      "source": "data-engineering/04-airflow-and-orchestration",
+      "target": "data-engineering/05-data-warehousing-and-lakehouses",
+      "label": "same topic"
+    },
+    {
+      "source": "data-engineering/04-airflow-and-orchestration",
+      "target": "data-engineering/06-data-quality-and-lineage",
+      "label": "same topic"
+    },
+    {
+      "source": "data-engineering/05-data-warehousing-and-lakehouses",
+      "target": "data-engineering/06-data-quality-and-lineage",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/01-the-neuron",
+      "target": "foundations/02-from-neuron-to-network",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/01-the-neuron",
+      "target": "foundations/03-how-networks-learn",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/01-the-neuron",
+      "target": "foundations/04-backpropagation",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/01-the-neuron",
+      "target": "foundations/05-training-in-practice",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/01-the-neuron",
+      "target": "foundations/06-weight-init-and-normalization",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/01-the-neuron",
+      "target": "foundations/07-optimizers",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/02-from-neuron-to-network",
+      "target": "foundations/03-how-networks-learn",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/02-from-neuron-to-network",
+      "target": "foundations/04-backpropagation",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/02-from-neuron-to-network",
+      "target": "foundations/05-training-in-practice",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/02-from-neuron-to-network",
+      "target": "foundations/06-weight-init-and-normalization",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/02-from-neuron-to-network",
+      "target": "foundations/07-optimizers",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/03-how-networks-learn",
+      "target": "foundations/04-backpropagation",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/03-how-networks-learn",
+      "target": "foundations/05-training-in-practice",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/03-how-networks-learn",
+      "target": "foundations/06-weight-init-and-normalization",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/03-how-networks-learn",
+      "target": "foundations/07-optimizers",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/04-backpropagation",
+      "target": "foundations/05-training-in-practice",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/04-backpropagation",
+      "target": "foundations/06-weight-init-and-normalization",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/04-backpropagation",
+      "target": "foundations/07-optimizers",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/05-training-in-practice",
+      "target": "foundations/06-weight-init-and-normalization",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/05-training-in-practice",
+      "target": "foundations/07-optimizers",
+      "label": "same topic"
+    },
+    {
+      "source": "foundations/06-weight-init-and-normalization",
+      "target": "foundations/07-optimizers",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/01-agent-sdks-overview",
+      "target": "frameworks/02-langchain-deep-dive",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/01-agent-sdks-overview",
+      "target": "frameworks/03-langgraph-and-graph-agents",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/01-agent-sdks-overview",
+      "target": "frameworks/04-llamaindex",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/01-agent-sdks-overview",
+      "target": "frameworks/05-dspy",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/01-agent-sdks-overview",
+      "target": "frameworks/06-huggingface-ecosystem",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/01-agent-sdks-overview",
+      "target": "frameworks/07-pytorch-internals",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/01-agent-sdks-overview",
+      "target": "frameworks/08-vllm-and-serving",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/02-langchain-deep-dive",
+      "target": "frameworks/03-langgraph-and-graph-agents",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/02-langchain-deep-dive",
+      "target": "frameworks/04-llamaindex",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/02-langchain-deep-dive",
+      "target": "frameworks/05-dspy",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/02-langchain-deep-dive",
+      "target": "frameworks/06-huggingface-ecosystem",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/02-langchain-deep-dive",
+      "target": "frameworks/07-pytorch-internals",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/02-langchain-deep-dive",
+      "target": "frameworks/08-vllm-and-serving",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/03-langgraph-and-graph-agents",
+      "target": "frameworks/04-llamaindex",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/03-langgraph-and-graph-agents",
+      "target": "frameworks/05-dspy",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/03-langgraph-and-graph-agents",
+      "target": "frameworks/06-huggingface-ecosystem",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/03-langgraph-and-graph-agents",
+      "target": "frameworks/07-pytorch-internals",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/03-langgraph-and-graph-agents",
+      "target": "frameworks/08-vllm-and-serving",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/04-llamaindex",
+      "target": "frameworks/05-dspy",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/04-llamaindex",
+      "target": "frameworks/06-huggingface-ecosystem",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/04-llamaindex",
+      "target": "frameworks/07-pytorch-internals",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/04-llamaindex",
+      "target": "frameworks/08-vllm-and-serving",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/05-dspy",
+      "target": "frameworks/06-huggingface-ecosystem",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/05-dspy",
+      "target": "frameworks/07-pytorch-internals",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/05-dspy",
+      "target": "frameworks/08-vllm-and-serving",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/06-huggingface-ecosystem",
+      "target": "frameworks/07-pytorch-internals",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/06-huggingface-ecosystem",
+      "target": "frameworks/08-vllm-and-serving",
+      "label": "same topic"
+    },
+    {
+      "source": "frameworks/07-pytorch-internals",
+      "target": "frameworks/08-vllm-and-serving",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/01-how-llms-are-built",
+      "target": "llms/02-using-llms",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/01-how-llms-are-built",
+      "target": "llms/03-rag",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/01-how-llms-are-built",
+      "target": "llms/04-lora-fine-tuning",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/01-how-llms-are-built",
+      "target": "llms/05-prompt-injection-and-security",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/01-how-llms-are-built",
+      "target": "llms/06-structured-output",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/01-how-llms-are-built",
+      "target": "llms/07-rlhf-dpo-alignment",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/02-using-llms",
+      "target": "llms/03-rag",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/02-using-llms",
+      "target": "llms/04-lora-fine-tuning",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/02-using-llms",
+      "target": "llms/05-prompt-injection-and-security",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/02-using-llms",
+      "target": "llms/06-structured-output",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/02-using-llms",
+      "target": "llms/07-rlhf-dpo-alignment",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/03-rag",
+      "target": "llms/04-lora-fine-tuning",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/03-rag",
+      "target": "llms/05-prompt-injection-and-security",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/03-rag",
+      "target": "llms/06-structured-output",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/03-rag",
+      "target": "llms/07-rlhf-dpo-alignment",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/04-lora-fine-tuning",
+      "target": "llms/05-prompt-injection-and-security",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/04-lora-fine-tuning",
+      "target": "llms/06-structured-output",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/04-lora-fine-tuning",
+      "target": "llms/07-rlhf-dpo-alignment",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/05-prompt-injection-and-security",
+      "target": "llms/06-structured-output",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/05-prompt-injection-and-security",
+      "target": "llms/07-rlhf-dpo-alignment",
+      "label": "same topic"
+    },
+    {
+      "source": "llms/06-structured-output",
+      "target": "llms/07-rlhf-dpo-alignment",
+      "label": "same topic"
+    },
+    {
+      "source": "mechanistic-interpretability/01-superposition-and-features",
+      "target": "mechanistic-interpretability/02-sparse-autoencoders",
+      "label": "same topic"
+    },
+    {
+      "source": "mechanistic-interpretability/01-superposition-and-features",
+      "target": "mechanistic-interpretability/03-activation-patching",
+      "label": "same topic"
+    },
+    {
+      "source": "mechanistic-interpretability/01-superposition-and-features",
+      "target": "mechanistic-interpretability/04-grokking-and-emergence",
+      "label": "same topic"
+    },
+    {
+      "source": "mechanistic-interpretability/02-sparse-autoencoders",
+      "target": "mechanistic-interpretability/03-activation-patching",
+      "label": "same topic"
+    },
+    {
+      "source": "mechanistic-interpretability/02-sparse-autoencoders",
+      "target": "mechanistic-interpretability/04-grokking-and-emergence",
+      "label": "same topic"
+    },
+    {
+      "source": "mechanistic-interpretability/03-activation-patching",
+      "target": "mechanistic-interpretability/04-grokking-and-emergence",
+      "label": "same topic"
+    },
+    {
+      "source": "model-optimization/01-quantization",
+      "target": "model-optimization/02-distillation",
+      "label": "same topic"
+    },
+    {
+      "source": "model-optimization/01-quantization",
+      "target": "model-optimization/03-pruning-and-sparsity",
+      "label": "same topic"
+    },
+    {
+      "source": "model-optimization/01-quantization",
+      "target": "model-optimization/04-inference-optimization",
+      "label": "same topic"
+    },
+    {
+      "source": "model-optimization/02-distillation",
+      "target": "model-optimization/03-pruning-and-sparsity",
+      "label": "same topic"
+    },
+    {
+      "source": "model-optimization/02-distillation",
+      "target": "model-optimization/04-inference-optimization",
+      "label": "same topic"
+    },
+    {
+      "source": "model-optimization/03-pruning-and-sparsity",
+      "target": "model-optimization/04-inference-optimization",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/01-representing-meaning",
+      "target": "modern-architecture/02-why-we-needed-the-transformer",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/01-representing-meaning",
+      "target": "modern-architecture/03-the-transformer",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/01-representing-meaning",
+      "target": "modern-architecture/04-kv-cache-and-inference",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/01-representing-meaning",
+      "target": "modern-architecture/05-positional-encoding",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/01-representing-meaning",
+      "target": "modern-architecture/06-mixture-of-experts",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/01-representing-meaning",
+      "target": "modern-architecture/07-attention-variants",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/01-representing-meaning",
+      "target": "modern-architecture/08-gpu-infrastructure",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/01-representing-meaning",
+      "target": "modern-architecture/09-beyond-transformers",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/02-why-we-needed-the-transformer",
+      "target": "modern-architecture/03-the-transformer",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/02-why-we-needed-the-transformer",
+      "target": "modern-architecture/04-kv-cache-and-inference",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/02-why-we-needed-the-transformer",
+      "target": "modern-architecture/05-positional-encoding",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/02-why-we-needed-the-transformer",
+      "target": "modern-architecture/06-mixture-of-experts",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/02-why-we-needed-the-transformer",
+      "target": "modern-architecture/07-attention-variants",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/02-why-we-needed-the-transformer",
+      "target": "modern-architecture/08-gpu-infrastructure",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/02-why-we-needed-the-transformer",
+      "target": "modern-architecture/09-beyond-transformers",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/03-the-transformer",
+      "target": "modern-architecture/04-kv-cache-and-inference",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/03-the-transformer",
+      "target": "modern-architecture/05-positional-encoding",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/03-the-transformer",
+      "target": "modern-architecture/06-mixture-of-experts",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/03-the-transformer",
+      "target": "modern-architecture/07-attention-variants",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/03-the-transformer",
+      "target": "modern-architecture/08-gpu-infrastructure",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/03-the-transformer",
+      "target": "modern-architecture/09-beyond-transformers",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/04-kv-cache-and-inference",
+      "target": "modern-architecture/05-positional-encoding",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/04-kv-cache-and-inference",
+      "target": "modern-architecture/06-mixture-of-experts",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/04-kv-cache-and-inference",
+      "target": "modern-architecture/07-attention-variants",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/04-kv-cache-and-inference",
+      "target": "modern-architecture/08-gpu-infrastructure",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/04-kv-cache-and-inference",
+      "target": "modern-architecture/09-beyond-transformers",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/05-positional-encoding",
+      "target": "modern-architecture/06-mixture-of-experts",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/05-positional-encoding",
+      "target": "modern-architecture/07-attention-variants",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/05-positional-encoding",
+      "target": "modern-architecture/08-gpu-infrastructure",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/05-positional-encoding",
+      "target": "modern-architecture/09-beyond-transformers",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/06-mixture-of-experts",
+      "target": "modern-architecture/07-attention-variants",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/06-mixture-of-experts",
+      "target": "modern-architecture/08-gpu-infrastructure",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/06-mixture-of-experts",
+      "target": "modern-architecture/09-beyond-transformers",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/07-attention-variants",
+      "target": "modern-architecture/08-gpu-infrastructure",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/07-attention-variants",
+      "target": "modern-architecture/09-beyond-transformers",
+      "label": "same topic"
+    },
+    {
+      "source": "modern-architecture/08-gpu-infrastructure",
+      "target": "modern-architecture/09-beyond-transformers",
+      "label": "same topic"
+    },
+    {
+      "source": "safety-alignment/01-reward-hacking",
+      "target": "safety-alignment/02-mesa-optimization",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/01-api-design-rest-grpc",
+      "target": "software-engineering/02-system-design-general",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/01-api-design-rest-grpc",
+      "target": "software-engineering/03-testing-strategies-for-ml",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/01-api-design-rest-grpc",
+      "target": "software-engineering/04-design-patterns-for-ai",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/01-api-design-rest-grpc",
+      "target": "software-engineering/05-writing-design-docs",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/01-api-design-rest-grpc",
+      "target": "software-engineering/06-code-review-and-engineering-excellence",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/01-api-design-rest-grpc",
+      "target": "software-engineering/07-fastapi-for-ml",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/02-system-design-general",
+      "target": "software-engineering/03-testing-strategies-for-ml",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/02-system-design-general",
+      "target": "software-engineering/04-design-patterns-for-ai",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/02-system-design-general",
+      "target": "software-engineering/05-writing-design-docs",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/02-system-design-general",
+      "target": "software-engineering/06-code-review-and-engineering-excellence",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/02-system-design-general",
+      "target": "software-engineering/07-fastapi-for-ml",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/03-testing-strategies-for-ml",
+      "target": "software-engineering/04-design-patterns-for-ai",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/03-testing-strategies-for-ml",
+      "target": "software-engineering/05-writing-design-docs",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/03-testing-strategies-for-ml",
+      "target": "software-engineering/06-code-review-and-engineering-excellence",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/03-testing-strategies-for-ml",
+      "target": "software-engineering/07-fastapi-for-ml",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/04-design-patterns-for-ai",
+      "target": "software-engineering/05-writing-design-docs",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/04-design-patterns-for-ai",
+      "target": "software-engineering/06-code-review-and-engineering-excellence",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/04-design-patterns-for-ai",
+      "target": "software-engineering/07-fastapi-for-ml",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/05-writing-design-docs",
+      "target": "software-engineering/06-code-review-and-engineering-excellence",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/05-writing-design-docs",
+      "target": "software-engineering/07-fastapi-for-ml",
+      "label": "same topic"
+    },
+    {
+      "source": "software-engineering/06-code-review-and-engineering-excellence",
+      "target": "software-engineering/07-fastapi-for-ml",
+      "label": "same topic"
+    },
+    {
+      "source": "statistics-experimentation/01-hypothesis-testing",
+      "target": "statistics-experimentation/02-ab-testing",
+      "label": "same topic"
+    },
+    {
+      "source": "statistics-experimentation/01-hypothesis-testing",
+      "target": "statistics-experimentation/03-confidence-intervals",
+      "label": "same topic"
+    },
+    {
+      "source": "statistics-experimentation/01-hypothesis-testing",
+      "target": "statistics-experimentation/04-bayesian-inference",
+      "label": "same topic"
+    },
+    {
+      "source": "statistics-experimentation/01-hypothesis-testing",
+      "target": "statistics-experimentation/05-experimental-design",
+      "label": "same topic"
+    },
+    {
+      "source": "statistics-experimentation/01-hypothesis-testing",
+      "target": "statistics-experimentation/06-causal-inference",
+      "label": "same topic"
+    },
+    {
+      "source": "statistics-experimentation/02-ab-testing",
+      "target": "statistics-experimentation/03-confidence-intervals",
+      "label": "same topic"
+    },
+    {
+      "source": "statistics-experimentation/02-ab-testing",
+      "target": "statistics-experimentation/04-bayesian-inference",
+      "label": "same topic"
+    },
+    {
+      "source": "statistics-experimentation/02-ab-testing",
+      "target": "statistics-experimentation/05-experimental-design",
+      "label": "same topic"
+    },
+    {
+      "source": "statistics-experimentation/02-ab-testing",
+      "target": "statistics-experimentation/06-causal-inference",
+      "label": "same topic"
+    },
+    {
+      "source": "statistics-experimentation/03-confidence-intervals",
+      "target": "statistics-experimentation/04-bayesian-inference",
+      "label": "same topic"
+    },
+    {
+      "source": "statistics-experimentation/03-confidence-intervals",
+      "target": "statistics-experimentation/05-experimental-design",
+      "label": "same topic"
+    },
+    {
+      "source": "statistics-experimentation/03-confidence-intervals",
+      "target": "statistics-experimentation/06-causal-inference",
+      "label": "same topic"
+    },
+    {
+      "source": "statistics-experimentation/04-bayesian-inference",
+      "target": "statistics-experimentation/05-experimental-design",
+      "label": "same topic"
+    },
+    {
+      "source": "statistics-experimentation/04-bayesian-inference",
+      "target": "statistics-experimentation/06-causal-inference",
+      "label": "same topic"
+    },
+    {
+      "source": "statistics-experimentation/05-experimental-design",
+      "target": "statistics-experimentation/06-causal-inference",
+      "label": "same topic"
+    },
+    {
+      "source": "system-design/01-intro-to-system-design",
+      "target": "system-design/02-hld-for-ai-applications",
+      "label": "same topic"
+    },
+    {
+      "source": "system-design/01-intro-to-system-design",
+      "target": "system-design/03-ai-infrastructure-deep-dive",
+      "label": "same topic"
+    },
+    {
+      "source": "system-design/01-intro-to-system-design",
+      "target": "system-design/04-designing-data-pipelines",
+      "label": "same topic"
+    },
+    {
+      "source": "system-design/01-intro-to-system-design",
+      "target": "system-design/05-interview-system-design-guide",
+      "label": "same topic"
+    },
+    {
+      "source": "system-design/02-hld-for-ai-applications",
+      "target": "system-design/03-ai-infrastructure-deep-dive",
+      "label": "same topic"
+    },
+    {
+      "source": "system-design/02-hld-for-ai-applications",
+      "target": "system-design/04-designing-data-pipelines",
+      "label": "same topic"
+    },
+    {
+      "source": "system-design/02-hld-for-ai-applications",
+      "target": "system-design/05-interview-system-design-guide",
+      "label": "same topic"
+    },
+    {
+      "source": "system-design/03-ai-infrastructure-deep-dive",
+      "target": "system-design/04-designing-data-pipelines",
+      "label": "same topic"
+    },
+    {
+      "source": "system-design/03-ai-infrastructure-deep-dive",
+      "target": "system-design/05-interview-system-design-guide",
+      "label": "same topic"
+    },
+    {
+      "source": "system-design/04-designing-data-pipelines",
+      "target": "system-design/05-interview-system-design-guide",
+      "label": "same topic"
+    },
+    {
+      "source": "advanced-dl/01-reinforcement-learning",
+      "target": "llms/01-how-llms-are-built",
+      "label": "references"
+    },
+    {
+      "source": "advanced-dl/01-reinforcement-learning",
+      "target": "safety-alignment/01-reward-hacking",
+      "label": "references"
+    },
+    {
+      "source": "agents-production/02-evaluation",
+      "target": "classic-ml/02-regression",
+      "label": "references"
+    },
+    {
+      "source": "agents-production/02-evaluation",
+      "target": "llms/06-structured-output",
+      "label": "references"
+    },
+    {
+      "source": "agents-production/02-evaluation",
+      "target": "statistics-experimentation/02-ab-testing",
+      "label": "references"
+    },
+    {
+      "source": "agents-production/02-evaluation",
+      "target": "system-design/01-intro-to-system-design",
+      "label": "references"
+    },
+    {
+      "source": "agents-production/02-evaluation",
+      "target": "system-design/05-interview-system-design-guide",
+      "label": "references"
+    },
+    {
+      "source": "agents-production/03-system-design-for-ai",
+      "target": "llms/05-prompt-injection-and-security",
+      "label": "references"
+    },
+    {
+      "source": "agents-production/03-system-design-for-ai",
+      "target": "software-engineering/06-code-review-and-engineering-excellence",
+      "label": "references"
+    },
+    {
+      "source": "agents-production/03-system-design-for-ai",
+      "target": "system-design/01-intro-to-system-design",
+      "label": "references"
+    },
+    {
+      "source": "agents-production/03-system-design-for-ai",
+      "target": "system-design/05-interview-system-design-guide",
+      "label": "references"
+    },
+    {
+      "source": "agents-production/04-advanced-agent-patterns",
+      "target": "advanced-dl/01-reinforcement-learning",
+      "label": "references"
+    },
+    {
+      "source": "agents-production/05-llm-observability",
+      "target": "classic-ml/02-regression",
+      "label": "references"
+    },
+    {
+      "source": "capstone/01-building-a-rag-pipeline",
+      "target": "agents-production/01-agents",
+      "label": "references"
+    },
+    {
+      "source": "capstone/01-building-a-rag-pipeline",
+      "target": "agents-production/02-evaluation",
+      "label": "references"
+    },
+    {
+      "source": "capstone/01-building-a-rag-pipeline",
+      "target": "agents-production/03-system-design-for-ai",
+      "label": "references"
+    },
+    {
+      "source": "capstone/01-building-a-rag-pipeline",
+      "target": "system-design/01-intro-to-system-design",
+      "label": "references"
+    },
+    {
+      "source": "capstone/01-building-a-rag-pipeline",
+      "target": "system-design/05-interview-system-design-guide",
+      "label": "references"
+    },
+    {
+      "source": "capstone/02-building-an-agent-platform",
+      "target": "agents-production/01-agents",
+      "label": "references"
+    },
+    {
+      "source": "capstone/02-building-an-agent-platform",
+      "target": "agents-production/03-system-design-for-ai",
+      "label": "references"
+    },
+    {
+      "source": "capstone/02-building-an-agent-platform",
+      "target": "software-engineering/01-api-design-rest-grpc",
+      "label": "references"
+    },
+    {
+      "source": "capstone/02-building-an-agent-platform",
+      "target": "system-design/01-intro-to-system-design",
+      "label": "references"
+    },
+    {
+      "source": "capstone/02-building-an-agent-platform",
+      "target": "system-design/05-interview-system-design-guide",
+      "label": "references"
+    },
+    {
+      "source": "capstone/03-ai-interview-masterclass",
+      "target": "agents-production/01-agents",
+      "label": "references"
+    },
+    {
+      "source": "capstone/03-ai-interview-masterclass",
+      "target": "agents-production/03-system-design-for-ai",
+      "label": "references"
+    },
+    {
+      "source": "capstone/03-ai-interview-masterclass",
+      "target": "foundations/04-backpropagation",
+      "label": "references"
+    },
+    {
+      "source": "capstone/03-ai-interview-masterclass",
+      "target": "foundations/06-weight-init-and-normalization",
+      "label": "references"
+    },
+    {
+      "source": "capstone/03-ai-interview-masterclass",
+      "target": "statistics-experimentation/02-ab-testing",
+      "label": "references"
+    },
+    {
+      "source": "capstone/03-ai-interview-masterclass",
+      "target": "system-design/01-intro-to-system-design",
+      "label": "references"
+    },
+    {
+      "source": "capstone/03-ai-interview-masterclass",
+      "target": "system-design/05-interview-system-design-guide",
+      "label": "references"
+    },
+    {
+      "source": "capstone/04-behavioral-interviews",
+      "target": "agents-production/03-system-design-for-ai",
+      "label": "references"
+    },
+    {
+      "source": "capstone/04-behavioral-interviews",
+      "target": "system-design/01-intro-to-system-design",
+      "label": "references"
+    },
+    {
+      "source": "capstone/04-behavioral-interviews",
+      "target": "system-design/05-interview-system-design-guide",
+      "label": "references"
+    },
+    {
+      "source": "capstone/05-ml-coding-and-interview-math",
+      "target": "agents-production/03-system-design-for-ai",
+      "label": "references"
+    },
+    {
+      "source": "capstone/05-ml-coding-and-interview-math",
+      "target": "classic-ml/02-regression",
+      "label": "references"
+    },
+    {
+      "source": "capstone/05-ml-coding-and-interview-math",
+      "target": "classic-ml/05-clustering",
+      "label": "references"
+    },
+    {
+      "source": "capstone/05-ml-coding-and-interview-math",
+      "target": "system-design/01-intro-to-system-design",
+      "label": "references"
+    },
+    {
+      "source": "capstone/05-ml-coding-and-interview-math",
+      "target": "system-design/05-interview-system-design-guide",
+      "label": "references"
+    },
+    {
+      "source": "classic-ml/01-intro-to-ml",
+      "target": "agents-production/02-evaluation",
+      "label": "references"
+    },
+    {
+      "source": "classic-ml/05-clustering",
+      "target": "agents-production/02-evaluation",
+      "label": "references"
+    },
+    {
+      "source": "classic-ml/06-dimensionality-reduction",
+      "target": "agents-production/02-evaluation",
+      "label": "references"
+    },
+    {
+      "source": "classic-ml/07-ml-evaluation",
+      "target": "agents-production/02-evaluation",
+      "label": "references"
+    },
+    {
+      "source": "cloud-mlops/01-cloud-platforms-overview",
+      "target": "agents-production/01-agents",
+      "label": "references"
+    },
+    {
+      "source": "cloud-mlops/02-ml-pipelines",
+      "target": "agents-production/02-evaluation",
+      "label": "references"
+    },
+    {
+      "source": "cloud-mlops/03-model-deployment",
+      "target": "agents-production/02-evaluation",
+      "label": "references"
+    },
+    {
+      "source": "cloud-mlops/03-model-deployment",
+      "target": "statistics-experimentation/02-ab-testing",
+      "label": "references"
+    },
+    {
+      "source": "cloud-mlops/05-docker-and-k8s-for-ml",
+      "target": "frameworks/01-agent-sdks-overview",
+      "label": "references"
+    },
+    {
+      "source": "cloud-mlops/07-cicd-for-ml",
+      "target": "classic-ml/02-regression",
+      "label": "references"
+    },
+    {
+      "source": "cloud-mlops/08-distributed-training",
+      "target": "statistics-experimentation/06-causal-inference",
+      "label": "references"
+    },
+    {
+      "source": "data-engineering/02-spark-and-pyspark",
+      "target": "agents-production/02-evaluation",
+      "label": "references"
+    },
+    {
+      "source": "data-engineering/04-airflow-and-orchestration",
+      "target": "agents-production/02-evaluation",
+      "label": "references"
+    },
+    {
+      "source": "data-engineering/04-airflow-and-orchestration",
+      "target": "cloud-mlops/02-ml-pipelines",
+      "label": "references"
+    },
+    {
+      "source": "data-engineering/04-airflow-and-orchestration",
+      "target": "cloud-mlops/06-experiment-tracking",
+      "label": "references"
+    },
+    {
+      "source": "data-engineering/05-data-warehousing-and-lakehouses",
+      "target": "cloud-mlops/02-ml-pipelines",
+      "label": "references"
+    },
+    {
+      "source": "data-engineering/06-data-quality-and-lineage",
+      "target": "cloud-mlops/02-ml-pipelines",
+      "label": "references"
+    },
+    {
+      "source": "foundations/02-from-neuron-to-network",
+      "target": "classic-ml/02-regression",
+      "label": "references"
+    },
+    {
+      "source": "foundations/03-how-networks-learn",
+      "target": "classic-ml/02-regression",
+      "label": "references"
+    },
+    {
+      "source": "foundations/05-training-in-practice",
+      "target": "modern-architecture/01-representing-meaning",
+      "label": "references"
+    },
+    {
+      "source": "frameworks/01-agent-sdks-overview",
+      "target": "agents-production/01-agents",
+      "label": "references"
+    },
+    {
+      "source": "frameworks/02-langchain-deep-dive",
+      "target": "agents-production/01-agents",
+      "label": "references"
+    },
+    {
+      "source": "frameworks/03-langgraph-and-graph-agents",
+      "target": "agents-production/01-agents",
+      "label": "references"
+    },
+    {
+      "source": "frameworks/04-llamaindex",
+      "target": "agents-production/01-agents",
+      "label": "references"
+    },
+    {
+      "source": "frameworks/04-llamaindex",
+      "target": "llms/03-rag",
+      "label": "references"
+    },
+    {
+      "source": "frameworks/05-dspy",
+      "target": "model-optimization/01-quantization",
+      "label": "references"
+    },
+    {
+      "source": "frameworks/06-huggingface-ecosystem",
+      "target": "advanced-dl/01-reinforcement-learning",
+      "label": "references"
+    },
+    {
+      "source": "frameworks/06-huggingface-ecosystem",
+      "target": "cloud-mlops/08-distributed-training",
+      "label": "references"
+    },
+    {
+      "source": "frameworks/06-huggingface-ecosystem",
+      "target": "modern-architecture/03-the-transformer",
+      "label": "references"
+    },
+    {
+      "source": "frameworks/07-pytorch-internals",
+      "target": "cloud-mlops/08-distributed-training",
+      "label": "references"
+    },
+    {
+      "source": "frameworks/08-vllm-and-serving",
+      "target": "llms/01-how-llms-are-built",
+      "label": "references"
+    },
+    {
+      "source": "frameworks/08-vllm-and-serving",
+      "target": "model-optimization/01-quantization",
+      "label": "references"
+    },
+    {
+      "source": "langchain/01-welcome-to-langchain",
+      "target": "agents-production/01-agents",
+      "label": "references"
+    },
+    {
+      "source": "langchain/01-welcome-to-langchain",
+      "target": "foundations/01-the-neuron",
+      "label": "references"
+    },
+    {
+      "source": "langchain/01-welcome-to-langchain",
+      "target": "llms/03-rag",
+      "label": "references"
+    },
+    {
+      "source": "langchain/01-welcome-to-langchain",
+      "target": "llms/06-structured-output",
+      "label": "references"
+    },
+    {
+      "source": "llms/01-how-llms-are-built",
+      "target": "data-engineering/06-data-quality-and-lineage",
+      "label": "references"
+    },
+    {
+      "source": "llms/01-how-llms-are-built",
+      "target": "modern-architecture/03-the-transformer",
+      "label": "references"
+    },
+    {
+      "source": "llms/01-how-llms-are-built",
+      "target": "safety-alignment/01-reward-hacking",
+      "label": "references"
+    },
+    {
+      "source": "llms/02-using-llms",
+      "target": "modern-architecture/03-the-transformer",
+      "label": "references"
+    },
+    {
+      "source": "llms/03-rag",
+      "target": "agents-production/01-agents",
+      "label": "references"
+    },
+    {
+      "source": "llms/04-lora-fine-tuning",
+      "target": "model-optimization/01-quantization",
+      "label": "references"
+    },
+    {
+      "source": "llms/06-structured-output",
+      "target": "agents-production/01-agents",
+      "label": "references"
+    },
+    {
+      "source": "llms/07-rlhf-dpo-alignment",
+      "target": "advanced-dl/01-reinforcement-learning",
+      "label": "references"
+    },
+    {
+      "source": "llms/07-rlhf-dpo-alignment",
+      "target": "modern-architecture/07-attention-variants",
+      "label": "references"
+    },
+    {
+      "source": "llms/07-rlhf-dpo-alignment",
+      "target": "safety-alignment/01-reward-hacking",
+      "label": "references"
+    },
+    {
+      "source": "mechanistic-interpretability/01-superposition-and-features",
+      "target": "classic-ml/01-intro-to-ml",
+      "label": "references"
+    },
+    {
+      "source": "mechanistic-interpretability/01-superposition-and-features",
+      "target": "modern-architecture/02-why-we-needed-the-transformer",
+      "label": "references"
+    },
+    {
+      "source": "mechanistic-interpretability/01-superposition-and-features",
+      "target": "modern-architecture/06-mixture-of-experts",
+      "label": "references"
+    },
+    {
+      "source": "mechanistic-interpretability/04-grokking-and-emergence",
+      "target": "agents-production/02-evaluation",
+      "label": "references"
+    },
+    {
+      "source": "mechanistic-interpretability/04-grokking-and-emergence",
+      "target": "safety-alignment/01-reward-hacking",
+      "label": "references"
+    },
+    {
+      "source": "modern-architecture/01-representing-meaning",
+      "target": "foundations/04-backpropagation",
+      "label": "references"
+    },
+    {
+      "source": "modern-architecture/01-representing-meaning",
+      "target": "llms/01-how-llms-are-built",
+      "label": "references"
+    },
+    {
+      "source": "modern-architecture/02-why-we-needed-the-transformer",
+      "target": "foundations/04-backpropagation",
+      "label": "references"
+    },
+    {
+      "source": "modern-architecture/04-kv-cache-and-inference",
+      "target": "model-optimization/01-quantization",
+      "label": "references"
+    },
+    {
+      "source": "modern-architecture/04-kv-cache-and-inference",
+      "target": "model-optimization/04-inference-optimization",
+      "label": "references"
+    },
+    {
+      "source": "modern-architecture/08-gpu-infrastructure",
+      "target": "cloud-mlops/08-distributed-training",
+      "label": "references"
+    },
+    {
+      "source": "modern-architecture/08-gpu-infrastructure",
+      "target": "model-optimization/01-quantization",
+      "label": "references"
+    },
+    {
+      "source": "modern-architecture/09-beyond-transformers",
+      "target": "safety-alignment/01-reward-hacking",
+      "label": "references"
+    },
+    {
+      "source": "safety-alignment/01-reward-hacking",
+      "target": "agents-production/02-evaluation",
+      "label": "references"
+    },
+    {
+      "source": "safety-alignment/02-mesa-optimization",
+      "target": "agents-production/02-evaluation",
+      "label": "references"
+    },
+    {
+      "source": "software-engineering/01-api-design-rest-grpc",
+      "target": "agents-production/02-evaluation",
+      "label": "references"
+    },
+    {
+      "source": "software-engineering/01-api-design-rest-grpc",
+      "target": "agents-production/03-system-design-for-ai",
+      "label": "references"
+    },
+    {
+      "source": "software-engineering/01-api-design-rest-grpc",
+      "target": "system-design/01-intro-to-system-design",
+      "label": "references"
+    },
+    {
+      "source": "software-engineering/01-api-design-rest-grpc",
+      "target": "system-design/05-interview-system-design-guide",
+      "label": "references"
+    },
+    {
+      "source": "software-engineering/02-system-design-general",
+      "target": "agents-production/03-system-design-for-ai",
+      "label": "references"
+    },
+    {
+      "source": "software-engineering/02-system-design-general",
+      "target": "cloud-mlops/02-ml-pipelines",
+      "label": "references"
+    },
+    {
+      "source": "software-engineering/02-system-design-general",
+      "target": "data-engineering/01-sql-for-data-science",
+      "label": "references"
+    },
+    {
+      "source": "software-engineering/02-system-design-general",
+      "target": "system-design/01-intro-to-system-design",
+      "label": "references"
+    },
+    {
+      "source": "software-engineering/02-system-design-general",
+      "target": "system-design/05-interview-system-design-guide",
+      "label": "references"
+    },
+    {
+      "source": "software-engineering/03-testing-strategies-for-ml",
+      "target": "agents-production/02-evaluation",
+      "label": "references"
+    },
+    {
+      "source": "software-engineering/03-testing-strategies-for-ml",
+      "target": "agents-production/03-system-design-for-ai",
+      "label": "references"
+    },
+    {
+      "source": "software-engineering/03-testing-strategies-for-ml",
+      "target": "classic-ml/02-regression",
+      "label": "references"
+    },
+    {
+      "source": "software-engineering/03-testing-strategies-for-ml",
+      "target": "system-design/01-intro-to-system-design",
+      "label": "references"
+    },
+    {
+      "source": "software-engineering/03-testing-strategies-for-ml",
+      "target": "system-design/05-interview-system-design-guide",
+      "label": "references"
+    },
+    {
+      "source": "software-engineering/04-design-patterns-for-ai",
+      "target": "cloud-mlops/04-ml-monitoring",
+      "label": "references"
+    },
+    {
+      "source": "software-engineering/06-code-review-and-engineering-excellence",
+      "target": "classic-ml/02-regression",
+      "label": "references"
+    },
+    {
+      "source": "software-engineering/06-code-review-and-engineering-excellence",
+      "target": "llms/05-prompt-injection-and-security",
+      "label": "references"
+    },
+    {
+      "source": "statistics-experimentation/05-experimental-design",
+      "target": "advanced-dl/01-reinforcement-learning",
+      "label": "references"
+    },
+    {
+      "source": "statistics-experimentation/06-causal-inference",
+      "target": "agents-production/02-evaluation",
+      "label": "references"
+    },
+    {
+      "source": "system-design/01-intro-to-system-design",
+      "target": "llms/01-how-llms-are-built",
+      "label": "references"
+    },
+    {
+      "source": "system-design/02-hld-for-ai-applications",
+      "target": "agents-production/01-agents",
+      "label": "references"
+    },
+    {
+      "source": "system-design/02-hld-for-ai-applications",
+      "target": "agents-production/03-system-design-for-ai",
+      "label": "references"
+    },
+    {
+      "source": "system-design/02-hld-for-ai-applications",
+      "target": "software-engineering/04-design-patterns-for-ai",
+      "label": "references"
+    },
+    {
+      "source": "system-design/03-ai-infrastructure-deep-dive",
+      "target": "agents-production/03-system-design-for-ai",
+      "label": "references"
+    },
+    {
+      "source": "system-design/03-ai-infrastructure-deep-dive",
+      "target": "cloud-mlops/03-model-deployment",
+      "label": "references"
+    },
+    {
+      "source": "system-design/03-ai-infrastructure-deep-dive",
+      "target": "model-optimization/01-quantization",
+      "label": "references"
+    },
+    {
+      "source": "system-design/04-designing-data-pipelines",
+      "target": "agents-production/03-system-design-for-ai",
+      "label": "references"
+    },
+    {
+      "source": "system-design/04-designing-data-pipelines",
+      "target": "classic-ml/02-regression",
+      "label": "references"
+    },
+    {
+      "source": "system-design/05-interview-system-design-guide",
+      "target": "agents-production/01-agents",
+      "label": "references"
+    },
+    {
+      "source": "system-design/05-interview-system-design-guide",
+      "target": "software-engineering/04-design-patterns-for-ai",
+      "label": "references"
+    },
+    {
+      "source": "system-design/05-interview-system-design-guide",
+      "target": "software-engineering/06-code-review-and-engineering-excellence",
+      "label": "references"
+    }
+  ]
+}
