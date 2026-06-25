@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>LLMs 11: LLM Evaluation Benchmarks</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{font-family:'IBM Plex Mono',monospace;background:var(--code-bg);padding:0.8rem 1rem;border-radius:6px;margin:1rem 0;text-align:center;font-size:0.95rem;}</style>
+</head>
+<body>
+<h1>LLM Evaluation Benchmarks</h1>
+<p><strong>LLMs 11</strong> — How we measure LLM performance: the key benchmarks, their flaws, and why "benchmark saturation" is creating an evaluation crisis.</p>
+<div class="note"><strong>Why this matters:</strong> Benchmarks drive the entire LLM industry — they determine which models get funded, published, and deployed. Understanding their limitations is essential for making sound technical decisions.</div>
+
+<h2>Knowledge Benchmarks</h2>
+<p><strong>MMLU</strong> (Massive Multitask Language Understanding): 57 subjects spanning STEM, humanities, and social sciences. The de facto standard for general knowledge. A model scoring 90%+ on MMLU is considered to have "expert-level" knowledge breadth. Problem: many MMLU questions have leaked into training data.</p>
+
+<h2>Reasoning Benchmarks</h2>
+<ul>
+  <li><strong>GSM8K:</strong> Grade school math — 8,500 word problems requiring 2-8 step solutions. Tests basic arithmetic reasoning.</li>
+  <li><strong>MATH:</strong> Competition-level mathematics (AMC, AIME). Much harder than GSM8K — requires symbolic reasoning, not just arithmetic.</li>
+</ul>
+
+<h2>Coding Benchmarks</h2>
+<ul>
+  <li><strong>HumanEval:</strong> 164 hand-written programming problems. Measured by pass@k — the probability that at least one of k generated samples passes all test cases.</li>
+  <li><strong>MBPP:</strong> Mostly Basic Python Programming — 1,000 crowd-sourced Python problems with test cases.</li>
+</ul>
+
+<h2>Chat Quality Benchmarks</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Benchmark</th><th style="padding:0.4rem;text-align:left;">Method</th><th style="padding:0.4rem;text-align:left;">Key Limitation</th></tr>
+  <tr><td><strong>MT-Bench</strong></td><td>LLM-as-judge (GPT-4 scores)</td><td>Position bias, verbosity bias</td></tr>
+  <tr><td><strong>AlpacaEval</strong></td><td>LLM compares to reference model</td><td>Length bias — longer = higher score</td></tr>
+  <tr><td><strong>Chatbot Arena</strong></td><td>Human Elo ratings from blind pairwise comparisons</td><td>Slow, expensive, non-reproducible</td></tr>
+</table>
+
+<h2>Comprehensive Benchmarks</h2>
+<p><strong>HELM</strong> (Holistic Evaluation of Language Models): evaluates across 7 metrics (accuracy, calibration, robustness, fairness, bias, toxicity, efficiency) and 42 scenarios. <strong>BIG-bench:</strong> 200+ diverse tasks from the community — the most comprehensive evaluation suite, designed to be beyond the reach of current models.</p>
+
+<h2>Open vs Closed Model Evaluation</h2>
+<p>Closed model evaluations rely on API access — you can only evaluate what the provider exposes. You cannot inspect training data for contamination, cannot verify the model wasn't fine-tuned on benchmark-like data, and cannot control temperature/sampling parameters. Open model evaluations are fully reproducible — you can audit training data, verify no contamination, and control every inference parameter. This asymmetry makes closed model benchmark claims inherently less trustworthy, even when they score higher.</p>
+
+<h2>Contamination &amp; LLM-as-Judge Problems</h2>
+<p><strong>Contamination:</strong> Benchmark data leaking into training sets — the model isn't reasoning, it's recalling. Detected via n-gram overlap and canary strings, but hard to prove definitively. <strong>LLM-as-judge biases:</strong> position bias (preferring answer A over B), verbosity bias (longer = better), self-enhancement bias (preferring its own outputs). The gap between benchmark scores and real-world performance grows as models overfit to benchmarks.</p>
+
+<h2>The Gap Between Benchmarks and Reality</h2>
+<p>Models optimized for benchmarks develop "benchmark awareness" — they perform well on test sets but fail on real-world tasks that are superficially different but require the same underlying capability. Examples: models scoring 90% on MMLU medicine still fail clinical diagnosis tasks; GSM8K 95% accuracy doesn't translate to reliable real-world math. This gap exists because benchmarks are static, narrow, and well-studied — models can overfit to their specific distribution through data contamination or targeted fine-tuning. The antidote: evaluate on held-out, private, or dynamically generated test sets that can't be gamed.</p>
+
+<h2>Red-Teaming as Evaluation</h2>
+<p>Traditional benchmarks test capability; red-teaming tests safety. A model that scores 95% on MMLU but provides instructions for synthesizing bioweapons when prompted creatively is a failed product. Red-teaming systematically probes for: harmful content generation, jailbreak susceptibility, bias and stereotype reinforcement, privacy leakage, and overreliance risks (model presenting confidently wrong information). The challenge: red-teaming is inherently adversarial — it's a cat-and-mouse game where new attack vectors constantly emerge. Modern evaluation frameworks combine benchmarks for capability assessment with red-teaming for safety assessment — both are necessary, neither is sufficient alone.</p>
+
+<h2>Long-Context and Multilingual Evaluation</h2>
+<p>New evaluation frontiers that existing benchmarks don't adequately cover:</p>
+<ul>
+  <li><strong>Needle-in-a-Haystack:</strong> Place a random fact deep in a long document and test if the model can retrieve it. Tests long-context retrieval quality — many models with 128K context windows score well on short benchmarks but collapse to near-random on Needle-in-Haystack beyond 32K tokens.</li>
+  <li><strong>Multilingual MMLU:</strong> Translating MMLU into 14 languages reveals that most models are dramatically worse in non-English languages — a 90% English MMLU score can drop to 60% in Hindi or Swahili.</li>
+  <li><strong>BELEBELE:</strong> A multilingual reading comprehension benchmark across 122 languages that specifically tests whether improvements in English transfer to other languages — most don't.</li>
+</ul>
+<p>The broader issue: our evaluation ecosystem is centered on English and short-context tasks, creating blind spots for real-world deployment scenarios where users speak diverse languages and need long-document understanding.</p>
+
+<h2>Agentic Evaluation Benchmarks</h2>
+<p>As models become more agentic (using tools, browsing the web, executing code), traditional static benchmarks become insufficient. New evaluation paradigms: SWE-bench (can the model fix real GitHub issues? Tests model on actual bug reports with repository context), WebArena (can the model navigate websites to complete tasks like shopping or booking?), and GAIA (questions requiring multi-step information gathering across diverse sources). These benchmarks test not just knowledge or reasoning but <strong>agency</strong> — the ability to decompose a goal into sub-tasks, use tools correctly, and persist through failures. The evaluation challenge: agentic behavior is inherently stochastic and path-dependent. Pass@k metrics from code generation don't capture whether the agent is reliable — 90% pass@100 means the agent gets it right once in 100 tries, which is useless for production. New metrics like "reliability score" (what percentage of tasks succeed on the first attempt?) are needed.</p>
+
+<h2>Evaluation-Driven Development for LLM Products</h2>
+<p>Building with LLMs requires a new development paradigm: evaluation-driven development. Instead of unit tests for deterministic functions, you maintain a curated eval set of input-output pairs, grade model outputs on a rubric, and use the eval score as your "tests pass/fail" signal. Key practices: maintain a <strong>golden eval set</strong> of 100-500 diverse examples covering your use case, update it whenever you discover a new failure mode (regression testing for LLMs), run evals before every model or prompt change, and track eval scores over time in a dashboard. The eval set is your specification — it defines what "good" means for your product. Without it, every prompt or model change is a blind gamble. The eval set is often more valuable than the model choice itself — a mid-tier model with excellent evals outperforms a frontier model deployed without systematic evaluation.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Should you trust benchmark rankings when choosing an LLM for production?"<br>
+<strong>A:</strong> Benchmarks are a starting point, not the final answer. Use them to shortlist models (if a model scores 50% on MMLU while others score 85%, skip it), but always validate on your own data. Build a domain-specific eval set from real user interactions and evaluate each candidate model on it. Benchmark rankings correlate with real-world performance at a coarse level but break down at fine granularity — the difference between #3 and #5 on a leaderboard is often noise, not a meaningful quality difference. Also consider non-benchmark factors: API reliability, latency, cost, safety guardrails, and data privacy terms. The "best" model on benchmarks might be unusable because it costs 3x more or violates your data residency requirements.</p>
+<p><strong>Q:</strong> "How do you detect and mitigate benchmark contamination in your evaluation?"<br>
+<strong>A:</strong> Detection: n-gram overlap between training data and test examples, canary strings embedded in benchmarks that shouldn't appear in training data, and the "memorization test" — remove the question's context and see if the model still answers correctly (suggesting memorization). Mitigation: use private, held-out eval sets not published online; dynamically generate test examples from templates; and periodically rotate eval sets. For production, the safest approach is to collect your own eval data that has never been publicly available, eliminating contamination risk entirely. If a model's benchmark scores can't be replicated on your private eval set, contamination is likely.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is a major known bias in LLM-as-judge evaluation systems like MT-Bench and AlpacaEval?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="speed" onclick="checkEval('speed')"> They are too slow to evaluate</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="verbosity" onclick="checkEval('verbosity')"> Verbosity bias — longer responses systematically receive higher scores, and position bias — the first/last answer shown is preferred</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="cost" onclick="checkEval('cost')"> They are too expensive</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="language" onclick="checkEval('language')"> They only work in English</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2009.03300">MMLU Paper</a></li>
+  <li><a href="https://arxiv.org/abs/2306.05685">Chatbot Arena &amp; MT-Bench</a></li>
+  <li><a href="https://arxiv.org/abs/2211.09110">HELM — Holistic Evaluation of Language Models</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="12-data-pipeline-tokenizer.html">Data Pipeline &amp; Tokenizers</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="10-advanced-prompting.html">Previous: Advanced Prompting</a></p>
+</div>
+<script>
+function checkEval(v){const fb=document.getElementById('q1-fb');if(v==='verbosity'){fb.className='quiz-feedback correct';fb.textContent='Correct! LLM-as-judge systems have well-documented biases: verbosity bias (longer responses score higher regardless of quality), position bias (the order answers appear in affects scoring), and self-enhancement bias (models prefer outputs from their own family). These make LLM-judged benchmarks less reliable than human evaluation.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The well-known biases in LLM-as-judge include verbosity bias (longer responses get higher scores), position bias (answer order matters), and self-enhancement bias. These can make benchmark results misleading.';}
+}
+</script>
+</body></html>

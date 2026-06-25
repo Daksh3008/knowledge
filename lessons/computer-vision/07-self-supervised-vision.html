@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Computer Vision 7: Self-Supervised Vision</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Self-Supervised Vision</h1>
+<p><strong>Computer Vision 7</strong> — Learning visual representations without labels: SimCLR, MoCo, MAE, DINO.</p>
+<div class="note"><strong>You'll get:</strong> How contrastive learning (SimCLR, MoCo) and masked modeling (MAE) let models learn visual features without any human labels. Why self-supervised pre-training is now competitive with — and sometimes beats — supervised ImageNet pre-training.</div>
+
+<h2>Why Self-Supervised Learning?</h2>
+<p>Labeling ImageNet took ~25,000 human-hours. Scaling to billions of images is impossible. Self-supervised learning (SSL) creates a "pretext task" from the data itself — no labels needed — and learns representations that transfer to downstream tasks (classification, detection, segmentation) with minimal labeled data.</p>
+
+<h2>Contrastive Learning: SimCLR (2020)</h2>
+<p>The core idea: different views (augmentations) of the same image should have similar representations. Different images should have different representations.</p>
+<ul>
+  <li><strong>Pipeline:</strong> Take image x → apply two random augmentations (crop, color jitter, blur, flip) → get views x̃ᵢ and x̃ⱼ → encode with shared network f → project with small MLP head g → maximize cosine similarity between g(f(x̃ᵢ)) and g(f(x̃ⱼ)) while minimizing similarity with all other images in the batch.</li>
+  <li><strong>NT-Xent loss (normalized temperature-scaled cross-entropy):</strong> The key loss function. Within a batch of N images (2N augmented views), treat matching views as positives and all other 2(N-1) views as negatives.</li>
+  <li><strong>Critical ingredients:</strong> Large batch size (4096+), strong data augmentation (color jitter is crucial — without it, the network cheats by matching color histograms), and the projection head g (which is discarded after pre-training — the representation f(x) is what you keep).</li>
+</ul>
+<p><strong>Result:</strong> SimCLR with a ResNet-50 achieved 76.5% top-1 on ImageNet with linear evaluation, matching supervised ResNet-50 at the time.</p>
+
+<h2>MoCo — Momentum Contrast (2020)</h2>
+<p>MoCo solves SimCLR's reliance on huge batch sizes by using a <strong>dynamic dictionary with a momentum encoder</strong>.</p>
+<ul>
+  <li><strong>Query encoder:</strong> Regular encoder, updated by backprop. Encodes one view of the image (query).</li>
+  <li><strong>Key encoder:</strong> Momentum-updated copy of the query encoder: θₖ ← m·θₖ + (1-m)·θ_q. Encodes the other view (positive key) and all negative samples stored in a queue. The momentum update ensures key representations stay consistent despite slow drift.</li>
+  <li><strong>Queue:</strong> Stores the K most recent key representations as negatives. This decouples dictionary size from batch size — you can have 65K negatives with batch size 256.</li>
+</ul>
+<p><strong>MoCo v2:</strong> Adopted SimCLR's stronger augmentations and projection head, further closing the gap with supervised pre-training.</p>
+
+<h2>BYOL (2020) — No Negative Samples</h2>
+<p>BYOL (Bootstrap Your Own Latent) showed that you don't even need negative samples. It uses two asymmetric networks — online and target (momentum) — and tries to predict one view from the other. Without negatives, the network could collapse to a constant representation, but the asymmetry (momentum target + extra predictor MLP on the online branch) prevents collapse. This was a surprising result: contrastive learning doesn't require contrast.</p>
+
+<h2>Masked Autoencoders — MAE (2021)</h2>
+<p>MAE brings the "BERT for images" paradigm: mask random patches (e.g. 75% of them) and train the model to reconstruct the missing pixels.</p>
+<ul>
+  <li><strong>Encoder:</strong> ViT applied only to <strong>visible</strong> patches (25% of image). This is computationally efficient — the encoder sees much less data.</li>
+  <li><strong>Decoder:</strong> Lightweight transformer that takes encoded visible patches + learnable mask tokens for missing positions → reconstructs pixels. The decoder is discarded after pre-training.</li>
+  <li><strong>High masking ratio is essential:</strong> At 75% masking, the model must learn high-level semantics — it can't just interpolate from neighbors. At 50% or less, the task is too easy and learned representations are weak.</li>
+  <li><strong>Result:</strong> MAE with ViT-Huge achieves 87.8% top-1 on ImageNet fine-tuning, surpassing supervised pre-training.</li>
+</ul>
+
+<h2>DINO (2021) — Self-Distillation for ViTs</h2>
+<p>DINO (self-<strong>DI</strong>stillation with <strong>NO</strong> labels) uses a student-teacher framework where both are ViTs. The teacher is a momentum-updated copy of the student. The student predicts the teacher's output on different augmented views (a form of knowledge distillation without labels).</p>
+<p><strong>Key result:</strong> DINO-trained ViTs produce attention maps that segment objects automatically — without ever seeing a segmentation label. The [CLS] token's attention naturally focuses on foreground objects, making DINO features excellent for unsupervised object discovery and segmentation.</p>
+
+<h2>Linear Probing vs Fine-Tuning</h2>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Evaluation Protocol</th><th style="padding:0.4rem; text-align:left;">What It Measures</th><th style="padding:0.4rem; text-align:left;">How</th></tr>
+  <tr><td><strong>Linear probing</strong></td><td>Feature quality: are the learned representations linearly separable?</td><td>Freeze the pre-trained backbone. Train only a linear classifier on top. Quick, fair comparison of representations.</td></tr>
+  <tr><td><strong>Fine-tuning</strong></td><td>Transferability: can the entire model adapt to a new task?</td><td>Unfreeze the backbone (or parts of it). Train end-to-end on the downstream dataset. Higher ceiling, more compute, risks overfitting on small data.</td></tr>
+</table>
+<p>SSL methods now match supervised pre-training on both protocols. MAE and DINO even exceed supervised pre-training when fine-tuned — the representations learned without labels generalize better.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How does SimCLR prevent the representation from collapsing to a constant?"<br>
+<strong>A:</strong> The contrastive loss has both positive pairs (different views of the same image — pulled together) and negative pairs (views of different images — pushed apart). Without negatives, the network could output the same vector for everything and achieve perfect alignment. The negatives force the representation to spread out across the embedding space, making different images distinguishable. The temperature parameter controls concentration: low temperature = hard contrast, high temperature = softer.</p>
+<p><strong>Q:</strong> "Why does MAE use such a high masking ratio (75%) compared to BERT (15%)?"<br>
+<strong>A:</strong> Images have heavy spatial redundancy — neighboring pixels are highly correlated. At 15% masking, the model can trivially interpolate from nearby visible patches to fill in gaps, learning only low-level texture interpolation, not semantics. At 75%, most neighbors are also masked, forcing the model to understand what object is present and how it's structured — this is the high-level semantic understanding you want for transfer learning. Text is less spatially redundant, so BERT needs lower masking.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why does BYOL not collapse to a constant representation despite having no negative samples?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="checkSsl()"> It uses a very small learning rate</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="checkSsl()"> It uses batch normalization which implicitly creates negative pairs</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="c" onclick="checkSsl()"> The asymmetry between the online and target networks (momentum encoder + extra predictor MLP on the online branch) prevents collapse — the target is a moving average, not a direct copy, so the trivial solution (output constant) isn't a fixed point of the dynamics</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="d" onclick="checkSsl()"> It uses a larger batch size that naturally decorrelates outputs</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2002.05709">SimCLR (Chen et al., 2020)</a></li>
+  <li><a href="https://arxiv.org/abs/1911.05722">MoCo (He et al., 2020)</a></li>
+  <li><a href="https://arxiv.org/abs/2111.06377">MAE (He et al., 2021)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="../audio-speech/01-audio-speech.html">Audio &amp; Speech</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="06-vision-transformer.html">Previous: Vision Transformer</a></p>
+</div>
+
+<script>
+function checkSsl() {
+  const fb = document.getElementById('q1-fb');
+  const v = document.querySelector('input[name="q1"]:checked').value;
+  if (v === 'c') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! The key is the architectural asymmetry: the target network is updated via slow momentum (not gradient descent), and the online network has an extra predictor MLP. The trivial collapsing solution isn\'t a stable fixed point — the target smooths out any collapse attempt, and the predictor can\'t match a constant efficiently. The loss pushes the online network toward non-trivial representations.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The core mechanism is the asymmetric architecture: momentum-updated target network + an additional predictor head on the online branch. This breaks the symmetry that would otherwise allow collapse.'; }
+}
+</script>
+</body>
+</html>

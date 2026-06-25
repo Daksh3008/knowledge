@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Computer Vision 4: Segmentation</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Semantic &amp; Instance Segmentation</h1>
+<p><strong>Computer Vision 4</strong> — U-Net, DeepLab, SAM: pixel-level understanding of images.</p>
+<div class="note"><strong>You'll get:</strong> The difference between semantic, instance, and panoptic segmentation. Why U-Net dominates medical imaging. How DeepLab handles multi-scale context, and how SAM changed segmentation forever in 2023.</div>
+
+<h2>Segmentation Types</h2>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Type</th><th style="padding:0.4rem; text-align:left;">Question Answered</th><th style="padding:0.4rem; text-align:left;">Example</th></tr>
+  <tr><td><strong>Semantic</strong></td><td>What class is each pixel?</td><td>All cars → one "car" mask. All roads → one "road" mask.</td></tr>
+  <tr><td><strong>Instance</strong></td><td>Which instance is each pixel?</td><td>Car-1 → separate mask, Car-2 → separate mask. Only for "thing" classes.</td></tr>
+  <tr><td><strong>Panoptic</strong></td><td>Both: class + instance ID</td><td>Every pixel gets a semantic label. "Stuff" (sky, road) gets one mask. "Things" (cars, people) get instance IDs.</td></tr>
+</table>
+
+<h2>U-Net (2015)</h2>
+<p>Originally designed for biomedical image segmentation. The architecture is a symmetric encoder-decoder:</p>
+<ul>
+  <li><strong>Encoder (contracting path):</strong> Repeated 3×3 conv + ReLU + 2×2 max pool. Captures "what" — high-level semantic features. Spatial resolution halves each block.</li>
+  <li><strong>Decoder (expanding path):</strong> Upsampling + 2×2 conv + concatenation with corresponding encoder feature map (skip connection). Recovers "where" — spatial precision.</li>
+  <li><strong>Skip connections:</strong> The defining feature. Without them, spatial information is lost from downsampling. Skip connections give the decoder direct access to high-resolution features from the encoder.</li>
+</ul>
+<p>U-Net works well with very few training images (ISBI 2012 challenge: 30 images). The symmetry and skip connections make it the most popular architecture in medical imaging — 4500+ citations and counting.</p>
+
+<h2>DeepLab (2014-2018)</h2>
+<p>DeepLab addresses a limitation: standard CNNs lose spatial resolution through pooling/striding, making precise boundaries hard.</p>
+<ul>
+  <li><strong>Atrous (dilated) convolution:</strong> Inserts holes (zeros) between filter weights → larger receptive field without losing resolution. Parameter "rate r=2" means filter elements are 1 pixel apart.</li>
+  <li><strong>Atrous Spatial Pyramid Pooling (ASPP):</strong> Applies atrous conv at multiple rates (r=6, 12, 18) in parallel + global average pooling. Captures multi-scale context — the network sees both fine detail and surrounding context simultaneously.</li>
+  <li><strong>DeepLabV3+:</strong> Added an encoder-decoder structure with depthwise separable convolutions for efficiency. Uses Xception backbone.</li>
+</ul>
+
+<h2>SAM — Segment Anything Model (2023)</h2>
+<p>Meta's SAM is a promptable foundation model for segmentation. You provide a prompt (point, box, mask, or text) and SAM produces a segmentation mask.</p>
+<ul>
+  <li><strong>Architecture:</strong> Heavy image encoder (ViT-based) + lightweight prompt encoder + lightweight mask decoder. The image embedding is computed once and reused for multiple prompts.</li>
+  <li><strong>Training:</strong> Trained on SA-1B: 11M images with 1.1B masks (largest segmentation dataset by far). The "data engine" iteratively improved the model and used it to generate more training data.</li>
+  <li><strong>Zero-shot:</strong> SAM can segment objects it has never seen, from prompts it wasn't trained on. This is the "foundation model" property — it learned a general notion of "objectness."</li>
+</ul>
+
+<h2>Evaluation Metrics</h2>
+<div class="formula-box">IoU = &nbsp; |Prediction &cap; Ground Truth| &nbsp;/&nbsp; |Prediction &cup; Ground Truth|<br>Dice = &nbsp; 2·|Prediction &cap; Ground Truth| &nbsp;/&nbsp; (|Prediction| + |Ground Truth|)</div>
+<p>IoU (Jaccard) and Dice (F1 for pixels) are the standard metrics. Dice is more forgiving — it's the harmonic mean of precision and recall per pixel. Both range 0-1, higher is better. For multi-class, report per-class and mean.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What's the difference between semantic and instance segmentation?"<br>
+<strong>A:</strong> Semantic segmentation labels every pixel with a class but doesn't distinguish between instances — two overlapping cars are one "car" blob. Instance segmentation gives each object its own mask + class label — car-1 and car-2 are separate. Panoptic segmentation unifies both: every pixel gets a semantic label, and "thing" pixels additionally get an instance ID.</p>
+<p><strong>Q:</strong> "Why are skip connections critical in U-Net?"<br>
+<strong>A:</strong> The encoder loses fine spatial information through pooling/striding — by the bottleneck, you know there's a cell nucleus but not exactly where its boundary is. Skip connections give the decoder direct access to high-resolution encoder features, combining the "what" (from deep layers) with the "where" (from shallow layers). Without them, upsampling produces blurry, imprecise boundaries.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What problem does atrous (dilated) convolution solve in segmentation?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="checkSeg()"> It reduces the number of parameters</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="checkSeg()"> It increases the receptive field without losing spatial resolution — pooling/stride expand the receptive field but downsample the feature map, blurring boundaries</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="c" onclick="checkSeg()"> It makes the network deeper without vanishing gradients</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="d" onclick="checkSeg()"> It combines multiple input modalities</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1505.04597">U-Net (Ronneberger et al., 2015)</a></li>
+  <li><a href="https://arxiv.org/abs/1802.02611">DeepLabV3+ (Chen et al., 2018)</a></li>
+  <li><a href="https://arxiv.org/abs/2304.02643">SAM — Segment Anything (Kirillov et al., 2023)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="05-gans.html">GANs &amp; DCGANs</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="03-object-detection.html">Previous: Object Detection</a></p>
+</div>
+
+<script>
+function checkSeg() {
+  const fb = document.getElementById('q1-fb');
+  const v = document.querySelector('input[name="q1"]:checked').value;
+  if (v === 'b') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Atrous conv inserts zeros between filter weights, enlarging the receptive field without increasing parameters or reducing resolution. This is crucial for segmentation where you need both wide context and precise pixel-level boundaries.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The key benefit of dilation is maintaining spatial resolution while increasing receptive field — standard pooling reduces resolution, which hurts dense prediction tasks like segmentation.'; }
+}
+</script>
+</body>
+</html>

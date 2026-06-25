@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classic ML 13: Ensemble Methods</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Ensemble Methods</h1>
+<p><strong>Classic ML 13</strong> — Stacking, blending, and voting: combining different models into one better than any individual.</p>
+<div class="note"><strong>You'll get:</strong> How stacking uses a meta-learner to combine base models, why blending is the simpler cousin, voting strategies (hard vs soft), and when ensembles beat single models.</div>
+
+<h2>The Ensemble Principle</h2>
+<p>Different models make different mistakes. If errors are <strong>uncorrelated</strong>, averaging cancels them out. The crowd is wiser than any individual — if individuals are independent and diverse.</p>
+<p>This works even with weak models: if 1000 classifiers each have 51% accuracy and are independent, majority vote gives >99.9% accuracy (Condorcet's jury theorem). In practice, models aren't fully independent, but diversity still helps.</p>
+
+<h2>Voting — Simple Majority</h2>
+<p><strong>Hard voting:</strong> Each model predicts a class. Majority wins. If 3 models predict [cat, cat, dog] → cat.</p>
+<p><strong>Soft voting:</strong> Average the predicted probabilities. If models predict cat with [0.9, 0.4, 0.3] — average is 0.53. If dog with [0.1, 0.6, 0.7] — average is 0.47. Cat wins. Soft voting uses confidence, usually outperforms hard voting.</p>
+<p><strong>When voting works:</strong> Models are diverse (different architectures / hyperparams) and individually decent (>50%). If one model is much better than others, voting dilutes it.</p>
+
+<h2>Stacking — Learn to Combine</h2>
+<p>Instead of fixed rules (majority, averaging), <strong>train a meta-model to learn how to best combine base model predictions.</strong></p>
+<p><strong>Two levels:</strong></p>
+<ol>
+  <li><strong>Level 0 (base learners):</strong> Train diverse models — e.g., Random Forest, XGBoost, SVM, KNN — on the training data.</li>
+  <li><strong>Level 1 (meta-learner):</strong> Use base model predictions as features. Train a simple model (often logistic regression or a shallow tree) to learn the optimal combination of base models.</li>
+</ol>
+<p><strong>Critical detail:</strong> Don't train the meta-learner on the same data used to train base models — it'll overfit to whatever the base models already learned. Use cross-validation: for each fold, train base models on the training portion, generate out-of-fold predictions, and use those as meta-features.</p>
+<div class="formula-box">Meta-features = [p&#8321;(x), p&#8322;(x), ..., p&#8340;(x)]<br>Final = f&#8346;&#8338;&#8345;&#8322;(meta-features)</div>
+
+<h2>Blending — Stacking's Simpler Cousin</h2>
+<p>Same idea as stacking, but use a simple holdout set instead of cross-validation:</p>
+<ol>
+  <li>Train base models on 80% of training data.</li>
+  <li>Get predictions on the held-out 20%.</li>
+  <li>Train meta-learner on those 20% predictions.</li>
+</ol>
+<p>Simpler to implement than stacking with K-fold CV, but wastes data — meta-learner sees fewer examples. Blending is common in Kaggle competitions as a quick ensemble strategy.</p>
+
+<h2>When Ensembles Beat Single Models</h2>
+<ul>
+  <li><strong>Diverse errors:</strong> If models make uncorrelated mistakes, averaging cancels noise.</li>
+  <li><strong>Different inductive biases:</strong> Tree-based + linear + distance-based = different "views" of data.</li>
+  <li><strong>Competition settings:</strong> Stacking 5-10 diverse models usually gains 0.1-0.5% on leaderboard. Small gain, but winning margin is often that small.</li>
+  <li><strong>Production: not always worth it.</strong> Stacking adds complexity, training time, and serving latency. A well-tuned single model (XGBoost/LightGBM) often gets 99% of the ensemble gain with 10% of the complexity.</li>
+</ul>
+
+<h2>Drawbacks</h2>
+<ul>
+  <li><strong>Interpretability loss:</strong> A stacked ensemble of 10 models is a black box. Hard to explain why a specific prediction was made.</li>
+  <li><strong>Increased latency:</strong> Every model must predict before the meta-learner. 10x inference cost.</li>
+  <li><strong>Diminishing returns:</strong> Adding more models after 5-6 typically yields negligible improvement.</li>
+  <li><strong>Overfitting risk:</strong> Meta-learner can overfit to base model predictions. Cross-validation is essential but computationally expensive.</li>
+</ul>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What's the difference between stacking and blending?"<br>
+<strong>A:</strong> Stacking uses K-fold cross-validation to generate meta-features (no data wasted). Blending uses a single holdout set (simpler, but wastes training data). Stacking is theoretically better; blending is practically easier.</p>
+<p><strong>Q:</strong> "Would you stack 10 identical XGBoost models?"<br>
+<strong>A:</strong> No — they'd make the same mistakes. Ensemble gain comes from model <em>diversity</em>. Stack different architectures (RF + XGBoost + SVM + KNN + MLP). Alternatively, use bagging/boosting designed for homogeneous ensembles.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why does stacking use cross-validation to generate meta-features?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="checkE()"> To speed up meta-learner training</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="checkE()"> To prevent the meta-learner from overfitting to base model training data</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="c" onclick="checkE()"> To generate more training data for the meta-learner</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="d" onclick="checkE()"> To get probability outputs from base models</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://scikit-learn.org/stable/modules/ensemble.html#stacked-generalization">scikit-learn Stacking</a></li>
+  <li><a href="https://mlwave.com/kaggle-ensembling-guide/">Kaggle Ensembling Guide</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="14-apriori.html">Apriori &amp; Association Rules</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="12-adaboost.html">Previous: AdaBoost</a></p>
+</div>
+
+<script>
+function checkE() {
+  const fb = document.getElementById('q1-fb');
+  const v = document.querySelector('input[name="q1"]:checked').value;
+  if (v === 'b') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Without cross-validation, the meta-learner would see base model predictions on the same data they trained on — heavily overfitted. Out-of-fold predictions simulate unseen data.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The main reason is preventing overfitting: base models would have unrealistically good performance on their own training data, misleading the meta-learner.'; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GNN 3: Applications of Graph Neural Networks</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>GNN Applications</h1>
+<p><strong>GNN 3</strong> — Real-world use cases: from drug discovery to fraud detection.</p>
+<div class="note"><strong>You'll get:</strong> How GNNs are deployed at scale — molecular property prediction, social network analysis, recommendation systems, fraud detection, and knowledge graph reasoning.</div>
+
+<h2>Drug Discovery & Molecular Property Prediction</h2>
+<p>Molecules are naturally graphs: atoms = nodes (with features like atomic number, hybridization), bonds = edges (single, double, aromatic). Predicting molecular properties — toxicity, solubility, binding affinity — is a graph-level prediction task.</p>
+<p><strong>How it works:</strong> GNN encodes each molecule → graph-level readout (mean/sum/attention pooling over node embeddings) → MLP predicts property. Training data: databases like QM9 (134k small organic molecules with quantum properties), Tox21 (toxicity), DUD-E (drug-target docking). GNNs significantly outperform fingerprint-based methods (Morgan fingerprints, ECFP) because they learn task-specific molecular representations.</p>
+<p><strong>Key challenge:</strong> 3D geometry matters — bond lengths, angles, torsional strain. 3D GNNs (SchNet, DimeNet, Equivariant GNNs) incorporate spatial coordinates and respect physical symmetries (E(3) equivariance: rotate a molecule, predictions rotate correspondingly).</p>
+
+<h2>Protein Structure & Interaction</h2>
+<p>Proteins fold into 3D shapes — residues (amino acids) as nodes, spatial proximity as edges (or sequence-based edges). GNNs on protein graphs predict: function (Gene Ontology terms), binding sites (where a drug docks), effects of mutations (disease-causing vs benign), and protein-protein interaction (PPI). AlphaFold uses attention (related to GNNs) over the residue-residue distance matrix, but GNNs achieve competitive performance at lower cost for many protein tasks.</p>
+
+<h2>Social Network Analysis</h2>
+<p>Social graphs (Twitter, Facebook, LinkedIn) with millions to billions of nodes. Tasks: <strong>node classification</strong> (predict user interests/demographics from network position), <strong>link prediction</strong> (who will you follow next?), <strong>community detection</strong> (cluster nodes into groups without labels).</p>
+<p>GraphSAGE is the standard here — inductive (new users join daily), scalable via neighbor sampling. Interesting findings: a person's friends' political affiliations predict their own better than their own stated preferences. The network encodes information beyond individual attributes.</p>
+
+<h2>Recommendation: PinSage (Pinterest, 2018)</h2>
+<p>Pinterest's recommendation system represents the platform as a <strong>bipartite graph</strong>: users, pins (items), and engagement edges (save, click). The graph has 3 billion nodes and 18 billion edges — GCN on this directly is impossible.</p>
+<p><strong>PinSage:</strong> GraphSAGE-style GNN with <strong>importance-based random walks</strong> for neighbor sampling. Instead of uniform random sampling, it visits neighbors reachable via high-PageRank paths — the "most relevant" pins for each user. This is a <strong>production GNN at billion-node scale</strong>. Generated embeddings power related-pin recommendations, reducing candidate generation latency by orders of magnitude vs previous systems.</p>
+
+<h2>Fraud Detection</h2>
+<p>Financial transactions form a graph: accounts = nodes, transactions = edges (with amount, timestamp as edge features). Fraudsters create elaborate networks of mule accounts, and individual transactions look normal — but the <strong>graph structure reveals coordination</strong>.</p>
+<p>GNNs detect fraud by aggregating signals from the neighborhood: if all your transaction partners are flagged accounts, your risk score rises. This captures <strong>guilt by association</strong> in a principled way. Unlike feature-based methods (which fraudsters game by manipulating features), graph structure is hard to fake because it requires coordinating many accounts. Anti-money laundering (AML) at scale uses GNN-based anomaly detection on transaction graphs.</p>
+
+<h2>Knowledge Graph Reasoning</h2>
+<p>Knowledge graphs (Freebase, Wikidata) store facts as (subject, relation, object) triples — e.g., (London, capital_of, UK). Tasks: <strong>link prediction</strong> (missing facts: London — born_in → ?) and <strong>entity classification</strong>.</p>
+<p><strong>R-GCN (Relational GCN):</strong> Extends GCN to handle multiple edge types — each relation type has its own weight matrix. Message from neighbor u to v depends on the relation: W<sub>relation</sub> · h<sub>u</sub>. <strong>CompGCN</strong> composes entity + relation embeddings before message passing for richer representations. These models power Google's Knowledge Graph question answering and recommendation diversity.</p>
+
+<h2>GNNs as Encoders in Larger Pipelines</h2>
+<p>GNNs rarely stand alone — they produce <strong>node/graph embeddings</strong> consumed by other models. Example: encode a shopping session graph (items viewed → GNN → session embedding → sequential model → next-item prediction). Or: encode a molecule with GNN, feed embedding to a transformer for reaction prediction. The GNN is the <strong>graph feature extractor</strong> — the CNN equivalent for relational data.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How does PinSage handle a graph with 18 billion edges for training?"<br>
+<strong>A:</strong> Through three techniques: (1) Neighbor sampling — instead of using all neighbors, PinSage randomly samples a fixed number per layer, keeping compute constant per node. (2) Importance-based walks — rather than uniform sampling, it performs short random walks biased toward high-visit-count (PageRank) nodes, capturing the most relevant neighbors. (3) Multi-GPU training with a producer-consumer pipeline — CPUs construct minibatches (graph sampling, feature lookup) while GPUs train in parallel. This CPU-GPU pipeline keeps GPUs saturated without holding the full graph in GPU memory.</p>
+<p><strong>Q:</strong> "Why are GNNs better than feature-based ML for fraud detection?"<br>
+<strong>A:</strong> Fraudsters can manipulate individual features (fake account age, fabricated transaction amounts) but they cannot manipulate graph structure without controlling many accounts. The coordination patterns — dense clusters of accounts with unusual transfer topologies — are structural signals that aggregate fraud labels across the network. Feature-based models treat transactions independently; GNNs share information across connected nodes, propagating fraud signals through the graph.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">In molecular property prediction, what does the "graph-level readout" step do?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="atoms" onclick="checkGNN3('atoms')"> Selects the most important atoms to include in the prediction</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="pool" onclick="checkGNN3('pool')"> Aggregates all node embeddings into a single fixed-size vector (via sum/mean/attention pooling) for the final property predictor</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="bonds" onclick="checkGNN3('bonds')"> Reads out bond-level features to determine molecular connectivity</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="train" onclick="checkGNN3('train')"> Prepares the training data by extracting features from molecular databases</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1806.01973">PinSage Paper (Ying et al., 2018)</a></li>
+  <li><a href="https://arxiv.org/abs/1810.00826">How Powerful Are GNNs? (Xu et al., 2019)</a></li>
+  <li><a href="https://www.youtube.com/playlist?list=PLoROMvodv4rPLKxIpqhjhPgdQy7imNkDn">CS224W Full Course (Stanford)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="../recommendation-systems/01-recommendation-systems.html">Recommendation Systems — Collaborative Filtering</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="02-gnn-variants.html">Previous: GNN Variants</a></p>
+</div>
+
+<script>
+function checkGNN3(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'pool') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! After message passing produces per-node embeddings, the readout function (sum/mean/max pooling or attention) collapses them into a single graph-level vector, which is then fed to an MLP for the final property prediction.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The readout is the step where per-node embeddings are pooled into a single graph-level embedding. This is necessary because different molecules have different numbers of atoms — the readout produces a fixed-size vector for downstream prediction.'; }
+}
+</script>
+</body>
+</html>

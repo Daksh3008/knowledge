@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classic ML 14: Apriori</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Apriori &amp; Association Rules</h1>
+<p><strong>Classic ML 14</strong> — Finding "people who bought X also bought Y" patterns in transaction data.</p>
+<div class="note"><strong>You'll get:</strong> The Apriori algorithm, support/confidence/lift metrics, the anti-monotonicity principle that makes it tractable, and when market basket analysis is useful beyond retail.</div>
+
+<h2>The Problem: Market Basket Analysis</h2>
+<p>Given millions of transactions (each a set of items), find rules like: <em>If {bread, milk} then {eggs}</em>. The naive approach — check all possible item combinations — is exponential. With 10,000 items, there are 2¹⁰⁰⁰⁰ possible itemsets. Apriori makes this feasible.</p>
+
+<h2>Three Key Metrics</h2>
+<p>For a rule {A} → {B}, {B}:</p>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Metric</th><th style="padding:0.4rem; text-align:left;">Formula</th><th style="padding:0.4rem; text-align:left;">Means</th></tr>
+  <tr><td><strong>Support</strong></td><td>P(A &cap; B) = count(A &cap; B) / N</td><td>How common is this combo? High support = frequent.</td></tr>
+  <tr><td><strong>Confidence</strong></td><td>P(B | A) = support(A &cap; B) / support(A)</td><td>If you bought A, how likely are you to also buy B? High = strong rule.</td></tr>
+  <tr><td><strong>Lift</strong></td><td>P(B | A) / P(B) = confidence / support(B)</td><td>How much more likely is B given A vs by chance? Lift > 1 = positive association. Lift = 1 = independent. Lift < 1 = negative.</td></tr>
+</table>
+
+<div class="formula-box">Support = count({milk, bread, eggs}) / total_transactions<br>Confidence = support({milk, bread, eggs}) / support({milk, bread})<br>Lift = confidence({milk, bread} → eggs) / support({eggs})</div>
+
+<h2>The Apriori Principle</h2>
+<p><strong>Anti-monotonicity:</strong> If an itemset is frequent, all its subsets must be frequent. If an itemset is infrequent, all its supersets must be infrequent.</p>
+<p>Example: if {milk, diapers, champagne} appears 3 times (below the support threshold of 50), then <em>any</em> superset like {milk, diapers, champagne, beer} <em>must</em> appear ≤3 times. We can immediately prune all supersets — saving exponential work.</p>
+
+<h2>The Algorithm</h2>
+<ol>
+  <li><strong>Find frequent 1-itemsets:</strong> Count every single item. Keep those with support ≥ min_support.</li>
+  <li><strong>Generate candidates:</strong> From frequent k-itemsets, generate candidate (k+1)-itemsets by joining. Only consider candidates whose k-subsets are all frequent (Apriori pruning).</li>
+  <li><strong>Count and filter:</strong> Scan transactions, count candidate support, keep those ≥ min_support.</li>
+  <li><strong>Repeat</strong> until no new frequent itemsets found.</li>
+  <li><strong>Generate rules:</strong> From each frequent itemset, generate all possible rules and keep those with confidence ≥ min_confidence.</li>
+</ol>
+
+<h2>Beyond Retail</h2>
+<ul>
+  <li><strong>Recommendation systems:</strong> Classic "customers who bought this also bought..." — Amazon's early recommendations.</li>
+  <li><strong>Healthcare:</strong> Find combinations of symptoms that frequently co-occur with specific diagnoses.</li>
+  <li><strong>Web analytics:</strong> Which pages do users visit together in a session?</li>
+  <li><strong>Fraud detection:</strong> Unusual combinations of transactions that rarely appear together.</li>
+  <li><strong>Manufacturing:</strong> Which component failures tend to co-occur?</li>
+</ul>
+
+<h2>Drawbacks</h2>
+<ul>
+  <li><strong>Still expensive:</strong> Apriori prunes a lot, but with huge item sets (e.g., every product on Amazon), it's still slow. FP-Growth (frequent pattern growth) is a faster alternative using a tree structure.</li>
+  <li><strong>Threshold sensitivity:</strong> Too low → too many rules. Too high → miss interesting rare patterns.</li>
+  <li><strong>Spurious rules:</strong> With many items, you'll find rules by chance. Always check lift > 1 (not just confidence). High confidence, low lift = the consequent is just common.</li>
+  <li><strong>Binary only:</strong> Apriori sees items as present/absent, not quantities. A customer buying 1 vs 100 milk cartons is treated the same.</li>
+</ul>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why is lift better than confidence for evaluating rules?"<br>
+<strong>A:</strong> Confidence ignores the base rate of the consequent. If 80% of all transactions contain milk, then {anything} → {milk} will have high confidence even if there's no real association. Lift = confidence / base_rate, so it corrects for this. Lift > 1 means the rule is genuinely stronger than random chance.</p>
+<p><strong>Q:</strong> "How does Apriori handle computational complexity?"<br>
+<strong>A:</strong> The anti-monotonicity property: if {A,B} is infrequent, don't bother checking {A,B,C}, {A,B,D}, {A,B,C,D}. This prunes the exponential search space dramatically. Most practical datasets see exponential pruning at k=2 or k=3.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">If {diapers} → {beer} has confidence 0.6 and support(beer) = 0.3, what is the lift?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="checkAp()"> 0.18</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="checkAp()"> 0.5</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="c" onclick="checkAp()"> 2.0</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="d" onclick="checkAp()"> 0.9</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://en.wikipedia.org/wiki/Apriori_algorithm">Wikipedia: Apriori Algorithm</a></li>
+  <li><a href="https://rasbt.github.io/mlxtend/user_guide/frequent_patterns/apriori/">mlxtend Apriori</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="../modern-architecture/10-gru-and-bahdanau.html">GRU &amp; Bahdanau Attention</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="13-ensemble-methods.html">Previous: Ensemble Methods</a></p>
+</div>
+
+<script>
+function checkAp() {
+  const fb = document.getElementById('q1-fb');
+  const v = document.querySelector('input[name="q1"]:checked').value;
+  if (v === 'c') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Lift = confidence / support(beer) = 0.6 / 0.3 = 2.0. This means buying diapers makes you twice as likely to buy beer compared to the average customer.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Lift = confidence / support(consequent) = 0.6 / 0.3 = 2.0. A lift of 2 means the rule doubles the probability of the consequent.'; }
+}
+</script>
+</body>
+</html>

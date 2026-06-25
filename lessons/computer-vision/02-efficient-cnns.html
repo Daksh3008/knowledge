@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Computer Vision 2: Efficient CNNs</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Efficient CNNs</h1>
+<p><strong>Computer Vision 2</strong> — MobileNet and EfficientNet: running vision models on phones, drones, and browsers.</p>
+<div class="note"><strong>You'll get:</strong> Depthwise separable convolution (the core trick behind MobileNet), compound scaling in EfficientNet, and the design philosophy of mobile-first architectures.</div>
+
+<h2>The Problem: ResNet on a Phone</h2>
+<p>ResNet-50 has 25.6M parameters and needs 4.1B FLOPs per image. A phone runs inference continuously — face detection, portrait mode, OCR. You need ResNet-quality features at 1% of the cost.</p>
+
+<h2>MobileNet: Depthwise Separable Convolution</h2>
+<p>A standard convolution filters all input channels together. A depthwise separable convolution splits this into two steps:</p>
+<ol>
+  <li><strong>Depthwise conv:</strong> One 3×3 filter per input channel (spatial filtering only, no cross-channel mixing).</li>
+  <li><strong>Pointwise conv:</strong> 1×1 convolution across channels (mixing information across channels, no spatial filtering).</li>
+</ol>
+<div class="formula-box">Standard conv cost: D&#8343; × D&#8343; × M × N × D&#8347; × D&#8347;<br>Depthwise separable: D&#8343; × D&#8343; × M × D&#8347; × D&#8347; + M × N × D&#8347; × D&#8347;<br>Ratio: 1/N + 1/D&#8343;² ≈ <strong>8-9× cheaper for 3×3 filters</strong></div>
+<p><strong>MobileNetV2</strong> added inverted residuals and linear bottlenecks: expand (1×1) → depthwise (3×3) → project (1×1), with ReLU6. The "inverted" part: expand channels first (unlike ResNet's bottleneck which reduces first). This preserves information through the narrow layers.</p>
+<p><strong>MobileNetV3</strong> used neural architecture search (NAS) to find optimal layer configurations and added squeeze-and-excitation blocks (channel attention).</p>
+
+<h2>EfficientNet: Compound Scaling</h2>
+<p>Previous approaches scaled CNNs in one dimension: deeper (ResNet-200), wider (Wide ResNet), or higher resolution. EfficientNet's insight: <strong>all three dimensions should scale together.</strong></p>
+<div class="formula-box">depth = &alpha;&#1139;, width = &beta;&#1139;, resolution = &gamma;&#1139;<br>subject to &alpha;·&beta;²·&gamma;² ≈ 2 (targets ~2× FLOP increase per step)</div>
+<p>The base architecture (EfficientNet-B0) was found by neural architecture search optimizing both accuracy and FLOPs. Then &alpha;, &beta;, &gamma; were found by a small grid search. Scaling &phi; produces B1 through B7.</p>
+<p><strong>Result:</strong> EfficientNet-B7 achieved 84.3% ImageNet top-1 accuracy with 66M parameters — better than much larger models. The compound scaling principle is general: you can apply it to any architecture, not just EfficientNet's base.</p>
+
+<h2>Practical Takeaways</h2>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Technique</th><th style="padding:0.4rem; text-align:left;">Speedup</th><th style="padding:0.4rem; text-align:left;">Quality cost</th></tr>
+  <tr><td>Depthwise separable conv</td><td>8-9× fewer FLOPs</td><td>~1-2% accuracy drop</td></tr>
+  <tr><td>Width multiplier (fewer channels)</td><td>Quadratic reduction</td><td>Significant if too aggressive</td></tr>
+  <tr><td>Resolution scaling</td><td>Quadratic reduction</td><td>Small objects suffer first</td></tr>
+  <tr><td>Quantization (FP32 → INT8)</td><td>2-4× speed, 4× smaller</td><td><1% with QAT</td></tr>
+  <tr><td>Pruning</td><td>Varies (20-50%)</td><td>Structured > unstructured for speed</td></tr>
+</table>
+
+<h2>MobileNet vs EfficientNet: When to Use Which</h2>
+<ul>
+  <li><strong>MobileNet:</strong> Extreme efficiency. Real-time video on phone CPU. Face detection, gesture recognition, AR filters. 2-5M parameters, <0.5B FLOPs.</li>
+  <li><strong>EfficientNet:</strong> Best accuracy/efficiency tradeoff. Photo classification, object detection backbone when quality matters but you're budget-constrained. 5-66M parameters.</li>
+  <li><strong>ResNet:</strong> Still the go-to for research and when compute is abundant. Most papers report results with ResNet backbones for comparability.</li>
+</ul>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Explain depthwise separable convolution and why it's faster."<br>
+<strong>A:</strong> It splits standard conv into two operations: spatial filtering (depthwise, one filter per channel) and channel mixing (pointwise, 1×1 conv). This reduces computation from M×D&#8343;²×N to M×D&#8343;² + M×N (per spatial position), roughly 8-9× fewer operations for 3×3 filters.</p>
+<p><strong>Q:</strong> "What is compound scaling?"<br>
+<strong>A:</strong> Scaling depth, width, and resolution simultaneously using a single coefficient &phi;. Deeper captures richer features, wider captures more fine-grained patterns, higher resolution helps small objects. Doing all three is more efficient than scaling any one alone.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What does the "depthwise" in depthwise separable convolution mean?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="checkEff()"> The convolution goes deeper into the network</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="checkEff()"> Each input channel gets its own filter — no cross-channel mixing</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="c" onclick="checkEff()"> The filter size varies with depth</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="d" onclick="checkEff()"> The convolution uses deeper (larger) kernels</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1704.04861">MobileNetV1 (Howard et al., 2017)</a></li>
+  <li><a href="https://arxiv.org/abs/1905.11946">EfficientNet (Tan &amp; Le, 2019)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="03-object-detection.html">Object Detection (R-CNN, YOLO, SSD)</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-cnn-architectures.html">Previous: CNN Architectures</a></p>
+</div>
+
+<script>
+function checkEff() {
+  const fb = document.getElementById('q1-fb');
+  const v = document.querySelector('input[name="q1"]:checked').value;
+  if (v === 'b') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Depthwise convolution applies one spatial filter per input channel — it only operates in the spatial dimensions, keeping channels separate. The pointwise (1×1) convolution then mixes information across channels.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Depthwise means each input channel is convolved independently with its own filter. Channel mixing is done separately by the pointwise 1×1 convolution.'; }
+}
+</script>
+</body>
+</html>

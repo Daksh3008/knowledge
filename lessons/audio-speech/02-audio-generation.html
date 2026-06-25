@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Audio & Speech 2: Audio Generation</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Audio Generation</h1>
+<p><strong>Audio & Speech 2</strong> — Neural vocoders, audio tokenization, and text-to-audio models.</p>
+<div class="note"><strong>You'll get:</strong> How modern systems turn <em>anything</em> (text, MIDI, a prompt) into realistic audio — from WaveNet's breakthrough to MusicGen's text-to-music.</div>
+
+<h2>The Neural Vocoder Problem</h2>
+<p>A vocoder converts a compact representation (mel spectrogram, linguistic features) into a raw audio waveform. This is the bottleneck of all audio generation: the waveform is sampled at 16,000+ points per second, so auto-regressive generation at sample-level is computationally prohibitive.</p>
+
+<h2>WaveNet (DeepMind, 2016)</h2>
+<p>WaveNet models the joint probability of a waveform sample-by-sample using <strong>dilated causal convolutions</strong>: each layer's receptive field doubles via dilation factors 1, 2, 4, 8, ..., so the network sees far into the past without needing recurrence.</p>
+<div class="formula-box">p(x) = ∏ p(x<sub>t</sub> | x<sub>1</sub>, ..., x<sub>t-1</sub>)</div>
+<p>WaveNet produces stunningly natural speech (Google Assistant used it) but is <strong>far too slow for real-time</strong> — generating 1 second of audio at 16 kHz takes minutes. This spawned a race for fast neural vocoders.</p>
+
+<h2>HiFi-GAN (2020)</h2>
+<p>A <strong>GAN-based vocoder</strong> that generates raw audio from mel spectrograms in a single forward pass. Generator: transposed convolutions upsample mel → waveform with multi-scale discriminators evaluating at different resolutions. HiFi-GAN is fast enough for real-time and produces quality competitive with autoregressive models. Key insight: GANs are ideal for high-dimensional structured output (audio), and multi-period/multi-scale discriminators capture both fine and coarse structure.</p>
+
+<h2>Audio Tokenization</h2>
+<p>Just as language models tokenize text, audio generation needs <strong>discrete audio tokens</strong>. Neural audio codecs compresses audio into a sequence of discrete codes:</p>
+<ul>
+  <li><strong>EnCodec (Meta, 2022):</strong> Encoder-decoder with residual vector quantization (RVQ). Input: 24 kHz raw audio. Output: multiple streams of discrete tokens at low bitrates (1.5–12 kbps). The RVQ uses multiple codebooks in cascade — each codebook refines the residual of the previous.</li>
+  <li><strong>SoundStream (Google, 2021):</strong> Similar encoder-decoder + RVQ design. Trained with both reconstruction loss and adversarial loss. Supports streaming, variable bitrates, and jointly learns with a lightweight "decoder-only" setup.</li>
+</ul>
+<p>These tokenizers let us treat audio as a "language" — a sequence of discrete tokens that a transformer can model autoregressively.</p>
+
+<h2>AudioLM (Google, 2022)</h2>
+<p>A hierarchical language modeling approach to audio generation:</p>
+<ul>
+  <li><strong>Semantic tokens:</strong> Derived from w2v-BERT (a self-supervised model). These capture high-level content — what is being said, what instruments play.</li>
+  <li><strong>Acoustic tokens:</strong> From SoundStream. These capture low-level details — timbre, speaker identity, room acoustics.</li>
+</ul>
+<p>Pipeline: generate semantic tokens (coarse) → generate coarse acoustic tokens conditioned on semantics → generate fine acoustic tokens. This hierarchy is more efficient than generating at raw sample rate — one semantic token spans ~25ms of audio.</p>
+
+<h2>MusicGen (Meta, 2023)</h2>
+<p><strong>Text-to-music:</strong> A single-stage transformer LM that generates EnCodec audio tokens conditioned on a text description (encoded via T5). Unlike AudioLM's hierarchy, MusicGen uses <strong>codebook interleaving</strong>: all codebook streams are generated in parallel with delayed patterns. This is simpler and faster, producing coherent music with text descriptions like "upbeat electronic track with driving bass and synth melody." Trained on 20,000 hours of licensed music.</p>
+
+<h2>Text-to-Audio Pipeline (Full Stack)</h2>
+<p><code>Text → Text Encoder (T5/CLAP) → Transformer Decoder → Audio Tokens (EnCodec codes) → Neural Vocoder (HiFi-GAN) → Raw Waveform</code></p>
+<p>The text encoder conditions generation on the prompt. The transformer generates discrete audio tokens autoregressively. The vocoder converts tokens to waveform in real time.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why can't you just train a transformer on raw 16 kHz audio directly?"<br>
+<strong>A:</strong> The sequence length is prohibitive — 1 second = 16,000 samples. Transformers have O(n²) attention cost, so even short clips become computationally infeasible. Tokenization into discrete codes at ~50 Hz (one token per 20ms) reduces sequence length by ~320×. Even with linear attention, training on raw audio requires massive models and data — and discrete tokens let you leverage the proven language-modeling paradigm.</p>
+<p><strong>Q:</strong> "What's the role of adversarial loss in neural vocoders like HiFi-GAN?"<br>
+<strong>A:</strong> L1/L2 losses on raw waveform produce blurry, muffled audio — they average over plausible high-frequency details. The discriminator in HiFi-GAN judges whether generated audio sounds "real," pushing the generator to produce crisp, natural-sounding waveforms. Multi-scale discriminators (operating on raw audio, 2× downsampled, 4× downsampled) ensure realism at multiple frequency resolutions. The adversarial loss is what makes vocoded audio not sound robotic.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the primary purpose of residual vector quantization (RVQ) in audio codecs like EnCodec?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="compress" onclick="checkAudio2('compress')"> To compress the mel spectrogram into fewer frequency bins</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="cascade" onclick="checkAudio2('cascade')"> To use multiple codebooks in cascade — each one quantizes the residual error from the previous, refining audio quality at each step</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="speed" onclick="checkAudio2('speed')"> To speed up the waveform generation by caching commonly used codes</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="vocals" onclick="checkAudio2('vocals')"> To separate vocals from instrumental background in the encoded audio</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1609.03499">WaveNet Paper (DeepMind, 2016)</a></li>
+  <li><a href="https://arxiv.org/abs/2306.05284">MusicGen Paper (Meta, 2023)</a></li>
+  <li><a href="https://google-research.github.io/seanet/audiolm/examples/">AudioLM Demo & Paper</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="../graph-neural-networks/01-gnn-fundamentals.html">Graph Neural Networks — Fundamentals</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-audio-speech.html">Previous: Audio ML Fundamentals</a></p>
+</div>
+
+<script>
+function checkAudio2(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'cascade') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! RVQ uses cascaded codebooks: the first quantizes the main signal, the second quantizes what the first missed, and so on. More codebooks = higher quality at higher bitrate.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. RVQ cascades multiple codebooks where each subsequent one quantizes the residual (error) from the previous quantizer — enabling scalable quality: more codebooks = better audio.'; }
+}
+</script>
+</body>
+</html>

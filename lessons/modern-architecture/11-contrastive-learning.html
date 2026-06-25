@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modern Architecture 11: Contrastive &amp; Self-Supervised Learning</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Contrastive &amp; Self-Supervised Learning</h1>
+<p><strong>Modern Architecture 11</strong> — Learning representations without labels by comparing and contrasting data points.</p>
+<div class="note"><strong>You'll get:</strong> Why self-supervised learning dominated CV (SimCLR, MoCo, BYOL, MAE), how contrastive loss works, the role of negative samples and momentum encoders, and how this connects to CLIP and foundation models.</div>
+
+<h2>The Problem: Labels Are Expensive</h2>
+<p>ImageNet has 14M labeled images. The web has trillions of unlabeled images. Self-supervised learning (SSL) creates "pseudo-labels" from the data itself — no human annotation needed. The model learns useful representations that transfer to downstream tasks with minimal labeled data.</p>
+
+<h2>Contrastive Learning: Pull Together, Push Apart</h2>
+<p>Core idea: different augmented views of the <strong>same</strong> image should have similar embeddings. Different images should have <strong>dissimilar</strong> embeddings.</p>
+<div class="formula-box">L = -log( exp(sim(z&#7523;, z&#7523;⁺) / &tau;) / &Sigma;&#7524; exp(sim(z&#7523;, z&#7524;) / &tau;) )</div>
+<p>This is the <strong>NT-Xent (Normalized Temperature-scaled Cross Entropy) loss</strong> — the standard contrastive loss. z&#7523; and z&#7523;⁺ are two augmentations of the same image (positive pair). All other images in the batch are negatives. &tau; (temperature) controls sharpness: smaller &tau; = harder distinction between similar and dissimilar.</p>
+
+<h2>SimCLR (Chen et al., 2020)</h2>
+<p>The simple baseline that made contrastive learning work at scale:</p>
+<ol>
+  <li>Take an image. Apply two random augmentations (crop, color jitter, blur, flip) → two views x&#7523; and x&#7523;⁺.</li>
+  <li>Pass both through the same encoder → representations h, then through a small projection head → embeddings z.</li>
+  <li>Contrastive loss: z&#7523; should be close to z&#7523;⁺ (positive), far from all other z's in the batch (negatives).</li>
+  <li>After training, discard the projection head and use the encoder for downstream tasks.</li>
+</ol>
+<p><strong>Key finding:</strong> Big batch sizes (4096+) are critical — more negatives make the contrastive task harder and better representations emerge. The projection head is crucial: without it, the encoder loses information trying to be contrastive directly.</p>
+
+<h2>MoCo (He et al., 2020)</h2>
+<p>SimCLR needs huge batches for enough negatives. MoCo (Momentum Contrast) solves this with a <strong>queue</strong> of past embeddings:</p>
+<ul>
+  <li><strong>Query encoder:</strong> Standard, updated by backprop. Encodes the current augmented view.</li>
+  <li><strong>Key encoder:</strong> Momentum-updated copy of the query encoder: &theta;&#8343; ← m·&theta;&#8343; + (1-m)·&theta;&#8346; (m ≈ 0.999). Encodes past images stored in a queue.</li>
+  <li><strong>Queue:</strong> Stores the last K key embeddings as negatives. K can be 65536 — far more than any batch size.</li>
+</ul>
+<p>The momentum encoder ensures the key embeddings are consistent (not from wildly different model snapshots). This decouples batch size from negative count — MoCo works well even on 8 GPUs.</p>
+
+<h2>BYOL (Grill et al., 2020)</h2>
+<p>Bootstrap Your Own Latent — contrastive learning <strong>without negative samples</strong>:</p>
+<ul>
+  <li>Online network: encoder + predictor, updated by gradient descent.</li>
+  <li>Target network: encoder only, momentum-updated (like MoCo's key encoder).</li>
+  <li>Loss: MSE between online's prediction and target's projection of the other augmentation.</li>
+</ul>
+<p>Without negatives, BYOL should collapse (predict zero for everything). But the momentum target + asymmetric architecture (predictor on one side only) prevents collapse. BYOL matches or beats SimCLR without needing large batches.</p>
+
+<h2>Comparison</h2>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Method</th><th style="padding:0.4rem; text-align:left;">Negatives needed?</th><th style="padding:0.4rem; text-align:left;">Large batch needed?</th><th style="padding:0.4rem; text-align:left;">Trick</th></tr>
+  <tr><td><strong>SimCLR</strong></td><td>Yes (in-batch)</td><td>Yes (4096+)</td><td>Projection head + strong augmentation</td></tr>
+  <tr><td><strong>MoCo v2</strong></td><td>Yes (queue)</td><td>No</td><td>Momentum encoder + large queue</td></tr>
+  <tr><td><strong>BYOL</strong></td><td>No</td><td>No</td><td>Momentum target + asymmetric predictor</td></tr>
+  <tr><td><strong>SimSiam</strong></td><td>No</td><td>No</td><td>Stop-gradient + predictor (simplest)</td></tr>
+</table>
+
+<h2>Masked Autoencoders (MAE)</h2>
+<p>A different SSL paradigm: mask 75% of image patches, train the model to reconstruct them. Like BERT for images. Unlike contrastive methods, MAE doesn't need data augmentation tricks. The ViT encoder sees only visible patches; a lightweight decoder reconstructs the full image. Scales extremely well.</p>
+
+<h2>Connection to CLIP and Foundation Models</h2>
+<p>CLIP uses contrastive learning but with <strong>natural language supervision</strong> instead of augmentations: image-text pairs from the web. Matching pairs are positives; others are negatives. This produces representations aligned across modalities — the same technique that powers modern multimodal models like DALL-E, Stable Diffusion, and GPT-4V.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why does contrastive learning need a projection head?"<br>
+<strong>A:</strong> The encoder's representation space must be general for transfer. The contrastive loss optimizes for instance discrimination — pushing features to be invariant to augmentation. The projection head absorbs this task-specific pressure, keeping the encoder's features general. After pre-training, you discard the head.</p>
+<p><strong>Q:</strong> "How does BYOL avoid collapse without negatives?"<br>
+<strong>A:</strong> The momentum-updated target network acts as an implicit regularizer — it prevents the online network from finding a trivial solution. The asymmetric architecture (predictor on only one branch) means the loss can't be minimized by making everything zero; the predictor must learn meaningful mappings.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">In contrastive learning, what is a positive pair?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="checkCL()"> Two images from the same class</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="checkCL()"> Two augmented views of the same image</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="c" onclick="checkCL()"> Two images with the highest cosine similarity</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="d" onclick="checkCL()"> Two images with the same resolution</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2002.05709">SimCLR (Chen et al., 2020)</a></li>
+  <li><a href="https://arxiv.org/abs/1911.05722">MoCo (He et al., 2020)</a></li>
+  <li><a href="https://arxiv.org/abs/2006.07733">BYOL (Grill et al., 2020)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="12-ssm-family-deepening.html">SSM Family: H3, Hyena, xLSTM, Griffin</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="10-gru-and-bahdanau.html">Previous: GRU &amp; Bahdanau</a></p>
+</div>
+
+<script>
+function checkCL() {
+  const fb = document.getElementById('q1-fb');
+  const v = document.querySelector('input[name="q1"]:checked').value;
+  if (v === 'b') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Positive pairs are two different augmented views of the same source image. The model learns to map them to similar embeddings while keeping different images\' embeddings apart.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. A positive pair is two augmented views of the same image — not just same-class images. The model must learn augmentation invariance, not class discrimination (labels aren\'t used at all).'; }
+}
+</script>
+</body>
+</html>

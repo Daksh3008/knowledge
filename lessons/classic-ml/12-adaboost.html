@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classic ML 12: AdaBoost</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>AdaBoost</h1>
+<p><strong>Classic ML 12</strong> — Adaptive Boosting: the algorithm that turns weak learners into a strong one by focusing on mistakes.</p>
+<div class="note"><strong>You'll get:</strong> How AdaBoost weights data points, the &alpha; weight formula, why it resists overfitting (surprisingly), how it differs from Gradient Boosting and Random Forest, and when to still use it.</div>
+
+<h2>Core Idea: Learn from Mistakes</h2>
+<p>Train a weak learner (decision stump — a tree of depth 1). See which points it gets wrong. <strong>Increase their weight</strong> so the next learner focuses on them. Repeat. Final prediction = weighted vote of all learners.</p>
+<p>Each weak model gets a say proportional to how accurate it is. Bad models? Small vote. Good ones? Loud voice.</p>
+
+<h2>The Algorithm</h2>
+<ol>
+  <li><strong>Initialize:</strong> All N training points get equal weight w&#7523; = 1/N.</li>
+  <li><strong>For t = 1 to T:</strong>
+    <ul>
+      <li>Train weak learner h&#8345; on weighted data.</li>
+      <li>Compute weighted error: &epsilon;&#8345; = sum of weights of misclassified points.</li>
+      <li>Compute model weight: <strong>&alpha;&#8345; = 0.5 · ln((1 - &epsilon;&#8345;) / &epsilon;&#8345;)</strong>. If &epsilon; < 0.5, &alpha; > 0 (good model). If &epsilon; > 0.5, &alpha; < 0 (worse than random — flip its predictions).</li>
+      <li>Update point weights: increase for misclassified, decrease for correct: w&#7523; ← w&#7523; · exp(-&alpha;&#8345; · y&#7523; · h&#8345;(x&#7523;)).</li>
+      <li>Renormalize so weights sum to 1.</li>
+    </ul>
+  </li>
+  <li><strong>Predict:</strong> H(x) = sign(&Sigma; &alpha;&#8345; · h&#8345;(x)).</li>
+</ol>
+
+<h2>Why It Works</h2>
+<p>AdaBoost is <strong>stagewise additive modeling with exponential loss</strong>. Each new learner fits the residual (gradient of the exponential loss). The &alpha; formula falls out mathematically — it's the weight that minimizes the exponential loss after adding the new weak learner.</p>
+<p>This perspective unifies AdaBoost with Gradient Boosting: both add models sequentially to reduce loss. AdaBoost uses exponential loss (sensitive to outliers). Gradient Boosting uses any differentiable loss (MSE, log-loss, Huber).</p>
+
+<h2>AdaBoost vs Gradient Boosting vs Random Forest</h2>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Property</th><th style="padding:0.4rem; text-align:left;">AdaBoost</th><th style="padding:0.4rem; text-align:left;">Gradient Boosting</th><th style="padding:0.4rem; text-align:left;">Random Forest</th></tr>
+  <tr><td><strong>Learner relationship</strong></td><td>Sequential (adaptive reweighting)</td><td>Sequential (fit residuals)</td><td>Parallel (independent trees)</td></tr>
+  <tr><td><strong>Loss</strong></td><td>Exponential (fixed)</td><td>Any differentiable loss</td><td>No loss for combining</td></tr>
+  <tr><td><strong>Outlier sensitivity</strong></td><td>High (exponential blows up)</td><td>Medium (depends on loss)</td><td>Low (averaging)</td></tr>
+  <tr><td><strong>Overfitting</strong></td><td>Surprisingly resistant</td><td>Can overfit with too many trees</td><td>Rarely overfits (bagging)</td></tr>
+  <tr><td><strong>Speed</strong></td><td>Fast (stumps)</td><td>Fast (XGBoost/LightGBM)</td><td>Fast (parallel)</td></tr>
+  <tr><td><strong>Modern relevance</strong></td><td>Mostly historical; XGBoost dominates</td><td>Dominant on tabular data</td><td>Good baseline everywhere</td></tr>
+</table>
+
+<h2>Surprising Property: Resists Overfitting</h2>
+<p>AdaBoost with decision stumps can add hundreds of iterations without overfitting — even after training error hits zero, <strong>test error keeps dropping</strong>. This seems to violate the bias-variance tradeoff. The explanation (Schapire et al.): AdaBoost increases the <strong>margin</strong> (confidence) of predictions. More iterations push points further from the decision boundary, improving generalization even after perfect classification.</p>
+<p>This margin-maximization property was a major theoretical insight and influenced later margin-based methods like SVMs.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How does AdaBoost differ from Bagging (Random Forest)?"<br>
+<strong>A:</strong> Bagging trains models in parallel on bootstrap samples, each equally weighted. AdaBoost trains sequentially, with each model weighted by accuracy and data points reweighted to focus on mistakes. Bagging reduces variance. AdaBoost reduces bias.</p>
+<p><strong>Q:</strong> "What makes AdaBoost sensitive to outliers?"<br>
+<strong>A:</strong> Exponential loss: if a point is severely misclassified, exp(-&alpha; · y · h(x)) becomes huge, and the next learner obsesses over it. Noisy outliers get exponentially increasing weight, derailing the whole ensemble.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">In AdaBoost, what happens to the weight of a point that is correctly classified?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="checkAda()"> It stays the same</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="checkAda()"> It increases</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="c" onclick="checkAda()"> It decreases</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="d" onclick="checkAda()"> It is removed from training</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://www.youtube.com/watch?v=LsK-xG1cLYA">StatQuest: AdaBoost</a></li>
+  <li><a href="https://cseweb.ucsd.edu/~yfreund/papers/IntroToBoosting.pdf">Schapire: Explaining AdaBoost</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="13-ensemble-methods.html">Ensemble Methods (Stacking, Blending)</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="11-hidden-markov-models.html">Previous: HMMs</a></p>
+</div>
+
+<script>
+function checkAda() {
+  const fb = document.getElementById('q1-fb');
+  const v = document.querySelector('input[name="q1"]:checked').value;
+  if (v === 'c') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Correctly classified points get their weights decreased. Misclassified points get increased weights, forcing the next weak learner to focus on errors.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Correctly classified points have their weights decreased (they\'re already handled well). Misclassified points get increased weight.'; }
+}
+</script>
+</body>
+</html>

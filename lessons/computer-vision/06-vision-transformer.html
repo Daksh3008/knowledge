@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Computer Vision 6: Vision Transformer</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Vision Transformer (ViT)</h1>
+<p><strong>Computer Vision 6</strong> — When transformers see: patches as tokens, the end of CNN dominance, and the architectures that won.</p>
+<div class="note"><strong>You'll get:</strong> How ViT treats images as sequences, why it needs massive data, how DeiT and Swin Transformer fix its weaknesses, and when to use ViT vs CNN in production.</div>
+
+<h2>How ViT Works</h2>
+<p>The core idea: treat an image as a sequence of patches, exactly like NLP treats a sentence as a sequence of words.</p>
+<ol>
+  <li><strong>Patch embedding:</strong> Split image into fixed-size patches (e.g. 16×16). Flatten each patch and linearly project to embedding dimension d. This is the visual equivalent of word embeddings.</li>
+  <li><strong>Position embedding:</strong> Add a learned position embedding to each patch token. Without this, attention is permutation-invariant — the model wouldn't know patch order.</li>
+  <li><strong>[CLS] token:</strong> Prepend a learnable classification token (like BERT's [CLS]). After transformer layers, this token's output is fed to the classification head.</li>
+  <li><strong>Transformer encoder:</strong> Standard multi-head self-attention + MLP blocks with layer norm. No convolutions anywhere.</li>
+</ol>
+<div class="formula-box">Image (H×W×3) → N patches of P×P → N × (P²·3) linear projection → N tokens + [CLS] + position embeddings → Transformer → classification</div>
+
+<h2>ViT's Achilles' Heel: Data Hunger</h2>
+<p>CNNs have strong inductive biases: translation equivariance (convolution scans everywhere the same way) and locality (pixels near each other matter most). These biases are a form of built-in regularization — they make CNNs sample-efficient.</p>
+<p>ViT has <strong>no built-in locality or translation equivariance</strong>. It must learn from data that pixels form shapes, that nearby pixels are related, that objects exist regardless of position. This only happens with huge datasets:</p>
+<ul>
+  <li><strong>ImageNet-1K (1.3M images):</strong> ViT underperforms ResNet — the data isn't enough to learn spatial structure from scratch.</li>
+  <li><strong>ImageNet-21K (14M) or JFT-300M:</strong> ViT matches or beats CNNs. With enough data, the transformer's flexibility becomes an asset, not a liability.</li>
+</ul>
+
+<h2>DeiT — Data-Efficient Image Transformer (2021)</h2>
+<p>DeiT solves the data problem without needing JFT-300M. Key: <strong>distillation</strong>.</p>
+<ul>
+  <li><strong>Teacher-student:</strong> Train a CNN teacher (e.g. RegNet) on ImageNet-1K. Use the teacher's hard labels as an additional supervision signal for ViT.</li>
+  <li><strong>Result:</strong> ViT trained only on ImageNet-1K with distillation achieves 83.1% top-1 — competitive with CNNs trained similarly. No external data needed.</li>
+  <li><strong>Additional tricks:</strong> Stochastic depth, repeated augmentations, and a distillation token (separate from [CLS]) that learns from the teacher.</li>
+</ul>
+
+<h2>Swin Transformer (2021)</h2>
+<p>Swin reintroduces CNN-like hierarchical structure into transformers, achieving state-of-the-art on both classification and dense prediction tasks (detection, segmentation).</p>
+<ul>
+  <li><strong>Hierarchical feature maps:</strong> Instead of keeping the same resolution throughout (like ViT), Swin merges patches in later layers — resolution halves, channels double. Produces multi-scale features like a CNN backbone.</li>
+  <li><strong>Shifted windows:</strong> Self-attention is computed within local windows (not globally) for efficiency — O(N·W²) instead of O(N²). Shifting windows between layers allows cross-window connections, approximating global attention without the quadratic cost.</li>
+  <li><strong>Linear complexity:</strong> Because attention is windowed, Swin scales linearly with image size, not quadratically. This makes it practical for high-resolution inputs (dense prediction tasks need this).</li>
+</ul>
+
+<h2>CNN vs ViT: When to Use Which</h2>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;"></th><th style="padding:0.4rem; text-align:left;">CNN (ResNet, ConvNeXt)</th><th style="padding:0.4rem; text-align:left;">ViT / Swin</th></tr>
+  <tr><td><strong>Inductive bias</strong></td><td>Strong: translation equivariance, locality</td><td>Weak: must learn spatial structure from data</td></tr>
+  <tr><td><strong>Data efficiency</strong></td><td>Good on small-medium datasets</td><td>Needs large datasets or distillation (DeiT)</td></tr>
+  <tr><td><strong>Scalability</strong></td><td>Saturates with more data sooner</td><td>Scales better — larger models + more data = better results (few signs of plateau)</td></tr>
+  <tr><td><strong>Dense prediction</strong></td><td>Natural multi-scale feature hierarchy</td><td>ViT struggles (single-scale output). Swin solves this with hierarchical design.</td></tr>
+  <tr><td><strong>Global context</strong></td><td>Limited receptive field (needs deep layers)</td><td>Self-attention is global from layer 1 (ViT) or progressively global (Swin)</td></tr>
+</table>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why does ViT underperform CNNs on ImageNet-1K but surpass them on larger datasets?"<br>
+<strong>A:</strong> CNNs bake in translational invariance and locality — they don't need to learn that nearby pixels are related or that a cat is a cat regardless of position. ViT has no such priors; it must learn spatial relationships purely from data. On small datasets, there isn't enough signal to learn these fundamentals, so ViT overfits or learns spurious patterns. With massive data (JFT-300M), ViT learns richer spatial representations than CNN biases allow, and the flexibility pays off.</p>
+<p><strong>Q:</strong> "How does Swin Transformer achieve linear complexity despite using attention?"<br>
+<strong>A:</strong> Swin restricts self-attention to non-overlapping local windows (e.g. 7×7). Each token attends only to tokens within its window — O(N·W²) where W is window size, not O(N²). Between layers, windows are shifted by half their size, allowing information to flow across window boundaries without global attention. Combined with hierarchical merging (patch merging every few layers), Swin builds a multi-scale representation efficiently.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What inductive bias do CNNs have that ViT lacks, and why does this matter for training data requirements?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="checkVit()"> CNNs have more parameters, so they need more data</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="checkVit()"> CNNs have translation equivariance and locality built in — these act as regularizers. ViT must learn spatial structure from scratch, requiring much more data.</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="c" onclick="checkVit()"> ViT uses attention which is always data-hungry</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="d" onclick="checkVit()"> CNNs are deeper, so they converge faster</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2010.11929">ViT (Dosovitskiy et al., 2020)</a></li>
+  <li><a href="https://arxiv.org/abs/2012.12877">DeiT (Touvron et al., 2020)</a></li>
+  <li><a href="https://arxiv.org/abs/2103.14030">Swin Transformer (Liu et al., 2021)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="07-self-supervised-vision.html">Self-Supervised Vision</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="05-gans.html">Previous: GANs &amp; DCGANs</a></p>
+</div>
+
+<script>
+function checkVit() {
+  const fb = document.getElementById('q1-fb');
+  const v = document.querySelector('input[name="q1"]:checked').value;
+  if (v === 'b') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! CNNs are designed with translation equivariance (convolution) and locality (small filters) — these are hard-wired inductive biases that act as built-in regularization. ViT has no such biases; it must learn spatial relationships from data, which requires massive datasets like JFT-300M. DeiT solves this with knowledge distillation from a CNN teacher.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The key difference is built-in spatial priors: CNNs know (by design) that nearby pixels matter and convolutions apply everywhere equally. ViT learns these from scratch, needing much more data.'; }
+}
+</script>
+</body>
+</html>

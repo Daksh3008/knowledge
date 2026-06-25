@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>MI 6: IOI Circuit & Causal Methods</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{font-family:'IBM Plex Mono',monospace;background:var(--code-bg);padding:0.8rem 1rem;border-radius:6px;margin:1rem 0;text-align:center;font-size:0.95rem;}</style>
+</head>
+<body>
+<h1>IOI Circuit &amp; Causal Methods</h1>
+<p><strong>Mechanistic Interpretability 6</strong> — The most thoroughly reverse-engineered circuit in an LLM: how transformers solve the Indirect Object Identification task, and the causal toolkit that made it possible.</p>
+<div class="note"><strong>Why this matters:</strong> The IOI circuit is the "hello world" of mechanistic interpretability — it proves that we can fully understand a nontrivial behavior in a language model. The methods developed here (path patching, DAS, linear probes) are the standard toolkit for all circuit-level interpretability work.</div>
+
+<h2>The IOI Task</h2>
+<div class="formula-box">
+Prompt: "When Mary and John went to the store, John gave a drink to"<br>
+Expected completion: "Mary"<br><br>
+The model must understand: the subject (John), the indirect object (Mary),<br>
+and that "gave a drink to" means the recipient is the indirect object.<br>
+This requires tracking three entities across a sentence.
+</div>
+<p>IOI tests whether the model can track entities through a sentence and correctly identify the indirect object. It's simple enough to fully reverse-engineer but complex enough to require interacting circuits.</p>
+
+<h2>The IOI Circuit Breakdown (Wang et al., 2023)</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Head Type</th><th style="padding:0.4rem;text-align:left;">Function</th><th style="padding:0.4rem;text-align:left;">Layers</th></tr>
+  <tr><td><strong>Duplicate Token Heads</strong></td><td>Identify repeated names — signal that "John" and "Mary" each appear twice, forming the IOI pattern</td><td>Early (0-3)</td></tr>
+  <tr><td><strong>S-Inhibition Heads</strong></td><td>Inhibit the subject (John) from the output — suppress the direct object interpretation so "Mary" wins</td><td>Middle (7-9)</td></tr>
+  <tr><td><strong>Name Mover Heads</strong></td><td>Copy the indirect object name (Mary) to the final token position — the actual output mechanism</td><td>Late (9-11)</td></tr>
+  <tr><td><strong>Previous Token Heads</strong></td><td>Attend to the immediately preceding token — bridge between the "to" position and the name to copy</td><td>Middle/Late</td></tr>
+</table>
+<p>The circuit operates as a pipeline: duplicate token heads detect the pattern → S-inhibition heads suppress the subject → name mover heads copy the indirect object to the output position.</p>
+
+<h2>Path Patching</h2>
+<p>The key causal method: measure the effect of <strong>specific paths</strong> between layers rather than specific nodes. Path patching runs the model on two inputs (original and corrupted), then surgically replaces the output of a specific attention head at a specific layer when it's used by a specific downstream component. This isolates the causal effect of individual edges in the computational graph — you can measure exactly how much head A in layer 5 contributes to head B in layer 10.</p>
+
+<h2>DAS: Distributed Alignment Search</h2>
+<p>DAS applies a learned <strong>rotation</strong> to internal representations to test causal hypotheses. If you hypothesize that a certain subspace encodes "the indirect object," DAS trains a rotation matrix that aligns that subspace with a known causal variable. If the rotation succeeds (replacing the rotated representation changes the output as predicted), it provides causal evidence for the hypothesis. DAS is more flexible than linear probes because it doesn't assume the relevant information is linearly decodable.</p>
+
+<h2>Linear Probes</h2>
+<p>The simplest causal method: train a linear classifier on internal activations to predict some concept (e.g., "does this activation encode 'the indirect object is Mary'?"). If a linear probe achieves high accuracy, the concept is <strong>linearly encoded</strong> in the representation — meaning it can be read out by simple downstream components. Linear probes are the first tool in any interpretability investigation because they're fast and provide a lower bound on what information is present.</p>
+
+<h2>The Iterative Interpretability Workflow</h2>
+<div class="formula-box">
+1. Find circuit candidates (attention pattern analysis, probing)<br>
+2. Hypothesize a computational graph (which heads do what)<br>
+3. Verify with path patching (does removing this edge break behavior?)<br>
+4. Refine (edges that matter → keep; edges that don't → remove)<br>
+5. Build minimal circuit → validate on held-out examples<br>
+</div>
+
+<h2>Beyond IOI: What We Still Can't Reverse-Engineer</h2>
+<p>The IOI circuit is a success story, but it's deceptively simple — a single syntactic pattern in a controlled template. Real language model behaviors (translation, reasoning, creative writing) involve far more complex circuits that we cannot yet fully decompose. The gap between reverse-engineering IOI and reverse-engineering GPT-4's reasoning is astronomical. Current research priorities: scaling circuit discovery to larger models, finding circuits for more complex tasks (math, code), and developing automated circuit-finding methods that don't require human hypothesis generation.</p>
+
+<h2>Why Knowing Circuits Matters for AI Safety</h2>
+<p>If we can fully reverse-engineer what a model computes, we can: verify it's computing what we intend (not a deceptive mesa-objective), detect when it's using heuristics instead of genuine reasoning, locate and edit specific capabilities without affecting others, and build confidence that safety measures are actually working rather than relying on behavioral tests that can be gamed.</p>
+
+<h2>Activation Patching: The Workhorse Method</h2>
+<p>The most widely used causal method in circuit analysis. Activation patching runs the model on a clean input, saves activations, then runs on a corrupted input and replaces selected activations with the clean versions. If replacing head H at layer L restores the correct output, that head carries causally important information. There are variants: resample patching (replace with activation from a random different input), mean patching (replace with the mean activation across a dataset), and zero patching (replace with zeros — the crudest but sometimes informative). Path patching is the surgical extension: replace only the signal from head A to head B, not head A's output to all downstream components.</p>
+
+<h2>Causal Scrubbing: Validating Circuit Hypotheses</h2>
+<p>A systematic method for testing whether a hypothesized circuit actually explains the model's behavior. Causal scrubbing resamples activations that, according to the hypothesized circuit, should not matter for the output — and checks whether the output remains unchanged. If the hypothesized circuit says "only heads 5.3 and 9.7 matter for this behavior," causal scrubbing replaces all other activations with activations from a corrupted input. If the output is still correct, the hypothesis is supported. If the output changes, the circuit hypothesis is incomplete — there are causal pathways the hypothesis missed. This provides rigorous falsification: circuits survive only if they account for all causally relevant pathways, making causal scrubbing the gold standard for circuit validation.</p>
+
+<h2>Practical Circuit Analysis: Tools and Workflow</h2>
+<p>The modern circuit analysis toolkit:</p>
+<ul>
+  <li><strong>TransformerLens:</strong> The de facto standard library for mechanistic interpretability. Provides hooks to cache, modify, and patch activations at any layer/head in any transformer model. Supports GPT-2, Llama, Gemma, and others.</li>
+  <li><strong>Activation patching utilities:</strong> Functions for resample patching (replace with activations from a random different input), mean patching (replace with dataset average), and zero patching (replace with zeros — the crudest test).</li>
+  <li><strong>Attention pattern visualization:</strong> Tools to plot which tokens attend to which — the first diagnostic when investigating any circuit.</li>
+  <li><strong>Logit attribution:</strong> Decompose the model's output logits into contributions from individual attention heads and MLP layers — identifies which components contribute to the correct answer.</li>
+  <li><strong>Automatic circuit discovery (ACDC):</strong> Algorithmic search for minimal circuits by iteratively pruning edges and checking if behavior is preserved. Scales circuit discovery beyond manual analysis.</li>
+</ul>
+<p>The workflow: logit attribution to identify candidate heads → attention pattern visualization to understand what they attend to → activation patching to verify causal importance → path patching to trace specific connections → causal scrubbing to validate the complete circuit. Each step narrows the hypothesis until you have a verified computational graph.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What does the IOI circuit tell us about how transformers process language?"<br>
+<strong>A:</strong> The IOI circuit reveals that transformers use <strong>composable, modular circuits</strong> — not a monolithic computation. Different attention heads perform specific, interpretable sub-computations (detect duplicates, inhibit subjects, copy names) that compose to solve the task. This modularity is good news for interpretability: it means individual components can be understood in isolation and composed into larger circuits. The bad news: there are many such circuits, and they interact in complex ways that we're only beginning to map.</p>
+<p><strong>Q:</strong> "How does path patching differ from ablation, and why is it more informative?"<br>
+<strong>A:</strong> Ablation removes a component (head, layer) entirely and measures the effect — this tells you the component matters, but not <strong>through which downstream connections</strong>. Path patching surgically replaces the output of a specific sender component at a specific receiver component, measuring the causal effect of individual edges, not just whole nodes. This is critical for understanding circuits because the same head can send different information to different downstream components.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the role of Name Mover Heads in the IOI circuit?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="detect" onclick="checkIOI('detect')"> They detect the IOI sentence pattern</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="copy" onclick="checkIOI('copy')"> They copy the indirect object name (Mary) from its position in the sentence to the final token position — they are the output mechanism that produces the correct completion</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="inhibit" onclick="checkIOI('inhibit')"> They inhibit the subject name (John) to prevent it from being output</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="previous" onclick="checkIOI('previous')"> They attend to the previous token</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2211.00593">Interpretability in the Wild — the IOI Circuit (Wang et al.)</a></li>
+  <li><a href="https://arxiv.org/abs/2301.04709">Path Patching — Causal Analysis of Transformer Circuits</a></li>
+  <li><a href="https://arxiv.org/abs/2305.01610">DAS — Distributed Alignment Search</a></li>
+</ul>
+
+<div class="footer">
+  <p>Module complete. → <a href="../modern-architecture/09-beyond-transformers.html">Next: Beyond Transformers</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="05-advanced-saes.html">Previous: Advanced SAEs</a></p>
+</div>
+<script>
+function checkIOI(v){const fb=document.getElementById('q1-fb');if(v==='copy'){fb.className='quiz-feedback correct';fb.textContent='Correct! Name Mover Heads in late layers (9-11) copy the name of the indirect object (Mary) from its earlier position in the sentence to the final token position. They are the output mechanism — after earlier heads detect the pattern and inhibit the subject, Name Mover Heads produce the actual answer.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Name Mover Heads are the output mechanism — they copy the indirect object name to the final position. Duplicate token heads detect the pattern, S-inhibition heads suppress the subject, and name mover heads produce the output.';}
+}
+</script>
+</body></html>

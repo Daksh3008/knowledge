@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>MO 7: Prefix Caching & Serving</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{font-family:'IBM Plex Mono',monospace;background:var(--code-bg);padding:0.8rem 1rem;border-radius:6px;margin:1rem 0;text-align:center;font-size:0.95rem;}</style>
+</head>
+<body>
+<h1>Prefix Caching &amp; LLM Serving</h1>
+<p><strong>Model Optimization 7</strong> — The serving infrastructure that makes LLM APIs fast and cost-effective: caching, continuous batching, and the disaggregation of prefill and decode.</p>
+<div class="note"><strong>Why this matters:</strong> Serving is where the rubber meets the road. A poorly served model wastes GPUs, burns money, and frustrates users. Understanding serving infrastructure is essential for production LLM deployments.</div>
+
+<h2>Prefix Caching</h2>
+<p>Every LLM API request that includes a system prompt (or shared conversation prefix) recomputes the same KV-cache over and over. <strong>Prefix caching</strong> stores the KV states for common prefixes and reuses them across requests. If your system prompt is 1000 tokens and you serve 10K requests/minute, prefix caching saves 10M tokens of compute per minute — without it, you recompute the same attention states every single time.</p>
+<div class="formula-box">
+Without caching: every request recomputes KV for entire prompt<br>
+With caching: shared prefix → KV reused, only new tokens computed<br><br>
+vLLM's automatic prefix caching: the runtime detects matching<br>
+prefixes between requests and shares KV-cache pages transparently.
+</div>
+
+<h2>Chunked Prefill</h2>
+<p>Long prompts (10K+ tokens) block the GPU for extended periods during the prefill phase — no decode can happen until the entire prompt is processed. <strong>Chunked prefill</strong> splits a long prefill into smaller chunks, interleaving them with decode steps from other requests. This keeps decode latency low even under heavy long-context load. The trade-off: slightly higher total prefill time for dramatically better user-perceived latency.</p>
+
+<h2>Disaggregated Serving</h2>
+<p>Prefill and decode have fundamentally different hardware requirements. Prefill is compute-bound (large matmuls, benefits from high FLOPs). Decode is memory-bandwidth-bound (generating one token at a time, benefits from high memory bandwidth). <strong>Disaggregated serving</strong> separates these across different GPU pools — prefill runs on high-compute GPUs, decode runs on high-bandwidth GPUs. This optimizes cost since you don't need every GPU to be good at both.</p>
+
+<h2>The Metrics: TTFT vs TPOT</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Metric</th><th style="padding:0.4rem;text-align:left;">Definition</th><th style="padding:0.4rem;text-align:left;">Users Care About</th></tr>
+  <tr><td><strong>TTFT</strong></td><td>Time To First Token — delay before seeing the first output</td><td>Feels like "thinking time"</td></tr>
+  <tr><td><strong>TPOT</strong></td><td>Time Per Output Token — average time between subsequent tokens</td><td>Feels like "reading speed"</td></tr>
+</table>
+
+<h2>Continuous Batching vs Static Batching</h2>
+<p><strong>Static batching:</strong> Fill a batch → process all requests together → return results. GPU idle while waiting for batch to fill. <strong>Continuous batching:</strong> Requests enter and leave the batch dynamically as they arrive and complete. New requests start immediately rather than waiting for the next batch cycle. This is the key insight of vLLM — it raises GPU utilization from ~30% to ~70-90%.</p>
+
+<h2>Speculative Decoding</h2>
+<p>A complementary serving optimization: use a small "draft" model to generate tokens quickly, then have the large "target" model verify them in parallel. If the draft's tokens are confirmed correct, you get multiple tokens per target model forward pass — the verification of N tokens costs the same as generating 1 token autoregressively. If the draft is wrong, the target model generates the correct token and continues. This trades a small amount of extra compute for dramatically lower latency (2-3x speedup). Speculative decoding is especially effective when the draft and target models share a tokenizer and vocabulary.</p>
+
+<h2>Why Serving Is Harder Than Training</h2>
+<p>Training: predictable compute, known dataset, no latency SLOs, can checkpoint and resume. Serving: unpredictable load spikes, strict latency SLOs (p99 < 200ms), diverse request lengths, cost optimization across spot/preemptible instances, and the fundamental tension between throughput (batch as much as possible) and latency (respond as fast as possible).</p>
+
+<h2>KV-Cache Compression Beyond Quantization</h2>
+<p>For extremely long contexts (128K+), even quantized KV-caches become prohibitive. Advanced approaches: Multi-Query Attention (MQA) and Grouped-Query Attention (GQA) reduce the number of KV heads (1 for MQA, 4-8 for GQA vs 32-64 for standard MHA), cutting KV-cache size proportionally. Token eviction policies drop KV-cache entries for tokens deemed unimportant (based on attention scores). StreamingLLM keeps only the initial "attention sink" tokens (which receive disproportionately high attention) plus a sliding window of recent tokens, enabling infinite-length generation with bounded memory.</p>
+
+<h2>PagedAttention and Memory Efficiency</h2>
+<p>vLLM's PagedAttention is the key enabler behind prefix caching. KV-cache memory is divided into fixed-size blocks (pages), similar to virtual memory in operating systems. When a new request shares a prefix with an existing one, vLLM simply maps the shared pages into the new request's logical KV-cache — no copying, no recomputation. Copy-on-write semantics handle the case where one request's generation diverges from the shared prefix. This page-based design also eliminates memory fragmentation: blocks can be allocated non-contiguously, solving the problem where a single long request forces pre-allocation of massive contiguous memory that goes mostly unused. Combined with continuous batching, PagedAttention is the foundation that makes modern LLM serving economically viable at scale.</p>
+
+<h2>Cost Optimization in LLM Serving</h2>
+<p>Serving LLMs at scale is a cost optimization problem with several levers:</p>
+<ul>
+  <li><strong>Instance type:</strong> High-memory GPUs (A100-80GB, H100-80GB) for large models; cheaper GPUs (L40S, A10) for quantized small models.</li>
+  <li><strong>Spot/preemptible pricing:</strong> Use spot instances for batch workloads, on-demand for latency-critical production. Spot instances can be 60-70% cheaper but can disappear at any moment — your serving system needs graceful fallback.</li>
+  <li><strong>Autoscaling:</strong> Scale GPU count based on queue depth, not request rate. GPU utilization is the metric that matters, not request count.</li>
+  <li><strong>Model multiplexing:</strong> Serve multiple LoRA adapters from one base model. One GPU, 50 "different" models.</li>
+  <li><strong>Request coalescing:</strong> Group similar-length requests in the same batch to minimize padding waste. Continuous batching helps but matching prefill lengths gives additional throughput gains.</li>
+</ul>
+<p>The economics favor batching as much as possible while respecting latency SLOs. The difference between a well-optimized and poorly-optimized serving system can be 5-10x in cost at the same throughput and latency.</p>
+
+<h2>Benchmark Latency and Throughput</h2>
+<p>Practical numbers for LLM serving (Llama-3-8B, A100-80GB, vLLM):</p>
+<ul>
+  <li><strong>TTFT:</strong> ~50ms for 512-token prompts, ~200ms for 4096-token prompts (compute-bound prefill).</li>
+  <li><strong>TPOT:</strong> ~10-20ms per output token at batch size 1; ~20-40ms at batch size 32 (memory bandwidth-bound decoding).</li>
+  <li><strong>Throughput:</strong> ~1000-2000 tokens/second total across all concurrent requests (varies with sequence length distribution).</li>
+  <li><strong>Concurrent users per A100:</strong> ~10-20 for interactive chat (200ms p99 latency target); ~50-100 for batch processing (no latency target).</li>
+</ul>
+<p>Key insight: throughput scales with batch size (more batching = more tokens/sec), but latency gets worse (each request waits longer for its turn). The art of serving is choosing the right point on this throughput-latency Pareto frontier for your application's SLOs. Chatbots need low latency; document summarization can tolerate higher latency for higher throughput. Continuous batching shifts the entire frontier outward by eliminating idle GPU time between batches.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How does automatic prefix caching in vLLM work, and why does it matter?"<br>
+<strong>A:</strong> vLLM's paged KV-cache architecture enables automatic prefix caching: when a new request shares a prefix with a request already in the batch, vLLM detects the matching token sequence and reuses the corresponding KV-cache pages. No configuration needed — it's automatic. This is especially impactful for chatbot applications where every request shares the system prompt (often 500-2000 tokens), effectively cutting prefill costs by 30-70%.</p>
+<p><strong>Q:</strong> "Why separate prefill and decode across different GPU pools?"<br>
+<strong>A:</strong> Prefill processes the entire prompt at once — it's compute-bound and scales well with tensor parallelism across many GPUs. Decode generates one token at a time — it's memory-bandwidth-bound and scales poorly with parallelism. Different hardware excels at different phases. Disaggregated serving lets you buy high-FLOP GPUs for prefill and high-bandwidth GPUs for decode, optimizing total cost of ownership.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What problem does chunked prefill solve in LLM serving?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="memory" onclick="checkPC('memory')"> It reduces GPU memory usage</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="latency" onclick="checkPC('latency')"> It prevents long prompts from blocking decode for other requests — by splitting the prefill into chunks interleaved with decode steps, it keeps Time-To-First-Token and Time-Per-Output-Token low for all concurrent users</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="cost" onclick="checkPC('cost')"> It reduces cloud computing costs</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="quality" onclick="checkPC('quality')"> It improves output quality for long prompts</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2309.06180">Efficient Memory Management for LLM Serving (vLLM/PagedAttention)</a></li>
+  <li><a href="https://arxiv.org/abs/2401.08671">Splitwise — Disaggregated LLM Serving</a></li>
+  <li><a href="https://arxiv.org/abs/2308.16369">S-LoRA — Serving Thousands of LoRA Adapters</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="08-edge-deployment.html">Edge Deployment &amp; ONNX</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="06-lora-variants.html">Previous: LoRA &amp; Variants</a></p>
+</div>
+<script>
+function checkPC(v){const fb=document.getElementById('q1-fb');if(v==='latency'){fb.className='quiz-feedback correct';fb.textContent='Correct! Without chunked prefill, a single long prompt (10K+ tokens) monopolizes the GPU during its prefill phase — all other requests\' decode steps are blocked, causing latency spikes. Chunked prefill splits long prefills into smaller chunks and interleaves them with decode steps from other requests, maintaining low tail latency for everyone.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Chunked prefill solves the latency problem: long prefill phases block decode for other requests. By interleaving prefill chunks with decode steps, all requests maintain low latency.';}
+}
+</script>
+</body></html>

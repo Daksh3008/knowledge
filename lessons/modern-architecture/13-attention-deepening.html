@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modern Architecture 13: Attention Deepening</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Attention Deepening</h1>
+<p><strong>Modern Architecture 13</strong> — MLA (Multi-Latent Attention), ring attention, and more advanced patterns in 2024+ models.</p>
+<div class="note"><strong>You'll get:</strong> How DeepSeek-V2's MLA compresses KV-cache by 10x+, ring attention for distributed long-context inference, block-sparse attention, and what's coming next.</div>
+
+<h2>MLA: Multi-Latent Attention (DeepSeek-V2, 2024)</h2>
+<p>The KV-cache is the memory bottleneck for long-context inference. GQA helped (one KV head shared by 8 query heads), but MLA goes much further: <strong>compress the KV-cache into a low-dimensional latent space.</strong></p>
+<p><strong>How it works:</strong></p>
+<ul>
+  <li>Instead of storing full K and V for each token, store a single <strong>compressed latent vector</strong> c&#8345; (much smaller dimension).</li>
+  <li>K&#8345; = W&#8343;&#8349; · c&#8345; (up-project from latent to key space).</li>
+  <li>V&#8345; = W&#8343;&#8350; · c&#8345; (up-project from latent to value space).</li>
+  <li>The up-projection happens during attention computation — only c needs to be cached.</li>
+</ul>
+<div class="formula-box">KV-cache before MLA: O(Layers × Heads × d&#8345;&#8338;&#8334; × tokens)<br>KV-cache with MLA:  O(Layers × d&#8344;&#8322;&#8345;&#8338;&#8347;&#8345; × tokens)<br>d&#8344;&#8322;&#8345;&#8338;&#8347;&#8345; can be 10× smaller than d&#8345;&#8338;&#8334;</div>
+<p><strong>Impact:</strong> DeepSeek-V2 with MLA serves 128K context at dramatically lower memory cost. This is a practical breakthrough — deployed at scale, not a paper-only technique.</p>
+
+<h2>Ring Attention (2023)</h2>
+<p>How do you run attention on a 1M-token sequence when no single GPU can hold it? Ring attention distributes the sequence across GPUs arranged in a logical ring.</p>
+<p><strong>How it works:</strong></p>
+<ol>
+  <li>Split the sequence into blocks, each on a different GPU.</li>
+  <li>Each GPU computes local attention for its block.</li>
+  <li>GPUs pass their KV blocks around the ring — each GPU sees other GPUs' keys and values, computing the full attention pattern block by block.</li>
+  <li>Communication overlaps with computation. No single GPU ever stores the full attention matrix.</li>
+</ol>
+<p>Ring attention turns an O(n²) memory problem into O(n/P) per GPU (P = number of GPUs). With 128 GPUs, you can theoretically handle sequences of any length — limited only by total combined memory and communication bandwidth.</p>
+<p><strong>Use case:</strong> Training on extremely long documents, video understanding (frames as tokens), DNA sequences.</p>
+
+<h2>Block-Sparse Attention</h2>
+<p>Full attention is dense: every token attends to every token. Block-sparse attention restricts each query to attend to specific blocks determined by a <strong>sparsity pattern</strong>:</p>
+<ul>
+  <li><strong>Sliding window:</strong> Attend to the nearest W tokens (local).</li>
+  <li><strong>Dilated sliding window:</strong> Attend every d-th token in a window — wider coverage.</li>
+  <li><strong>Global tokens:</strong> A few special tokens attend to everything (like BERT's [CLS] or learnable memory tokens).</li>
+  <li><strong>Strided:</strong> Attend to every k-th token in the full sequence — sparse but long-range.</li>
+</ul>
+<p>Longformer and BigBird combined these patterns and showed they match dense attention quality while scaling to much longer sequences. The sparse pattern must be pre-defined; learned sparsity (routing tokens to attention blocks) is an active research area.</p>
+
+<h2>Pre-Norm vs Post-Norm</h2>
+<p>A subtle but important architectural choice: where to put LayerNorm in the transformer block.</p>
+<ul>
+  <li><strong>Post-norm (original transformer):</strong> x + LayerNorm(Attention(x)). Used in BERT, GPT-1.</li>
+  <li><strong>Pre-norm (modern default):</strong> x + Attention(LayerNorm(x)). Used in GPT-2/3, Llama, most modern LLMs.</li>
+</ul>
+<p>Pre-norm is more stable during training — no need for learning rate warmup. The gradient flows through the residual path without going through LayerNorm, reducing vanishing gradients in early layers. Almost all modern LLMs use pre-norm (or its variant, RMSNorm — LayerNorm without centering, used by Llama).</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How does MLA reduce KV-cache memory?"<br>
+<strong>A:</strong> MLA stores a compressed latent vector instead of full K and V. During attention, it up-projects the latent back to K and V. The latent dimension can be 10× smaller, reducing KV-cache proportionally without losing much quality.</p>
+<p><strong>Q:</strong> "Why is pre-norm preferred over post-norm?"<br>
+<strong>A:</strong> Pre-norm applies LayerNorm before attention/FFN (not after the residual add). This means gradients flow through clean residual paths without going through normalization, eliminating the need for learning rate warmup and making training more stable — especially for very deep networks.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What problem does ring attention solve?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="checkAD()"> Reducing attention computation to O(n)</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="checkAD()"> Distributing attention across GPUs when the sequence is too long for one GPU's memory</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="c" onclick="checkAD()"> Reducing the number of attention heads</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="d" onclick="checkAD()"> Making attention causal for autoregressive generation</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2405.04434">DeepSeek-V2 (MLA paper, 2024)</a></li>
+  <li><a href="https://arxiv.org/abs/2310.01889">Ring Attention (2023)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="14-few-shot-and-meta-learning.html">Few-Shot &amp; Meta Learning</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="12-ssm-family-deepening.html">Previous: SSM Family</a></p>
+</div>
+
+<script>
+function checkAD() {
+  const fb = document.getElementById('q1-fb');
+  const v = document.querySelector('input[name="q1"]:checked').value;
+  if (v === 'b') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Ring attention splits the sequence across GPUs and passes KV blocks around a ring, so no single GPU needs to hold the full attention matrix. Memory scales as O(n/P) instead of O(n).'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Ring attention addresses the memory problem of very long sequences — distributing attention computation across GPUs so no single GPU holds the full O(n²) attention matrix.'; }
+}
+</script>
+</body>
+</html>

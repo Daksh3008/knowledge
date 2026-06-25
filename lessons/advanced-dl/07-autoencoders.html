@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Advanced DL 7: Autoencoders</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;}</style>
+</head>
+<body>
+<h1>Autoencoders</h1>
+<p><strong>Advanced DL 7</strong> — Autoencoders and their variants: standard, denoising, and sparse autoencoders. Their role in anomaly detection, pre-training, and the bridge to VAEs.</p>
+<div class="note"><strong>Why this matters:</strong> Autoencoders are foundational architecture for representation learning. Sparse autoencoders (SAEs) are currently the leading method for LLM interpretability — extracting monosemantic features from model activations.</div>
+
+<h2>Standard Autoencoder</h2>
+<p>The core idea: compress input x through an encoder to a bottleneck z (lower dimensional), then reconstruct through a decoder. The loss is simple reconstruction error:</p>
+<div class="formula-box">L = ||x - x̂||² = ||x - D(E(x))||²</div>
+<p>The bottleneck z is a compressed representation that captures the essential structure of x. The encoder and decoder are typically symmetric neural networks.</p>
+
+<h2>Autoencoders vs. PCA</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Property</th><th style="padding:0.4rem;text-align:left;">PCA</th><th style="padding:0.4rem;text-align:left;">Autoencoder</th></tr>
+  <tr><td>Transformation</td><td>Linear only</td><td>Non-linear (stacked layers with activation functions)</td></tr>
+  <tr><td>Solution</td><td>Closed-form (eigendecomposition)</td><td>Iterative (gradient descent)</td></tr>
+  <tr><td>When equivalent</td><td colspan="2">A single-layer linear AE with MSE loss converges to the PCA subspace</td></tr>
+  <tr><td>Advantage</td><td>Fast, deterministic, interpretable</td><td>Can learn complex non-linear manifolds</td></tr>
+</table>
+
+<h2>Denoising Autoencoder (DAE)</h2>
+<p>Corrupt the input x → x̃ (add noise, dropout, or masking), then train the AE to reconstruct the <em>clean</em> original x. This forces the model to learn robust features that are invariant to noise — the representation must capture structure, not memorize pixel values. DAE was the original pre-training method that led to stacked denoising autoencoders before ReLU+BatchNorm made end-to-end training viable.</p>
+
+<h2>Sparse Autoencoder (SAE)</h2>
+<p>Add an L1 penalty on the bottleneck activations: L = ||x - x̂||² + λ·||z||₁. This forces most latent units to be zero for any given input — the model learns a sparse, overcomplete representation. SAEs have found a second life in <strong>mechanistic interpretability</strong>: training them on LLM hidden states extracts monosemantic features (individual neurons correspond to interpretable concepts). This is currently the leading approach for understanding what LLMs "know."</p>
+
+<h2>Why Autoencoders Faded (and Where They Thrive)</h2>
+<p><strong>Where they lost:</strong> GANs and diffusion models produce better generations; contrastive methods (SimCLR, CLIP) learn better representations for downstream tasks. Vanilla AEs as generative models or feature extractors have been superseded.</p>
+<p><strong>Where they still win:</strong></p>
+<ul>
+  <li><strong>Anomaly detection:</strong> Train on normal data; high reconstruction error on anomalous inputs. Simple, effective, widely deployed.</li>
+  <li><strong>Pre-training:</strong> Unsupervised pre-training on unlabeled data before fine-tuning with limited labels. Still useful in low-label regimes.</li>
+  <li><strong>Interpretability (SAEs):</strong> Sparse autoencoders trained on model internals are the best tool we have for understanding transformer representations.</li>
+  <li><strong>Compression in diffusion:</strong> VAEs compress images for latent diffusion models (Stable Diffusion).</li>
+</ul>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How would you detect anomalies in a sensor network using autoencoders?"<br>
+<strong>A:</strong> Train an AE on normal sensor data to minimize reconstruction error. At inference, any input with reconstruction error above a threshold is flagged as anomalous. The intuition: the AE only learns to reconstruct patterns it saw during training — anomalies don't compress well through the bottleneck and produce high error. This is simpler and often more practical than density estimation or classification approaches when anomalies are rare and diverse.</p>
+<p><strong>Q:</strong> "Why do sparse autoencoders work for LLM interpretability?"<br>
+<strong>A:</strong> LLM hidden states are dense superpositions of many features. An SAE with an overcomplete dictionary (more latents than dimensions) and L1 sparsity constraint can disentangle these mixtures — each latent dimension learns to activate for a specific concept. The sparsity penalty forces the representation to use few active units per input, making the features interpretable (monosemantic) rather than polysemantic.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">How does a denoising autoencoder differ from a standard autoencoder?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="deeper" onclick="checkAE('deeper')"> It uses a deeper network</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="noisy" onclick="checkAE('noisy')"> The input is corrupted with noise, but the reconstruction target is the clean original — forcing the model to learn robust, structure-aware features rather than memorizing pixels</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="kl" onclick="checkAE('kl')"> It adds a KL divergence term</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="sparse" onclick="checkAE('sparse')"> It enforces sparsity in the bottleneck</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://www.jmlr.org/papers/v11/vincent10a.html">Stacked Denoising Autoencoders (Vincent et al., 2010)</a></li>
+  <li><a href="https://transformer-circuits.pub/2023/monosemantic-features">Towards Monosemanticity (Anthropic, 2023)</a> — SAEs for LLM interpretability</li>
+  <li><a href="https://www.deeplearningbook.org/contents/autoencoders.html">Deep Learning Book, Chapter 14: Autoencoders</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="08-loss-functions.html">Loss Functions Deep Dive</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="06-variational-autoencoders.html">Previous: Variational Autoencoders</a></p>
+</div>
+<script>
+function checkAE(v){const fb=document.getElementById('q1-fb');if(v==='noisy'){fb.className='quiz-feedback correct';fb.textContent='Correct! DAE corrupts the input (adding noise, dropout, or masking) and trains the network to reconstruct the original clean input. This prevents the AE from learning a trivial identity function and forces it to learn robust features that capture the underlying data manifold.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The key difference in a denoising autoencoder is that the input is intentionally corrupted. The model must learn to undo the corruption and output the clean version. This forces the latent representation to capture meaningful structure rather than just copying inputs through the bottleneck.';}
+}
+</script>
+</body></html>

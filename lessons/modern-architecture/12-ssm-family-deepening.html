@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modern Architecture 12: SSM Family Deepening</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>SSM Family Deepening</h1>
+<p><strong>Modern Architecture 12</strong> — Beyond Mamba: H3, Hyena, xLSTM, and Griffin — the full landscape of post-transformer architectures.</p>
+<div class="note"><strong>You'll get:</strong> How each architecture attacks the O(n²) problem differently, their tradeoffs, and which ones are actually being deployed (vs just published).</div>
+
+<h2>The Landscape</h2>
+<p>Mamba proved SSMs can compete with transformers. Since then, multiple families have emerged, each with a different angle on the O(n²) problem:</p>
+<ul>
+  <li><strong>SSM extensions:</strong> H3, Mamba-2 — refine the state space formulation.</li>
+  <li><strong>Convolutional hybrids:</strong> Hyena — long convolutions as a middle ground.</li>
+  <li><strong>RNN revival:</strong> xLSTM, RWKV — can we fix LSTMs instead of replacing them?</li>
+  <li><strong>Gated hybrids:</strong> Griffin — mix gating with SSMs.</li>
+</ul>
+
+<h2>H3 (Hungry Hungry Hippos, Dao et al. 2023)</h2>
+<p>H3 stacks two SSM layers: one for "remembering" (shift SSM) and one for "comparing" (diagonal SSM). Together they approximate attention's ability to recall past tokens and compare them to the current query.</p>
+<p><strong>Insight:</strong> Attention does two things — (1) recall what appeared at position j, (2) compare it to position i. A single SSM can only do recall. Two interleaved SSMs can do both, approximating the attention pattern without the O(n²) cost.</p>
+<p><strong>Status:</strong> Mostly a theoretical bridge. H3 matched transformers on some benchmarks but Mamba's simplicity and performance made it the go-to SSM.</p>
+
+<h2>Hyena (Poli et al., 2023)</h2>
+<p>Hyena replaces self-attention with <strong>implicit long convolutions</strong>. Instead of computing QK&#7488; explicitly, it learns a convolution kernel parametrized by the input. The kernel is defined by a small MLP, making it input-dependent (unlike fixed convolutions) but much cheaper than O(n²).</p>
+<p><strong>Key idea:</strong> Attention weight matrices are low-rank + sparse. You can approximate them with convolutions whose filters are modulated by the input. Hyena achieves subquadratic complexity (O(n log n) via FFT) while remaining content-aware.</p>
+<p><strong>Pros:</strong> Faster than Mamba on very long sequences. Theoretically elegant — convolution kernels learned via FFT. <strong>Cons:</strong> More complex to implement than Mamba. Less adoption.</p>
+
+<h2>xLSTM (Beck et al., 2024)</h2>
+<p>The authors of the original LSTM paper (1997) returned with a modernized version. Two variants:</p>
+<ul>
+  <li><strong>sLSTM (scalar LSTM):</strong> Adds exponential gating and a new memory mixing technique. Keeps the scalar (per-neuron) memory of original LSTMs — good for rare tokens and exact retrieval.</li>
+  <li><strong>mLSTM (matrix LSTM):</strong> Replaces the scalar cell state with a <strong>matrix</strong> memory. This turns the LSTM into a parallelizable attention-like mechanism: C&#8345; = f&#8345;·C&#8345;&#8335;&#8321; + i&#8345;·v&#8345;·k&#8345;&#7488; (outer product update). Retrieval: q&#8345;&#7488;·C&#8345;.</li>
+</ul>
+<div class="formula-box">mLSTM is essentially linear attention with a forget gate — it's an <strong>associative memory</strong> that writes K·V pairs and retrieves via Q.</div>
+<p><strong>Status:</strong> xLSTM-7B matches transformer quality. The matrix memory insight is important — it connects LSTMs to linear attention and shows RNNs can be parallelized.</p>
+
+<h2>Griffin (DeepMind, 2024)</h2>
+<p>Griffin mixes <strong>gated linear recurrences</strong> (like linear attention with a forget gate) with <strong>local sliding-window attention</strong>. The recurrence handles long-range dependencies; the local attention handles sharp pattern matching.</p>
+<p><strong>Key result:</strong> Griffin-14B matches Llama-2 14B quality with 7× fewer training tokens. It's a practical architecture — not just theoretical — deployed at DeepMind scale.</p>
+<p>The architecture alternates: two recurrent blocks (cheap, O(n)), one local attention block (sharp, O(n·w) where w is the window). This hybrid approach acknowledges that pure recurrence can't fully match attention's sharpness on local patterns.</p>
+
+<h2>Summary Table</h2>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Architecture</th><th style="padding:0.4rem; text-align:left;">Complexity</th><th style="padding:0.4rem; text-align:left;">Key idea</th><th style="padding:0.4rem; text-align:left;">Maturity</th></tr>
+  <tr><td><strong>Mamba</strong></td><td>O(n)</td><td>Selective SSM (input-dependent parameters)</td><td>Production-ready (deployed)</td></tr>
+  <tr><td><strong>H3</strong></td><td>O(n)</td><td>Two interleaved SSMs = recall + compare</td><td>Academic, superseded by Mamba</td></tr>
+  <tr><td><strong>Hyena</strong></td><td>O(n log n)</td><td>Implicit long convolutions via FFT</td><td>Academic, limited adoption</td></tr>
+  <tr><td><strong>xLSTM / mLSTM</strong></td><td>O(n)</td><td>Matrix memory = parallelized LSTM</td><td>Research, promising</td></tr>
+  <tr><td><strong>Griffin</strong></td><td>O(n)</td><td>Gated recurrence + local attention hybrid</td><td>Production-scale validated</td></tr>
+  <tr><td><strong>RWKV</strong></td><td>O(n)</td><td>Linear attention with time-decay</td><td>Community-driven, deployed</td></tr>
+</table>
+
+<h2>What to Watch</h2>
+<ul>
+  <li><strong>Hybrids win in practice:</strong> Griffin and Jamba both mix recurrence with some attention. Pure SSMs still lag on "needle in a haystack" retrieval.</li>
+  <li><strong>Training efficiency matters more than inference:</strong> Many O(n) architectures claim inference wins, but training cost dominates total cost. Must be train-efficient too.</li>
+  <li><strong>Hardware-software co-design:</strong> Mamba's success isn't just the algorithm — it's that FlashAttention-style kernels exist for it. An algorithm needs hardware-aware implementation to win.</li>
+</ul>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the key innovation of mLSTM (matrix LSTM)?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="checkS()"> It uses convolutional layers instead of recurrence</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="checkS()"> It replaces the scalar cell state with a matrix, making it a parallelizable associative memory</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="c" onclick="checkS()"> It eliminates all gates for simplicity</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="d" onclick="checkS()"> It uses attention for long-range dependencies</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2212.14052">H3 (Dao et al., 2023)</a></li>
+  <li><a href="https://arxiv.org/abs/2302.10866">Hyena (Poli et al., 2023)</a></li>
+  <li><a href="https://arxiv.org/abs/2405.04517">xLSTM (Beck et al., 2024)</a></li>
+  <li><a href="https://arxiv.org/abs/2402.19427">Griffin (DeepMind, 2024)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="13-attention-deepening.html">Attention Deepening: MLA, Ring Attention</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="11-contrastive-learning.html">Previous: Contrastive Learning</a></p>
+</div>
+
+<script>
+function checkS() {
+  const fb = document.getElementById('q1-fb');
+  const v = document.querySelector('input[name="q1"]:checked').value;
+  if (v === 'b') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! mLSTM stores a matrix C&#8345; = f·C&#8345;&#8335;&#8321; + i·v·k&#7488; and retrieves q&#7488;·C&#8345;. This is a key-value associative memory with a forget gate — parallelizable and powerful.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. mLSTM replaces the scalar cell state with a matrix: C = f·C_prev + i·v·k^T. This turns the LSTM into a parallelizable associative memory that writes key-value pairs.'; }
+}
+</script>
+</body>
+</html>

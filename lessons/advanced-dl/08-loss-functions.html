@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Advanced DL 8: Loss Functions Deep Dive</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;}</style>
+</head>
+<body>
+<h1>Loss Functions Deep Dive</h1>
+<p><strong>Advanced DL 8</strong> — A systematic tour of loss functions: regression, classification, contrastive, and specialized losses. How loss choice encodes your priorities.</p>
+<div class="note"><strong>Why this matters:</strong> The loss function is where you encode what you actually care about. MSE says "every error matters equally." Focal loss says "focus on hard cases." Triplet loss says "similar things should be close." Choosing the right loss is a design decision, not an implementation detail.</div>
+
+<h2>Regression Losses</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Loss</th><th style="padding:0.4rem;text-align:left;">Formula</th><th style="padding:0.4rem;text-align:left;">Behavior</th></tr>
+  <tr><td><strong>MSE</strong></td><td>L = (y - ŷ)²</td><td>Heavily penalizes large errors. Sensitive to outliers — one bad prediction dominates the gradient.</td></tr>
+  <tr><td><strong>MAE</strong></td><td>L = |y - ŷ|</td><td>Equal gradient for all errors (±1). Robust to outliers but has vanishing gradient problem at the optimum.</td></tr>
+  <tr><td><strong>Huber</strong></td><td>L = ½(y-ŷ)² for |y-ŷ|≤δ; δ·(|y-ŷ|-½δ) otherwise</td><td>MSE near zero (smooth, differentiable), MAE for large errors (outlier-robust). Best of both worlds.</td></tr>
+</table>
+
+<h2>Classification Losses</h2>
+<p><strong>Cross-entropy:</strong> L = -Σ y_i·log(p_i). The standard for classification. Measures the divergence between predicted probability distribution and one-hot target.</p>
+<p><strong>Focal loss (RetinaNet):</strong> FL(p_t) = -(1-p_t)^γ·log(p_t). The (1-p_t)^γ factor downweights easy examples where p_t is high. For well-classified examples (p_t ≈ 0.9), loss is reduced by 100× when γ=2. This forces the model to focus on hard, misclassified examples — critical for dense object detection where most anchor boxes are "background" (easy negatives).</p>
+<div class="formula-box">FL = -α<sub>t</sub>·(1 - p<sub>t</sub>)<sup>γ</sup>·log(p<sub>t</sub>) — α balances class imbalance, γ focuses on hard examples</div>
+
+<h2>Contrastive & Embedding Losses</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Loss</th><th style="padding:0.4rem;text-align:left;">What It Does</th></tr>
+  <tr><td><strong>Triplet loss</strong></td><td>L = max(0, d(a,p)² - d(a,n)² + margin). Pull anchor-positive pairs together, push anchor-negative apart by at least the margin. Used in face recognition (FaceNet).</td></tr>
+  <tr><td><strong>Contrastive loss</strong></td><td>L = y·d² + (1-y)·max(0, margin-d)². Similar pairs pulled together (d→0), dissimilar pushed apart beyond margin. Used in Siamese networks.</td></tr>
+  <tr><td><strong>NT-Xent (SimCLR)</strong></td><td>Normalized temperature-scaled cross-entropy. The standard for self-supervised representation learning (SimCLR, CLIP). Essentially: softmax over cosine similarities within a batch, treating augmented views of the same image as positives.</td></tr>
+</table>
+
+<h2>Specialized Losses</h2>
+<p><strong>CTC loss (Connectionist Temporal Classification):</strong> Handles unaligned sequences — you don't need to know which input frame maps to which output character. The model outputs a probability distribution over tokens per timestep; CTC marginalizes over all valid alignments. Essential for speech recognition (DeepSpeech) and OCR.</p>
+<p><strong>Dice loss:</strong> L = 1 - 2|X∩Y|/(|X|+|Y|). Directly optimizes the overlap between predicted and ground truth segmentation masks. Handles class imbalance (small objects don't get drowned out by large background regions). Standard for medical image segmentation (U-Net).</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "When would you use Huber loss over MSE?"<br>
+<strong>A:</strong> When your data has outliers that you don't want dominating the loss. MSE squares errors — one outlier at error=10 contributes as much gradient as 100 samples at error=1. Huber behaves like MSE for small residuals (smooth convergence near the optimum) and like MAE for large residuals (constant gradient magnitude for outliers). It's the default for robust regression.</p>
+<p><strong>Q:</strong> "Why does focal loss help with class imbalance in object detection?"<br>
+<strong>A:</strong> In dense object detection (e.g., RetinaNet), 99% of anchor boxes are "background" — easy negatives predicted with high confidence. Standard cross-entropy sums all losses, so easy negatives dominate even though each contributes little. Focal loss multiplies by (1-p_t)^γ, reducing easy examples' contribution exponentially. The model effectively only trains on hard examples where p_t is low. Combined with α-balancing, this solves the foreground-background imbalance that plagued single-stage detectors.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the key advantage of Huber loss over pure MSE?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="faster" onclick="checkLF('faster')"> It converges faster</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="outlier" onclick="checkLF('outlier')"> It's robust to outliers — uses quadratic loss for small errors (smooth) but linear for large errors (constant gradient), so a single outlier doesn't dominate training</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="simpler" onclick="checkLF('simpler')"> It's simpler to implement</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="memory" onclick="checkLF('memory')"> It uses less memory</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1708.02002">Focal Loss for Dense Object Detection (Lin et al., 2017)</a> — the RetinaNet paper</li>
+  <li><a href="https://arxiv.org/abs/1503.03832">FaceNet: Triplet Loss (Schroff et al., 2015)</a></li>
+  <li><a href="https://arxiv.org/abs/2002.05709">A Simple Framework for Contrastive Learning (Chen et al., 2020)</a> — SimCLR / NT-Xent</li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="09-optimizer-variants.html">Optimizer Variants</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="07-autoencoders.html">Previous: Autoencoders</a></p>
+</div>
+<script>
+function checkLF(v){const fb=document.getElementById('q1-fb');if(v==='outlier'){fb.className='quiz-feedback correct';fb.textContent='Correct! Huber switches from quadratic (MSE-like) to linear (MAE-like) at the threshold δ. For small residuals, it\'s smooth and differentiable (good for convergence). For large residuals, gradient magnitude is capped at δ — a single outlier at error=100 contributes the same gradient as δ regardless of actual error.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Huber\'s advantage is outlier robustness. MSE penalizes large errors quadratically, making a single outlier dominate the loss. Huber caps the penalty for large errors at a linear rate, keeping training stable in the presence of outliers.';}
+}
+</script>
+</body></html>

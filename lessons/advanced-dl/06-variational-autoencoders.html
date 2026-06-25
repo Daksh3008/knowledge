@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Advanced DL 6: Variational Autoencoders</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;}</style>
+</head>
+<body>
+<h1>Variational Autoencoders</h1>
+<p><strong>Advanced DL 6</strong> — VAEs: how to build a generative model with a smooth, probabilistic latent space. The reparameterization trick, ELBO, β-VAE, and the VAE's role in Stable Diffusion.</p>
+<div class="note"><strong>Why this matters:</strong> VAEs are the compression backbone of Stable Diffusion — the latent space where diffusion happens is a VAE latent space. Understanding VAEs is essential for grasping modern generative pipelines.</div>
+
+<h2>Probabilistic Encoder: q(z|x) → μ, σ</h2>
+<p>Unlike a standard autoencoder that outputs a single latent vector, the VAE encoder outputs a <strong>distribution</strong>: mean μ and log-variance log σ² for each latent dimension. The latent code z is <em>sampled</em> from N(μ, σ²I). This forces the latent space to be smooth — nearby points in z-space produce similar outputs.</p>
+<div class="formula-box">Encoder: q<sub>φ</sub>(z|x) = N(z; μ<sub>φ</sub>(x), σ²<sub>φ</sub>(x)·I)</div>
+
+<h2>The Reparameterization Trick</h2>
+<p>Sampling z ~ N(μ, σ²) blocks gradient flow (you can't backprop through a sampling operation). The fix: sample ε ~ N(0, I) from a fixed distribution, then compute:</p>
+<div class="formula-box">z = μ + σ ⊙ ε&emsp;where ε ~ N(0, I)</div>
+<p>Now μ and σ are deterministic functions of x, and the randomness is external. Gradients flow through μ and σ cleanly. This one trick makes VAE training possible with standard backpropagation.</p>
+
+<h2>ELBO Loss: Reconstruction + KL Divergence</h2>
+<div class="formula-box">ELBO = E<sub>q(z|x)</sub>[log p(x|z)] - β·KL(q(z|x) || p(z))</div>
+<p><strong>Reconstruction term:</strong> E[log p(x|z)] — how well the decoder reconstructs x from the sampled z. Typically MSE or binary cross-entropy.<br>
+<strong>KL divergence:</strong> KL(q(z|x) || N(0,I)) — pushes each sample's posterior toward the prior. This regularizes the latent space to be continuous (no gaps) and complete (every point decodes to something plausible).</p>
+
+<h2>β-VAE and Disentanglement</h2>
+<p>Adding a weight β > 1 on the KL term forces the latent representation to be more <strong>disentangled</strong> — individual latent dimensions correspond to independent, interpretable factors of variation (e.g., one dimension controls rotation, another controls thickness). The tradeoff: higher β → more disentanglement but worse reconstruction.</p>
+
+<h2>Why VAEs Produce Blurrier Images Than GANs</h2>
+<ul>
+  <li><strong>MSE loss:</strong> Minimizing pixel-wise squared error encourages the model to average over plausible outputs — the average of multiple sharp images is blurry.</li>
+  <li><strong>KL penalty:</strong> Forces the posterior to cover the prior, limiting how peaked the decoder distribution can be. GANs have no such constraint and can produce arbitrarily sharp outputs.</li>
+  <li><strong>Connection to diffusion:</strong> Stable Diffusion solves this by using the VAE only for compression (latent space), then running a diffusion model in that latent space. The diffusion model handles sharpness; the VAE handles efficiency.</li>
+</ul>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What does the reparameterization trick do and why is it necessary?"<br>
+<strong>A:</strong> Sampling z from N(μ,σ²) is a stochastic node — gradients can't flow through randomness. The trick rewrites z = μ + σ·ε where ε is sampled from a fixed N(0,I) outside the computation graph. Now μ and σ are deterministic w.r.t. the input, so backprop works. Without this, you'd need high-variance score-function estimators (REINFORCE), which are impractical for high-dimensional latent spaces.</p>
+<p><strong>Q:</strong> "Why would you use a VAE over a GAN or diffusion model?"<br>
+<strong>A:</strong> VAEs give you an explicit latent representation and an encoder (unlike GANs), enabling tasks like compression, interpolation, and representation learning. They compute a valid lower bound on log-likelihood — useful for anomaly detection. They're also the preferred compression stage in latent diffusion models (Stable Diffusion). Use GANs for sharp image generation, VAEs for anything needing latent structure or likelihoods.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What does the KL divergence term in the VAE loss accomplish?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="recon" onclick="checkVAE('recon')"> It improves reconstruction quality</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="regularize" onclick="checkVAE('regularize')"> It regularizes the latent space by pushing q(z|x) toward the prior N(0,I), ensuring smoothness, continuity, and generative capability</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="speed" onclick="checkVAE('speed')"> It makes training faster</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="sparsity" onclick="checkVAE('sparsity')"> It encourages sparse latent representations</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1312.6114">Auto-Encoding Variational Bayes (Kingma & Welling, 2013)</a> — the original VAE paper</li>
+  <li><a href="https://arxiv.org/abs/1802.04942">Understanding disentangling in β-VAE (Burgess et al., 2018)</a></li>
+  <li><a href="https://lilianweng.github.io/posts/2018-08-12-vae/">Lil'Log: VAE Tutorial</a> — excellent explainer with visualizations</li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="07-autoencoders.html">Autoencoders</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="05-deep-rl.html">Previous: Deep Reinforcement Learning</a></p>
+</div>
+<script>
+function checkVAE(v){const fb=document.getElementById('q1-fb');if(v==='regularize'){fb.className='quiz-feedback correct';fb.textContent='Correct! The KL term KL(q(z|x) || p(z)) pulls each sample\'s posterior toward the standard Gaussian prior. This creates a smooth, continuous latent space without dead zones — samples from N(0,I) decode to plausible outputs, and interpolation between latent points produces smooth transitions.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The KL divergence regularizes the latent space by keeping q(z|x) close to the prior N(0,I). Without it, the encoder could place every input in a disjoint region of z-space, making the latent space useless for generation (sampling from the prior would decode to noise).';}
+}
+</script>
+</body></html>

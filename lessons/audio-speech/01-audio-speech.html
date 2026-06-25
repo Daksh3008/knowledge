@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Audio & Speech 1: Audio ML Fundamentals</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Audio ML Fundamentals</h1>
+<p><strong>Audio & Speech 1</strong> — Spectrograms, speech recognition pipelines, and foundational architectures.</p>
+<div class="note"><strong>You'll get:</strong> Understanding of how raw audio becomes machine-readable, why speech is hard, and the key architectures (Whisper, Wav2Vec 2.0, HuBERT) that power modern ASR.</div>
+
+<h2>From Waveform to Features</h2>
+<p>Raw audio is a 1D time series sampled at rates like 16 kHz (speech) or 44.1 kHz (music). A 1-second clip at 16 kHz = 16,000 amplitude values. ML models don't work on raw waveforms directly — they need a <strong>spectral representation</strong>.</p>
+<p><strong>Short-Time Fourier Transform (STFT):</strong> Slice the signal into overlapping windows (e.g. 25ms with 10ms hop), apply FFT to each window. Result: a 2D <strong>spectrogram</strong> (time × frequency).</p>
+<p><strong>Mel Spectrogram:</strong> Human hearing is logarithmic — we distinguish 100 Hz from 200 Hz easily, but not 10,000 Hz from 10,100 Hz. The mel scale maps frequencies nonlinearly to mimic this. Mel filter banks compress the linear spectrogram into ~80 mel bands.</p>
+<p><strong>MFCC (Mel-Frequency Cepstral Coefficients):</strong> Take the mel spectrogram, apply DCT (discrete cosine transform), keep the first ~13 coefficients. MFCCs decorrelate features and capture the spectral envelope. Historically dominant in ASR, now often replaced by raw log-mel spectrograms for deep learning.</p>
+
+<h2>Why Audio is Harder than Text</h2>
+<p>Audio is a <strong>continuous physical signal</strong> — no discrete tokens like words. It varies in length (same sentence spoken fast vs slow), has background noise, speaker variation (accent, pitch, speed), and co-articulation (neighboring sounds blend). There's no natural "word boundary" in the waveform. This makes alignment between audio frames and output text a fundamental problem.</p>
+
+<h2>Speech Recognition Pipeline</h2>
+<p>Traditional ASR has three components:</p>
+<ul>
+  <li><strong>Acoustic Model:</strong> Maps audio frames → phonemes (or subword units). Historically GMM-HMM, now deep neural networks.</li>
+  <li><strong>Language Model:</strong> Scores how likely a sequence of words is. "recognize speech" > "wreck a nice beach."</li>
+  <li><strong>Decoder:</strong> Combines acoustic + language model scores to find the most probable transcription. Uses WFST (Weighted Finite State Transducer) graphs or beam search.</li>
+</ul>
+<p>End-to-end models (Whisper, Wav2Vec 2.0) collapse these into a single neural network.</p>
+
+<h2>CTC Loss (Connectionist Temporal Classification)</h2>
+<div class="formula-box">P(text | audio) = Σ P(alignment | audio) over all valid alignments</div>
+<p>CTC (Graves et al., 2006) solves the <strong>alignment problem</strong>: we know the transcript but not which audio frames correspond to which characters. CTC introduces a blank token (ϵ) and defines all valid alignments (e.g., "hϵeϵllϵo" → "hello"). The loss marginalizes over all alignments using a forward-backward dynamic programming algorithm — no forced alignment needed.</p>
+<p>CTC is alignment-free, handles variable-length input/output, and is the standard output layer for many speech models.</p>
+
+<h2>Key Architectures</h2>
+<p><strong>Whisper (OpenAI, 2022):</strong> Encoder-decoder Transformer trained on 680,000 hours of weakly labeled multilingual data. Input: 80-channel log-mel spectrogram. Output: text tokens (can do transcription, translation, language ID, voice activity detection — multitask). Trained with simple cross-entropy, no CTC needed because the decoder handles alignment via attention. Strengths: robustness across languages and noise conditions. Weakness: large model, not streaming.</p>
+<p><strong>Wav2Vec 2.0 (Meta, 2020):</strong> Self-supervised pretraining on raw audio, then fine-tuned on labeled data with CTC. Pretraining: encode raw waveform with CNN → quantize representations via Gumbel-softmax → contrastive loss distinguishes the true quantized representation from distractors (similar to CPC). This learns speech units without transcripts. Fine-tuned on just 10 minutes of labeled data, it matched prior SOTA trained on 100× more.</p>
+<p><strong>HuBERT (Meta, 2021):</strong> Also self-supervised, but uses masked prediction instead of contrastive. Audio is clustered into discrete units (pseudo-labels via k-means on MFCCs or learned features). The model predicts the cluster ID of masked frames. Iteratively refines clusters using the model's own representations. BERT for audio — masked unit prediction without needing paired text.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why does CTC use a blank token and not just allow repeated letters?"<br>
+<strong>A:</strong> Without a blank, you can't distinguish "hello" from "helo" — consecutive identical letters would collapse. The blank token enables the model to explicitly mark character boundaries: "h-e-ll-o" (with blanks between) is distinguishable from "h-e-l-o." The blank also lets CTC output fewer units than input frames without forcing every frame to emit a letter.</p>
+<p><strong>Q:</strong> "How does Wav2Vec 2.0 learn speech representations without any labels?"<br>
+<strong>A:</strong> It uses contrastive learning: the CNN encoder processes raw audio, then a quantization module maps continuous representations to discrete codes via a Gumbel-softmax codebook. For each masked timestep, the model must identify the true quantized code from a set of distractors (other timesteps' codes). This pushes the encoder to learn phoneme-like distinctions — because only semantically similar sounds share codes. The codebook acts as a bottleneck that forces meaningful discretization.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What does the mel scale approximate?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="freq" onclick="checkAudio1('freq')"> Linear frequency resolution across all bands</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="hearing" onclick="checkAudio1('hearing')"> Human auditory perception — high resolution at low frequencies, compressed at high frequencies</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="phase" onclick="checkAudio1('phase')"> Phase alignment between overlapping audio windows</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="noise" onclick="checkAudio1('noise')"> Background noise removal from raw waveforms</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://www.assemblyai.com/blog/how-does-speech-recognition-work/">How Speech Recognition Works (AssemblyAI)</a></li>
+  <li><a href="https://arxiv.org/abs/2212.04356">Whisper Paper (OpenAI, 2022)</a></li>
+  <li><a href="https://arxiv.org/abs/2006.11477">Wav2Vec 2.0 Paper (Meta, 2020)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="02-audio-generation.html">Audio Generation (WaveNet, MusicGen)</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="../classic-ml/06-deep-learning.html">Previous: Classic ML — Deep Learning</a></p>
+</div>
+
+<script>
+function checkAudio1(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'hearing') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! The mel scale is perceptual: below ~1000 Hz it is roughly linear, above that it is logarithmic, matching how humans discriminate pitch.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The mel scale is designed to mimic human auditory perception — we hear pitch differences on a roughly logarithmic scale, so low frequencies have higher resolution and high frequencies are compressed.'; }
+}
+</script>
+</body>
+</html>

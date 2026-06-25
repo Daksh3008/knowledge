@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classic ML 10: Gaussian Mixture Models</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Gaussian Mixture Models</h1>
+<p><strong>Classic ML 10</strong> — Soft clustering with probability: when points don't belong to just one cluster.</p>
+<div class="note"><strong>You'll get:</strong> Understanding of GMMs as probabilistic K-Means, the EM algorithm that trains them, when to prefer soft assignments over hard clusters, and connection to VAEs.</div>
+
+<h2>K-Means vs GMM</h2>
+<p>K-Means assigns each point to exactly <strong>one</strong> cluster (hard assignment). It assumes spherical, equal-sized clusters. If your data has elongated, overlapping, or differently-shaped clusters, K-Means fails.</p>
+<p>GMM says: each cluster is a Gaussian distribution (mean &mu;, covariance &Sigma;). Each point has a <strong>probability</strong> of belonging to each cluster. A point near the boundary gets 60% cluster A, 40% cluster B — honest about uncertainty.</p>
+
+<h2>The Model</h2>
+<div class="formula-box">P(x) = &Sigma; &#960;&#7522; &middot; N(x | &mu;&#7522;, &Sigma;&#7522;)</div>
+<p>A weighted sum of K Gaussian distributions. Each Gaussian has three parameters: <strong>mean</strong> (center), <strong>covariance</strong> (shape/size/orientation), and <strong>mixing weight &pi;</strong> (how prominent this cluster is).</p>
+<p><strong>Covariance types:</strong></p>
+<ul>
+  <li><strong>Full:</strong> Each cluster can be any ellipse shape — most flexible, most parameters.</li>
+  <li><strong>Tied:</strong> All clusters share one covariance — fewer parameters, better with small data.</li>
+  <li><strong>Diagonal:</strong> Ellipses aligned with axes — compromise between full and spherical.</li>
+  <li><strong>Spherical:</strong> All clusters are circles — essentially K-Means with probabilities.</li>
+</ul>
+
+<h2>EM Algorithm (Expectation-Maximization)</h2>
+<p>Training GMMs uses EM — alternating between two steps until convergence:</p>
+<p><strong>E-step (Expectation):</strong> Given current Gaussians, compute the probability each point belongs to each cluster (soft assignments / "responsibilities").</p>
+<p><strong>M-step (Maximization):</strong> Given those responsibilities, recompute the best means, covariances, and mixing weights. This is a weighted maximum-likelihood fit.</p>
+<p>Repeat until the log-likelihood stabilizes. EM guarantees improvement each iteration but may converge to a local optimum — run multiple times with different initializations.</p>
+
+<h2>When to Use GMM</h2>
+<ul>
+  <li><strong>Soft clustering:</strong> Need probability of membership, not just labels.</li>
+  <li><strong>Elongated/rotated clusters:</strong> Full covariance handles shapes K-Means can't.</li>
+  <li><strong>Density estimation:</strong> GMM is a generative model — you can sample new points from it.</li>
+  <li><strong>Anomaly detection:</strong> Low probability under the GMM = anomaly (if P(x) < threshold, it's unusual).</li>
+  <li><strong>Background subtraction:</strong> Model the background with a GMM, flag foreground pixels.</li>
+</ul>
+
+<h2>Drawbacks</h2>
+<ul>
+  <li><strong>Local optima:</strong> EM converges to a local max. K-Means++ style initialization helps.</li>
+  <li><strong>Choosing K:</strong> Same problem as K-Means — BIC or AIC (information criteria) help more than the elbow method for GMMs.</li>
+  <li><strong>Curse of dimensionality:</strong> Full covariance has O(d²) parameters per cluster. High-dimensional data forces diagonal or spherical covariance.</li>
+  <li><strong>Sensitive to outliers:</strong> A single far-away point can pull a Gaussian's mean. Robust variants use Student-t distributions instead.</li>
+</ul>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How does EM differ from K-Means?"<br>
+<strong>A:</strong> K-Means does hard assignment (each point → one cluster) and updates centroids as the mean of assigned points. EM does soft assignment (each point → probabilities across clusters) and updates Gaussian parameters as a weighted fit. EM is K-Means generalized to probability.</p>
+<p><strong>Q:</strong> "What does GMM give you that K-Means doesn't?"<br>
+<strong>A:</strong> Uncertainty quantification (membership probabilities), cluster shape flexibility (covariances), and a generative model (can sample new data). K-Means is simpler, faster, and often good enough — but when you need probabilities or non-spherical clusters, GMM is the answer.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Which covariance type makes GMM equivalent to probabilistic K-Means?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="checkQ()"> Full</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="checkQ()"> Tied</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="c" onclick="checkQ()"> Diagonal</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="d" onclick="checkQ()"> Spherical</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://scikit-learn.org/stable/modules/mixture.html">scikit-learn Gaussian Mixture Models</a></li>
+  <li><a href="https://www.youtube.com/watch?v=qMTuMa86NzU">StatQuest: GMMs</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="11-hidden-markov-models.html">Hidden Markov Models</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="09-regularization.html">Previous: Regularization</a></p>
+</div>
+
+<script>
+function checkQ() {
+  const fb = document.getElementById('q1-fb');
+  const v = document.querySelector('input[name="q1"]:checked').value;
+  if (v === 'd') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Spherical covariance means each cluster is a circle with equal variance in all directions — just like K-Means. The only difference is soft vs hard assignment.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Spherical covariance constrains each cluster to equal variance in all directions (a circle), matching K-Means assumptions. Full/tied/diagonal allow non-circular shapes that K-Means cannot model.'; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>LLMs 10: Advanced Prompting Techniques</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{font-family:'IBM Plex Mono',monospace;background:var(--code-bg);padding:0.8rem 1rem;border-radius:6px;margin:1rem 0;text-align:center;font-size:0.95rem;}</style>
+</head>
+<body>
+<h1>Advanced Prompting Techniques</h1>
+<p><strong>LLMs 10</strong> — From Chain-of-Thought to Graph of Thoughts: the prompting strategies that turn a text predictor into a reasoning engine.</p>
+<div class="note"><strong>Why this matters:</strong> Prompting is the cheapest way to boost LLM performance. These techniques can improve accuracy by 20-50% on reasoning tasks — no fine-tuning, no model changes, just smarter prompts.</div>
+
+<h2>Chain-of-Thought (CoT)</h2>
+<p><strong>Zero-shot CoT:</strong> Add "Let's think step by step" to the prompt. Surprisingly effective — it triggers autoregressive reasoning, letting the model allocate more compute to hard problems. <strong>Few-shot CoT:</strong> Provide 2-3 examples with full reasoning traces. More reliable but consumes more prompt tokens.</p>
+<div class="formula-box">
+Zero-shot CoT:<br>
+Q: "If a train travels 60 miles in 2 hours, what's its speed?"<br>
+A: "Let's think step by step. Distance = 60 miles, Time = 2 hours. Speed = Distance / Time = 60 / 2 = 30 mph."<br><br>
+When CoT helps: math, logic, multi-step reasoning, planning<br>
+When it doesn't: simple factual recall (model already knows the answer)
+</div>
+
+<h2>Self-Consistency</h2>
+<p>Sample multiple CoT reasoning paths (with temperature > 0), then take a <strong>majority vote</strong> on the final answer. Different reasoning paths can lead to different answers — self-consistency exploits the insight that correct reasoning is more likely to converge on the right answer than any single incorrect path. Typically improves accuracy by 5-15% over single CoT.</p>
+
+<h2>Tree of Thoughts (ToT)</h2>
+<p>Instead of one linear reasoning chain, explore <strong>multiple branches</strong> at each step, evaluate their promise (using the LLM itself as a heuristic), expand the most promising ones, and <strong>backtrack</strong> when a branch dead-ends. This turns prompting into a tree search — BFS or DFS over reasoning states. Graph of Thoughts extends this to arbitrary graph structures, allowing reasoning paths to merge.</p>
+
+<h2>ReAct: Reasoning + Acting</h2>
+<p>Interleave reasoning traces with actions (tool calls, API queries, web searches). The model thinks ("I need to find the population of Tokyo"), acts (calls a search tool), observes the result, and continues reasoning. ReAct bridges prompting and agent behavior — the prompt format enables the model to use external tools while maintaining a coherent reasoning chain.</p>
+
+<h2>Chain-of-Verification (CoVe)</h2>
+<p>A prompting pattern where the model generates a response, then generates verification questions about its own output, answers them independently, and revises if inconsistencies are found. This self-verification loop reduces hallucinations by catching factual errors the model wouldn't notice during a single forward pass. Particularly effective for factual claims, dates, names, and statistics where errors are common but verifiable.</p>
+
+<h2>Automatic Prompt Engineering (APE)</h2>
+<p>Use an LLM to <strong>generate candidate prompts</strong>, evaluate them on a held-out set, and select the best one. The meta-prompt: "Generate N variations of this prompt to maximize accuracy." This automates what was previously a manual art — prompt engineering done by AI, for AI. Particularly useful for discovering prompts that humans wouldn't think of.</p>
+
+<h2>Few-Shot vs Zero-Shot: When Examples Help</h2>
+<p>Few-shot prompting provides labeled examples in the prompt. It works well when the task format is unusual or the model needs calibration. But it has diminishing returns — going from 0 to 3 examples gives most of the gain; 3 to 10 adds little and costs significant tokens. Zero-shot is preferred when the task is straightforward and well-represented in training data. The best strategy: start with zero-shot; if accuracy is insufficient, add 2-3 examples; if still insufficient, the problem may be a capability limit (need a better model), not a prompting limit.</p>
+
+<h2>Token Economics</h2>
+<p>Long prompts (few-shot CoT, ToT) consume significant tokens. A single few-shot CoT prompt can use 500-2000 tokens before generating a single output token — at scale, this doubles or triples inference costs. The trade-off: prompt tokens (one-time) vs improved accuracy (fewer retries). For high-stakes tasks, the extra tokens are worth it.</p>
+
+<h2>Structured Prompting for Specific Tasks</h2>
+<p>Different tasks benefit from different prompt structures. For classification: "Classify the following text as Positive, Negative, or Neutral. Text: {input} Answer:" — the answer token directly maps to a label. For extraction: provide a template with placeholders the model fills in. For summarization: "Summarize in 3 bullet points" works better than "Summarize" because the structure constraint guides the model's output format. For math: "Let's solve this step by step. First, identify the knowns and unknowns..." structures the reasoning. The common thread: structure reduces the search space, making the model's job easier and the output more predictable. The more you constrain the output format, the more reliable the model becomes — but also the less creative.</p>
+
+<h2>When NOT to Use CoT</h2>
+<p>CoT adds latency, cost, and the risk of the model talking itself into wrong answers. Avoid it when:</p>
+<ul>
+  <li>The task is simple factual recall (the model either knows it or doesn't — reasoning doesn't help)</li>
+  <li>Latency is critical (CoT can 3-5x output tokens)</li>
+  <li>The model is small (&lt;7B) — CoT can actually degrade performance because small models can't reliably maintain coherent multi-step reasoning chains</li>
+  <li>The task is creative writing where "reasoning through" a poem destroys poetic quality</li>
+</ul>
+<p>Rule of thumb: use CoT when the task feels like a "math problem" (reasoning required), skip it when it feels like a "trivia question" (factual recall). When in doubt, A/B test with and without CoT on a held-out eval set — the data, not intuition, should decide.</p>
+
+<h2>Analogies and Metaphor Prompting</h2>
+<p>An underexplored but powerful technique: asking the model to reason by analogy. "Solve this problem by drawing an analogy to a simpler problem you already know." This leverages the model's ability to map structural patterns across domains. For example, asking the model to debug code by analogy to fixing a broken machine can surface different reasoning pathways than direct CoT. The model might notice pattern similarities between software components and mechanical systems that lead to insights a linear CoT wouldn't produce. This technique is less systematic than CoT or ToT but can produce creative, non-obvious solutions for open-ended problems. The risk: analogy can lead to false equivalences — the model "reasons" from a bad analogy and produces a plausible but wrong answer. Use when standard reasoning techniques fail; verify outputs carefully.</p>
+
+<h2>Role Prompting and Persona Design</h2>
+<p>Assigning the model a role ("You are an expert Python developer with 20 years of experience...") can significantly improve performance on domain-specific tasks. The mechanism: role descriptions activate the relevant knowledge distribution in the model's training data — when the model "believes" it's an expert, it samples from the subspace of its training data where experts are speaking. This is not consciousness or role-play; it's a statistical effect of conditioning the generation on role tokens. Practical tip: be specific in role design. "You are an expert" helps a little; "You are a senior Python developer who specializes in async IO and has contributed to the asyncio library" helps a lot. The specificity narrows the model's sampling distribution to exactly the knowledge you need. But beware: overly confident role assignments can increase hallucination — the model tries too hard to "sound like an expert" and fabricates details.</p>
+
+<h2>Prompt Caching and Optimization at Scale</h2>
+<p>When prompts become long (few-shot CoT, RAG context), the cost shifts from generation to prompt processing. Techniques to manage this: prompt compression (use a smaller model to summarize long contexts before passing to the main model), retrieval-based prompt construction (dynamically select the most relevant few-shot examples rather than using a fixed set), and prompt version control (track which prompt version produced which outcomes — essential for debugging production LLM applications). Some companies now spend more on prompt tokens than generation tokens. Optimizing prompt efficiency is as important as optimizing model inference — every token in the prompt is a token you're paying for, and long prompts add latency that compounds across users. Treat prompts as code: version them, test them, and optimize them with the same rigor you'd apply to any performance-critical system.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "When should you use CoT vs when is it a waste of tokens?"<br>
+<strong>A:</strong> Use CoT for tasks requiring multi-step reasoning: math problems, logic puzzles, planning, code generation, and complex analysis. Skip it for simple factual queries ("What is the capital of France?"), straightforward translations, or when latency/cost is critical and the task doesn't require reasoning. A good heuristic: if a human would need to think through the answer, the model probably benefits from CoT.</p>
+<p><strong>Q:</strong> "How does Tree of Thoughts improve over Chain-of-Thought?"<br>
+<strong>A:</strong> CoT commits to one reasoning path — if it makes an early mistake, the entire chain is wrong. ToT explores multiple branches at each reasoning step, evaluates them, and backtracks from dead ends. This is especially valuable for tasks with branching solutions (creative writing, planning, game playing) where exploration and evaluation matter more than a single linear chain.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why does Self-Consistency improve accuracy over a single Chain-of-Thought response?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="longer" onclick="checkAP('longer')"> It generates longer responses</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="vote" onclick="checkAP('vote')"> It samples multiple reasoning paths and uses majority voting — correct reasoning paths tend to converge on the same answer, while individual errors get outvoted</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="temp" onclick="checkAP('temp')"> It uses a higher temperature setting</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="model" onclick="checkAP('model')"> It uses a better model for each path</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2201.11903">Chain-of-Thought Prompting (Wei et al.)</a></li>
+  <li><a href="https://arxiv.org/abs/2305.10601">Tree of Thoughts (Yao et al.)</a></li>
+  <li><a href="https://arxiv.org/abs/2211.01910">Automatic Prompt Engineering (Zhou et al.)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="11-llm-evaluation.html">LLM Evaluation Benchmarks</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="09-gpt-variants-deep-dive.html">Previous: GPT Variants</a></p>
+</div>
+<script>
+function checkAP(v){const fb=document.getElementById('q1-fb');if(v==='vote'){fb.className='quiz-feedback correct';fb.textContent='Correct! Self-Consistency runs multiple CoT samplings and takes a majority vote. The key insight: for reasoning tasks, the model has a higher probability of producing the correct answer overall — but any single reasoning path might contain an error. By sampling multiple diverse paths, the correct answer emerges as the consensus.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Self-Consistency improves accuracy by sampling multiple diverse reasoning chains and taking a majority vote on the final answer. Individual errors are random, but correct reasoning converges on the same answer.';}
+}
+</script>
+</body></html>

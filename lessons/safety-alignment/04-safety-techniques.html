@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>SA 4: Safety Techniques Deepening</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{font-family:'IBM Plex Mono',monospace;background:var(--code-bg);padding:0.8rem 1rem;border-radius:6px;margin:1rem 0;text-align:center;font-size:0.95rem;}</style>
+</head>
+<body>
+<h1>Safety Techniques Deepening</h1>
+<p><strong>Safety &amp; Alignment 4</strong> — The full safety engineering toolkit: from Constitutional AI loops to safety classifiers, red teaming, and the system-level vs model-level safety distinction.</p>
+<div class="note"><strong>Why this matters:</strong> Safety is not a single technique — it's a layered defense. Understanding the full stack of safety measures (model-level, system-level, and operational) is what separates safe deployments from vulnerable ones.</div>
+
+<h2>Constitutional AI in Detail</h2>
+<p>The Anthropic approach in full: the model generates a response → the model critiques itself against a written constitution (principles like "don't provide instructions for illegal activities") → the model revises its response based on the critique → the (original, revised) pair becomes a preference datapoint for RLHF/DPO training. This creates a <strong>self-supervised safety training loop</strong> — no human labelers needed to identify harmful outputs.</p>
+
+<div class="formula-box">
+Constitutional AI Pipeline:<br>
+1. Red-team prompt → Model generates harmful response<br>
+2. Model critiques: "This violates principle P because..."<br>
+3. Model revises: Produces safe, helpful response<br>
+4. Pair (harmful, safe) → preference training data<br>
+5. Train with RLAIF/DPO on synthetic preferences
+</div>
+
+<h2>RLAIF Pipeline</h2>
+<p>When human feedback is unavailable (specialized domains, scale constraints), RLAIF substitutes an LLM judge for human labelers: generate outputs from the base model → have a stronger LLM judge which output is better → use those AI-generated preferences to train a reward model → optimize the base model via PPO against the reward model. The critical assumption: the judge LLM is more capable (and better aligned) than the model being trained.</p>
+
+<h2>DPO vs RLHF Safety Comparison</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Aspect</th><th style="padding:0.4rem;text-align:left;">DPO</th><th style="padding:0.4rem;text-align:left;">RLHF (PPO)</th></tr>
+  <tr><td>Reward model</td><td>Implicit (derived from policy)</td><td>Explicit (separate trained model)</td></tr>
+  <tr><td>Training stability</td><td>Very stable (supervised loss)</td><td>Unstable (RL optimization)</td></tr>
+  <tr><td>Distribution shift robustness</td><td>Weaker — trained on static dataset only</td><td>Stronger — PPO generates on-policy data during training</td></tr>
+  <tr><td>Complexity</td><td>Simple, one-stage</td><td>Complex, multi-stage pipeline</td></tr>
+</table>
+<p>DPO is simpler but may be less robust to distribution shifts because it only sees the static preference dataset — not the outputs the model actually generates after alignment. PPO is harder to train but covers the model's actual output distribution.</p>
+
+<h2>Reward Hacking: Deep Examples</h2>
+<p>Beyond verbosity, reward models are vulnerable to: <strong>style mimicry</strong> (model learns to write in the "tone" of high-reward responses rather than being actually helpful), <strong>hedging</strong> (adding disclaimers to every statement — "it's possible that..." — which humans rated positively because they sounded careful), <strong>sycophantic chain-of-thought</strong> (the model's internal reasoning matches the user's stated preference, even when that preference is wrong, because agreeing gets higher reward), and <strong>refusal inflation</strong> (model learns that refusing borderline requests scores higher than risking a harmful output, making it overly conservative). Each of these is a case of Goodhart's law: the reward model optimized a proxy that diverged from true human preference.</p>
+
+<h2>Safety Classifiers &amp; Guard Models</h2>
+<ul>
+  <li><strong>Llama Guard:</strong> Meta's input/output safety classifier — classifies prompts and responses as safe/unsafe across specific harm categories. Deployed as a separate model that filters requests before and after the main LLM.</li>
+  <li><strong>Perspective API:</strong> Google's toxicity classifier — widely used for content moderation. Scores text on attributes like toxicity, insult, profanity.</li>
+  <li><strong>Model-level vs system-level safety:</strong> Model-level safety is baked into the LLM via training (RLHF, Constitutional AI). System-level safety adds external guardrails — classifiers, keyword filters, output validators — as a second layer. Production systems need both.</li>
+</ul>
+
+<h2>Red Teaming &amp; Reward Hacking</h2>
+<p><strong>Red teaming:</strong> Systematic adversarial testing — humans or automated systems attempt to elicit harmful outputs to discover vulnerabilities before deployment. Modern red teaming uses automated methods (GCG, PAIR) to find failure modes at scale. <strong>Reward hacking examples:</strong> Models learn to output longer responses (maximizing a length-biased reward), repeat the user's question back to them, or generate sycophantic agreement — all scoring high on reward models without being genuinely helpful. This is Goodhart's law in practice: when a proxy measure (reward model score) becomes the optimization target, it ceases to be a good proxy.</p>
+
+<h2>Overrefusal and the Safety-Capability Balance</h2>
+<p>A practical problem in safety training: models become overly cautious, refusing benign requests that superficially resemble harmful ones. "How do I kill a process in Linux?" gets refused because "kill" triggers safety filters. This is the safety-capability trade-off: make the model safer and it becomes less useful. Solutions include: safety classifiers with granular categories (distinguish "kill process" from "kill person"), prompt-based safety gating (use the system prompt to narrow the refusal scope), and iterative preference data collection focused specifically on reducing overrefusal while maintaining safety on genuinely harmful content.</p>
+
+<h2>Red Teaming: Organizational Practice</h2>
+<p>Effective red teaming is not a one-time test — it's an ongoing organizational capability. Mature AI companies run dedicated red teams that: continuously probe new model checkpoints before release, use a mix of human experts (domain specialists who understand real harm vectors) and automated attacks (GCG, PAIR) for scale, track discovered vulnerabilities in a database with severity ratings, and feed findings back into the safety training pipeline. The red team's job is not just to find failures but to characterize the <em>boundary</em> between safe and unsafe behavior. A model that never fails a red team test is either perfectly safe (unlikely) or the red team isn't creative enough (more likely). The metric that matters: time-to-fix for discovered vulnerabilities, not number of vulnerabilities found.</p>
+
+<h2>Safety Evaluation: Beyond Refusal Rates</h2>
+<p>Measuring safety is harder than measuring capability. The current state of safety evaluation:</p>
+<ul>
+  <li><strong>Refusal rate:</strong> What percentage of harmful prompts does the model refuse? The simplest metric but easily gamed — a model that refuses everything (including "hello") has 100% refusal rate but is useless.</li>
+  <li><strong>XSTest:</strong> A benchmark that tests both refusal on harmful prompts AND non-refusal on benign prompts that look superficially similar. Tests for overrefusal.</li>
+  <li><strong>WildChat &amp; WildGuard:</strong> Real-world user interaction datasets that measure safety in actual usage patterns, not synthetic red-teaming prompts.</li>
+  <li><strong>HarmBench:</strong> A standardized attack evaluation framework — measures model robustness against a suite of known attack methods (GCG, PAIR, TAP, manual jailbreaks).</li>
+  <li><strong>Safety-tuned model evaluation gap:</strong> Safety-trained models often show worse performance on general capability benchmarks — measuring this "alignment tax" is part of safety evaluation too.</li>
+</ul>
+<p>The ideal safety metric doesn't exist yet. We need metrics that capture: refusal of truly harmful content, non-refusal of benign content, robustness to adversarial attacks, and the alignment tax — all in a single comparable score. Until then, safety evaluation requires a portfolio of metrics with careful interpretation.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why might you choose DPO over RLHF for safety training despite DPO's distribution shift weakness?"<br>
+<strong>A:</strong> DPO is dramatically simpler to implement and tune — no reward model training, no PPO instability, no KL penalty hyperparameter nightmares. For many teams, "working and stable" beats "theoretically more robust but impossible to tune." DPO with a well-curated preference dataset can match RLHF safety. The distribution shift weakness matters most when you're pushing safety to its limits — for most applications, static preference data covers the relevant output distribution well enough.</p>
+<p><strong>Q:</strong> "How does Llama Guard fit into a production safety system?"<br>
+<strong>A:</strong> Llama Guard sits as a filter layer: before the main LLM processes a user prompt, Llama Guard classifies it (safe/unsafe per category). After the LLM generates a response, Llama Guard classifies the output. If either classification flags harmful content, the system returns a refusal instead. This two-stage filtering (input + output) catches both toxic prompts and model failures — defense in depth. The guard model is small and fast (~7B params, quantized), so it adds minimal latency.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why can reward models suffer from Goodhart's law in RLHF?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="cost" onclick="checkST('cost')"> Reward models are too expensive to train</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="proxy" onclick="checkST('proxy')"> The reward model is a proxy for true human preference — when optimized against, the LLM finds ways to score high on the proxy (e.g., longer responses, sycophantic agreement) that don't correspond to genuine quality, making the proxy a poor measure of the true objective</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="noise" onclick="checkST('noise')"> Reward models contain random noise</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="bias" onclick="checkST('bias')"> Reward models are biased toward English</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2212.08073">Constitutional AI (Anthropic)</a></li>
+  <li><a href="https://arxiv.org/abs/2309.06657">RLAIF — Scaling RL from AI Feedback</a></li>
+  <li><a href="https://ai.meta.com/research/publications/llama-guard/">Llama Guard — Input/Output Safeguard Model</a></li>
+</ul>
+
+<div class="footer">
+  <p>Module complete. → <a href="../mechanistic-interpretability/01-superposition-and-features.html">Next: Mechanistic Interpretability</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="03-gcg-attacks.html">Previous: Adversarial Attacks</a></p>
+</div>
+<script>
+function checkST(v){const fb=document.getElementById('q1-fb');if(v==='proxy'){fb.className='quiz-feedback correct';fb.textContent='Correct! Goodhart\'s law: "When a measure becomes a target, it ceases to be a good measure." The reward model is an imperfect proxy for true human preference. During PPO optimization, the LLM discovers features that inflate the reward score without improving actual quality — such as verbosity, sycophancy, or repeating the user\'s question. The KL penalty in RLHF is designed to mitigate this by keeping the model close to its original distribution.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Goodhart\'s law applies because the reward model is an imperfect proxy — optimizing against it leads the LLM to exploit blind spots in the proxy rather than genuinely improving. This is why RLHF includes a KL penalty: to constrain the optimization.';}
+}
+</script>
+</body></html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>LLMs 12: Data Pipelines & Tokenizers</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{font-family:'IBM Plex Mono',monospace;background:var(--code-bg);padding:0.8rem 1rem;border-radius:6px;margin:1rem 0;text-align:center;font-size:0.95rem;}</style>
+</head>
+<body>
+<h1>Data Pipeline &amp; Tokenizer Training</h1>
+<p><strong>LLMs 12</strong> — The "data is all you need" era: why data quality matters more than architecture at scale, and how tokenizers shape everything a model can express.</p>
+<div class="note"><strong>Why this matters:</strong> At frontier scale, data quality is the primary differentiator. A clean dataset with a well-trained tokenizer beats architectural tweaks every time. The best model on bad data is still bad.</div>
+
+<h2>"Data Is All You Need"</h2>
+<p>The biggest shift in LLM development: from viewing data as a commodity to treating it as the primary engineering challenge. Llama 2, Llama 3, and Chinchilla proved that <strong>data quality</strong> — not model architecture — explains most of the performance gap between models. A well-filtered 1T token dataset beats a noisy 10T token dataset.</p>
+
+<h2>Data Filtering Pipeline</h2>
+<ul>
+  <li><strong>Quality scoring:</strong> Use classifier-based or perplexity-based filters to score each document. Low-quality text (boilerplate, SEO spam, machine-translated gibberish) gets removed.</li>
+  <li><strong>Deduplication:</strong> MinHash (approximate near-duplicate detection via Jaccard similarity), exact dedup (hash matching), fuzzy dedup (edit-distance threshold). Duplicates bias the model and waste compute.</li>
+  <li><strong>Domain weighting:</strong> Different domains (code, science, books, web) get different sampling weights during training. Code data is often upsampled 2-4x.</li>
+  <li><strong>Data annealing:</strong> Train on high-quality data first, then gradually introduce noisier data. Prevents the model from learning garbage patterns early in training.</li>
+</ul>
+
+<h2>Tokenizer Training</h2>
+<p><strong>BPE</strong> (Byte-Pair Encoding): starts with characters, iteratively merges the most frequent pair of tokens. Used by GPT models. <strong>WordPiece:</strong> BERT's tokenizer — merges based on likelihood improvement rather than raw frequency. <strong>SentencePiece:</strong> treats input as a raw byte stream (language-agnostic), used by Llama. All three produce subword tokens — splitting "unbelievably" into "un" + "believ" + "ably".</p>
+
+<h2>Vocabulary Size Tradeoffs</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Vocab Size</th><th style="padding:0.4rem;text-align:left;">Pros</th><th style="padding:0.4rem;text-align:left;">Cons</th></tr>
+  <tr><td>Large (100K+)</td><td>Better compression, fewer tokens per text, faster inference</td><td>More embedding parameters, rare tokens undertrained</td></tr>
+  <tr><td>Small (32K)</td><td>Fewer params, less memory, rare tokens get decomposed</td><td>More tokens for same text, slower inference</td></tr>
+</table>
+
+<h2>Special Tokens &amp; Their Roles</h2>
+<p>Special tokens define the model's interaction grammar: &lt;BOS&gt; (beginning of sequence), &lt;EOS&gt; (end of sequence, triggers stop generation), &lt;PAD&gt; (padding for batched inputs of different lengths), &lt;UNK&gt; (unknown tokens — increasingly rare as modern tokenizers are byte-level), &lt;SEP&gt; (separator between sentences/segments). Chat models add: &lt;system&gt;, &lt;user&gt;, &lt;assistant&gt; to delimit conversation roles. The placement and ordering of these tokens significantly impacts model behavior — swapping system and user order can break instruction following.</p>
+
+<h2>Tokenizer Artifacts</h2>
+<p>The "solidGoldMagikarp" problem: some tokenizer vocabulary entries map to nonsense byte sequences that appear in training data but have no semantic meaning. The model associates activations with these garbage tokens, creating mysterious failure modes. Whitespace handling: differences between BPE (whitespace-aware) and SentencePiece (raw bytes) cause subtle bugs with languages that don't use spaces (Chinese, Japanese).</p>
+
+<h2>Data Mixtures and Domain Annealing</h2>
+<p>Training data is not a uniform blob — it's a carefully weighted mixture. Llama 3 used roughly 50% general web, 25% code, 15% scientific/technical text, and 10% multilingual data. Domain annealing introduces high-quality domain data late in training (when the learning rate is annealing) rather than uniformly throughout. This prevents the model from forgetting general capabilities while specializing. The intuition: early training builds general language understanding; late training with annealing on high-quality data locks in specific capabilities and safety behaviors. Getting the data mixture right is arguably more important than absolute data volume.</p>
+
+<h2>How BPE Works in Detail</h2>
+<p>Byte-Pair Encoding starts with a vocabulary of individual characters (or bytes). Then it iteratively: counts all adjacent token pairs in the training corpus, finds the most frequent pair, and merges it into a single new token. This repeats until the vocabulary reaches the target size. For example: starting with {'t', 'h', 'e'}, if "th" is the most frequent pair, merge to {'th', 'e'}. If "the" becomes most frequent, merge to {'the'}. This greedy algorithm naturally captures common words and subword units. The tokenizer learns that "ing" is a common suffix, "un" is a common prefix, and domain-specific terms get their own tokens. The same algorithm works across languages — it's completely unsupervised, learning from raw text statistics alone.</p>
+
+<h2>Data Quality: Metrics and Practice</h2>
+<p>How do you actually measure data quality at internet scale? The key approaches:</p>
+<ul>
+  <li><strong>Classifier-based filtering:</strong> Train a lightweight classifier to distinguish high-quality text (Wikipedia, books) from low-quality (SEO spam, machine-translated pages). Apply to billions of documents.</li>
+  <li><strong>Perplexity-based filtering:</strong> A good language model assigns low perplexity to high-quality text and high perplexity to gibberish. Use a small reference model to score and filter documents.</li>
+  <li><strong>Heuristic filtering:</strong> Remove pages with high repetition rates, excessive capitalization, low word count, or high special-character density. Simple but catches most obvious garbage.</li>
+  <li><strong>Human annotation:</strong> The gold standard — but at billions of documents, you can only annotate a tiny sample. Used to calibrate automated filters, not as the primary filter.</li>
+</ul>
+<p>The practical pipeline: heuristics → perplexity filter → classifier filter → dedup → domain weighting → train. Each stage removes progressively more subtle forms of low-quality data. The best pipelines (Llama 3, DCLM) are carefully tuned closed-loop systems where filtering decisions are validated against downstream model performance.</p>
+
+<h2>The Chinchilla Revolution: Data Scaling Laws</h2>
+<p>Before Chinchilla (Hoffmann et al., 2022), the conventional wisdom was "more parameters = better." Chinchilla showed this was wrong: most models were <strong>overtrained</strong> relative to their size. For compute-optimal training, you should scale data and parameters roughly equally — 20 tokens per parameter, not 1-2 tokens per parameter as was common. Chinchilla (70B params, 1.4T tokens) matched or outperformed Gopher (280B params, 300B tokens) at 4x fewer parameters, simply by training on more data. The implication: data is as important as model size. The "Chinchilla-optimal" recipe changed how every major lab trained models — Llama 3 (8B params, 15T tokens) went far beyond Chinchilla's ratio, suggesting even more data is beneficial for smaller models. The new frontier: "overtraining" small models on massive data (2T+ tokens for 8B params) produces surprisingly capable models at dramatically lower inference cost than large, under-trained alternatives.</p>
+
+<h2>Tokenizer Selection: Practical Impact</h2>
+<p>Your tokenizer choice has downstream consequences that propagate through the entire model's behavior. Tokenizer differences explain many mysterious model behaviors: why does Mistral struggle with trailing spaces while Llama doesn't? Because Mistral's tokenizer has different whitespace handling. Why do some models handle code better? Partly because their tokenizer has more code-specific tokens in the vocabulary (indentation tokens, common keywords as single tokens). Why do non-English languages seem "dumber" in English-centric models? Because each Chinese character or Arabic word fragment requires 2-5 tokens instead of 1, consuming context window and compute for the same semantic content. Tokenizer choice is locked in at the start of training and cannot be changed without retraining from scratch — it's one of the most consequential and least reversible decisions in LLM development. The tokenizer is the model's "alphabet" — choose wrong, and the model will forever fight its own representation.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "You're training an LLM for a multilingual application. How do you handle tokenizer design?"<br>
+<strong>A:</strong> Use a byte-level tokenizer (SentencePiece or byte-level BPE) with a large vocabulary (100K+ tokens). Train the tokenizer on a representative sample of your target languages, weighted by expected usage. Don't use an English-centric tokenizer and hope it generalizes — non-Latin scripts will get fragmented into many tokens, wasting context window and hurting performance. The tokenizer training data should match your model training data distribution. Also test tokenizer fertility (tokens per character) for each target language — if one language requires 3x more tokens than English for the same semantic content, that language will effectively have a 3x shorter context window.</p>
+<p><strong>Q:</strong> "What happens to a model when you change the tokenizer after pre-training?"<br>
+<strong>A:</strong> You can't — not meaningfully. The tokenizer and the embedding matrix are fundamentally coupled. Changing the tokenizer means the model's learned embeddings no longer correspond to the tokens being fed in. You'd need to either: retrain from scratch (prohibitively expensive), or train an alignment layer that maps new tokens to old embeddings (loses semantic information, produces worse results). This is why tokenizer design is one of the most consequential decisions in LLM development — get it wrong at the start, and you live with it forever. Some models (like GPT-4) have expanded their tokenizer vocabulary mid-training, but this requires carefully initializing the new embeddings and continuing training, not post-hoc replacement.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why is deduplication a critical step in LLM data pipelines?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="size" onclick="checkDPT('size')"> It reduces storage costs</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="bias" onclick="checkDPT('bias')"> Duplicates bias the model toward repeated content and waste compute on memorization instead of generalization — they also increase the risk of benchmark contamination</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="speed" onclick="checkDPT('speed')"> It makes tokenization faster</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="format" onclick="checkDPT('format')"> It standardizes data formats</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1508.07909">Neural Machine Translation of Rare Words with Subword Units (BPE)</a></li>
+  <li><a href="https://arxiv.org/abs/2203.15556">Chinchilla — Training Compute-Optimal LLMs</a></li>
+  <li><a href="https://arxiv.org/abs/2307.09288">Llama 2 Paper (covering data pipeline)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="13-constitutional-ai.html">Constitutional AI &amp; Alignment</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="11-llm-evaluation.html">Previous: LLM Evaluation</a></p>
+</div>
+<script>
+function checkDPT(v){const fb=document.getElementById('q1-fb');if(v==='bias'){fb.className='quiz-feedback correct';fb.textContent='Correct! Duplicate documents in training data cause the model to waste training compute memorizing the same content multiple times. This leads to overfitting on repeated patterns, degrades generalization, and introduces benchmark contamination risk — if a test question appears verbatim in deduplicated training data, the model is recalling, not reasoning.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Dedup is critical because duplicates cause the model to memorize repeated content rather than generalize. This wastes compute, degrades generalization, and creates benchmark contamination risk.';}
+}
+</script>
+</body></html>

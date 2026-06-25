@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Advanced DL 5: Deep Reinforcement Learning</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;}</style>
+</head>
+<body>
+<h1>Deep Reinforcement Learning</h1>
+<p><strong>Advanced DL 5</strong> — Deep RL algorithms: DQN, A2C/A3C, SAC, TRPO, PPO, and why training RL agents with neural networks is genuinely hard.</p>
+<div class="note"><strong>Why this matters:</strong> Deep RL powers game-playing AIs (AlphaGo, OpenAI Five), robotics, and — critically — RLHF, which aligns LLMs using PPO. Understanding DQN→PPO is essential for any engineer working with modern LLM training pipelines.</div>
+
+<h2>Value-Based: DQN</h2>
+<p>DQN (Deep Q-Network) uses a neural network to approximate Q(s,a) — the expected cumulative reward. Three innovations make it stable:</p>
+<ul>
+  <li><strong>Experience replay:</strong> Store transitions (s,a,r,s') in a buffer, sample random minibatches. Breaks temporal correlation between consecutive samples — without this, the network diverges.</li>
+  <li><strong>Target network:</strong> Maintain a frozen copy Q' of the Q-network for computing the TD target y = r + γ·max_a' Q'(s',a'). Update Q' from Q every C steps. Prevents the "moving target" problem where the network chases its own predictions.</li>
+  <li><strong>Clipping rewards:</strong> Clip rewards to [-1,1] so gradients don't explode across diverse Atari games.</li>
+</ul>
+<div class="formula-box">L(θ) = E[(r + γ·max<sub>a'</sub> Q'(s',a') - Q(s,a;θ))²]</div>
+
+<h2>Policy-Based: Policy Gradients → A2C/A3C</h2>
+<p>Instead of learning Q-values, directly optimize policy π<sub>θ</sub>(a|s). The core update:</p>
+<div class="formula-box">∇J(θ) = E[∇log π<sub>θ</sub>(a|s) · A(s,a)]</div>
+<p><strong>A2C/A3C (Advantage Actor-Critic):</strong> Uses an advantage function A(s,a) = Q(s,a) - V(s) instead of raw rewards — this reduces variance while keeping the gradient unbiased. The <strong>actor</strong> (policy network) learns to maximize advantage; the <strong>critic</strong> (value network) learns to predict V(s) for computing advantages. A3C adds asynchronous parallel workers for exploration diversity.</p>
+
+<h2>Maximum Entropy RL: SAC (Soft Actor-Critic)</h2>
+<p>SAC adds an entropy bonus to the objective: maximize reward <em>and</em> entropy of the policy. This prevents premature convergence to a suboptimal deterministic policy. The actor learns a stochastic Gaussian policy (μ, σ), encouraging exploration throughout training. SAC is sample-efficient and stable — a top choice for continuous control.</p>
+
+<h2>Trust-Region Methods: TRPO → PPO</h2>
+<p><strong>TRPO (Trust Region Policy Optimization):</strong> Enforces a KL-divergence constraint between old and new policy to guarantee monotonic improvement. Complex to implement (conjugate gradient, line search).</p>
+<p><strong>PPO (Proximal Policy Optimization):</strong> Same idea — limit how far the policy can change — but done with a simpler clipped objective:</p>
+<div class="formula-box">L<sup>CLIP</sup> = E[min(r<sub>t</sub>(θ)·A<sub>t</sub>, clip(r<sub>t</sub>(θ), 1-ε, 1+ε)·A<sub>t</sub>)]</div>
+<p>Where r<sub>t</sub> = π<sub>new</sub>/π<sub>old</sub> is the probability ratio. Clipping prevents the ratio from exceeding [1-ε, 1+ε] — big changes in the wrong direction are ignored. PPO is the default because it's simple, stable, and works across domains. It's also what RLHF uses to fine-tune LLMs.</p>
+
+<h2>Why RL Is Hard</h2>
+<ul>
+  <li><strong>Sample inefficiency:</strong> RL agents often need millions of environment interactions to learn; supervised learning needs far fewer labeled examples.</li>
+  <li><strong>Reward sparsity:</strong> Many environments give reward only at the end (win/lose). Credit assignment — which action led to success — is the fundamental problem.</li>
+  <li><strong>Instability:</strong> Small changes in hyperparameters or initialization can cause catastrophic divergence. Deep RL remains more art than engineering in many settings.</li>
+</ul>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why does experience replay make DQN work?"<br>
+<strong>A:</strong> Without replay, consecutive samples are highly correlated (adjacent frames are nearly identical). SGD assumes i.i.d. data — correlated updates cause the network to overfit recent trajectories and diverge. Replay buffers randomize the data, satisfying the i.i.d. assumption. It also reuses rare experiences, improving sample efficiency.</p>
+<p><strong>Q:</strong> "Why PPO over TRPO for production RL training?"<br>
+<strong>A:</strong> TRPO requires a second-order optimization (conjugate gradient + line search on KL constraint). PPO replaces this with a first-order clipped objective — same intuition, simpler implementation, competitive or better results. The clipped surrogate is a few lines of code; TRPO is hundreds.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">In DQN, why is a separate target network Q' necessary?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="faster" onclick="checkDRL('faster')"> It's faster to train two networks</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="moving" onclick="checkDRL('moving')"> Without it, the TD target changes every update — the network chases a moving target and diverges. The frozen target network stabilizes the regression.</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="double" onclick="checkDRL('double')"> It doubles the model capacity</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="ensemble" onclick="checkDRL('ensemble')"> It acts as an ensemble for better accuracy</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://www.nature.com/articles/nature14236">Playing Atari with Deep Reinforcement Learning (Mnih et al., 2015)</a> — the DQN Nature paper</li>
+  <li><a href="https://arxiv.org/abs/1707.06347">PPO (Schulman et al., 2017)</a> — the paper that made PPO the default</li>
+  <li><a href="https://spinningup.openai.com/">OpenAI Spinning Up</a> — excellent educational resource for deep RL</li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="06-variational-autoencoders.html">Variational Autoencoders</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="04-multi-modal-models.html">Previous: Multi-Modal Models</a></p>
+</div>
+<script>
+function checkDRL(v){const fb=document.getElementById('q1-fb');if(v==='moving'){fb.className='quiz-feedback correct';fb.textContent='Correct! The target network is a frozen copy used to compute the TD target y = r + γ·max Q\'(s\',a\'). Without it, the same network is both predicting Q(s,a) and computing the target — like trying to hit a target that moves every time you adjust your aim. Periodically copying θ → θ\' stabilizes the learning signal.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The target network stabilizes training by providing a fixed regression target. Without it, the TD target changes every gradient step because Q(s\',a\') is computed by the same network being updated — this feedback loop causes divergence.';}
+}
+</script>
+</body></html>

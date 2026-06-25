@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Time Series 2: ARIMA & Prophet</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>ARIMA & Prophet</h1>
+<p><strong>Time Series 2</strong> — Classical statistical forecasting and Facebook's decomposable model.</p>
+<div class="note"><strong>You'll get:</strong> How ARIMA and Prophet work, when statistical models beat deep learning, and the interpretability advantage that keeps these methods in production.</div>
+
+<h2>ARIMA: Autoregressive Integrated Moving Average</h2>
+<p>ARIMA(p, d, q) combines three components into a single model:</p>
+<div class="formula-box">ARIMA(p, d, q) = AR(p) + I(d) + MA(q)</div>
+<p><strong>AR(p) — Autoregressive:</strong> The current value is a linear combination of p past values. y<sub>t</sub> = c + φ<sub>1</sub>y<sub>t-1</sub> + φ<sub>2</sub>y<sub>t-2</sub> + ... + φ<sub>p</sub>y<sub>t-p</sub> + ε<sub>t</sub>. AR captures momentum — if it's been going up, it'll likely keep going up. p = lag order (how far back to look).</p>
+<p><strong>I(d) — Integrated (Differencing):</strong> How many times the series is differenced to make it stationary. d = 1 means first-order differencing (y<sub>t</sub> − y<sub>t-1</sub>). Most real-world series need d = 0 or 1; d = 2 is rare.</p>
+<p><strong>MA(q) — Moving Average:</strong> The current value depends on past <em>forecast errors</em>. y<sub>t</sub> = μ + ε<sub>t</sub> + θ<sub>1</sub>ε<sub>t-1</sub> + ... + θ<sub>q</sub>ε<sub>t-q</sub>. MA captures shock propagation — if last period had a surprise (ε), it echoes into this period. <strong>Not to be confused with moving average smoothing</strong> (rolling mean).</p>
+<p><strong>Choosing p, d, q:</strong> d determined by differencing until stationary (ADF test). p from PACF plot — last significant lag before cut-off. q from ACF plot — last significant lag before cut-off. Or use auto_arima (grid search with AIC/BIC criterion to penalize complexity).</p>
+
+<h2>SARIMA: Seasonal ARIMA</h2>
+<p>Extends ARIMA with seasonal components SARIMA(p,d,q)(P,D,Q)<sub>s</sub>:</p>
+<ul>
+  <li><strong>Seasonal AR(P):</strong> y<sub>t</sub> depends on y<sub>t-s</sub>, y<sub>t-2s</sub>, ... (same period in previous cycles)</li>
+  <li><strong>Seasonal D:</strong> Seasonal differencing y<sub>t</sub> − y<sub>t-s</sub></li>
+  <li><strong>Seasonal MA(Q):</strong> Dependence on seasonal forecast errors</li>
+  <li><strong>s:</strong> Seasonal period (12 for monthly data with yearly pattern, 7 for daily with weekly)</li>
+</ul>
+<p>SARIMA(1,1,1)(1,1,1)<sub>12</sub> for monthly data: first-order AR and MA with first differencing, plus seasonal AR(1), MA(1), and seasonal differencing at lag 12. This captures both short-term dynamics and yearly cycles.</p>
+
+<h2>Exponential Smoothing (Holt-Winters)</h2>
+<p>A different family from ARIMA — based on <strong>weighted averages</strong> where recent observations get exponentially higher weights. <strong>Simple Exponential Smoothing:</strong> Forecast = weighted average of past, for data with no trend or seasonality. <strong>Holt's Linear Trend:</strong> Adds a trend component — tracks both level and slope. <strong>Holt-Winters:</strong> Adds seasonality — tracks level, trend, and seasonal components simultaneously, each with its own smoothing parameter (α, β, γ).</p>
+<p>The strength: incredibly simple to implement (3–4 equations), fast to fit, and very competitive on short series. Widely used in retail demand forecasting and inventory management.</p>
+
+<h2>Prophet (Facebook/Meta, 2017)</h2>
+<p>Prophet models a time series as the sum of interpretable components:</p>
+<div class="formula-box">y(t) = g(t) + s(t) + h(t) + ε<sub>t</sub></div>
+<p><strong>g(t) — Trend:</strong> Piecewise linear or logistic growth with <strong>changepoints</strong> — points where the trend slope changes. Prophet automatically detects where trends shift (or you can specify known dates). The growth function can be saturated (logistic, with a carrying capacity).</p>
+<p><strong>s(t) — Seasonality:</strong> Modeled with Fourier series — a sum of sine/cosine terms at the seasonal period. Weekly seasonality: 3 Fourier terms (6 parameters). Yearly seasonality: 10 terms (20 parameters). This is more parameter-efficient than dummy variables and handles smooth seasonal curves naturally.</p>
+<p><strong>h(t) — Holidays & Events:</strong> Each holiday gets its own indicator + a window of effect (±2 days). Holidays are treated as independent events, modeled as impulse effects. You can also add custom events (Black Friday, Super Bowl, COVID lockdown).</p>
+<p><strong>Why Prophet dominates business forecasting:</strong> (1) No statistics expertise needed — handles missing data, outliers, and trend changes automatically. (2) Interpretable — you can inspect trend, seasonality, and holiday effects separately. (3) Fast — fits in seconds on years of daily data. (4) Flexible — analysts can inject domain knowledge (known changepoints, custom seasonalities).</p>
+
+<h2>When Statistical Models Beat Deep Learning</h2>
+<p>ARIMA and Prophet outperform deep learning when: (1) <strong>Data is scarce</strong> — fewer than 1,000 data points; DL overfits. (2) <strong>Interpretability matters</strong> — need to explain a forecast to stakeholders or regulators. (3) <strong>Simple patterns</strong> — the series is well-described by trend + seasonality; a Transformer gains nothing and costs more. (4) <strong>Deployment constraints</strong> — ARIMA fits in KB, DL in GB. (5) <strong>Uncertainty quantification</strong> — ARIMA's prediction intervals are theoretically well-understood (based on error distribution assumptions).</p>
+<p>DL wins when: large datasets (100k+), complex non-linear patterns, external covariates (weather, promotions, text) that interact non-linearly with the target.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How do you choose between ARIMA and exponential smoothing for a forecasting task?"<br>
+<strong>A:</strong> Both are univariate methods. Use exponential smoothing when the series has clear trend/seasonality that persists (smoothing captures this naturally). Use ARIMA when there's significant autocorrelation structure — the series depends on its own past values in a linear way. In practice: (1) Exponential smoothing is simpler, more robust to outliers, and handles multiplicative seasonality well (retail sales that grow exponentially but have seasonal patterns). (2) ARIMA can capture more complex short-term dynamics (shocks propagating through MA terms). (3) For seasonal data, Holt-Winters often outperforms ARIMA on short to medium horizons. (4) In modern practice, run both and compare on a held-out validation period — the difference is often small, and ensemble forecasts (average of both) are more robust.</p>
+<p><strong>Q:</strong> "What are the limitations of Prophet?"<br>
+<strong>A:</strong> (1) Prophet assumes the trend is piecewise linear/logistic — it cannot capture complex non-linear trend shapes. (2) It models each time series independently (univariate) — if you have 1,000 related products, you can't share information across them. (3) No built-in handling of external regressors beyond holidays. (4) The Fourier seasonality can't capture very sharp changes (e.g., a single-day spike pattern). (5) It's about 100–1,000× slower than simple exponential smoothing for each series. For large-scale forecasting (thousands of related series), hierarchical models or deep learning are more appropriate.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">In ARIMA(2,1,1), what does the "1" in the middle (d=1) achieve?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="outlier" onclick="checkTS2('outlier')"> Removes outlier values beyond one standard deviation</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="stationary" onclick="checkTS2('stationary')"> Applies first-order differencing (y<sub>t</sub> - y<sub>t-1</sub>) to remove trend and make the series stationary</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="seasonal" onclick="checkTS2('seasonal')"> Adds a seasonal component with period 1 (no seasonality)</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="smooth" onclick="checkTS2('smooth')"> Applies exponential smoothing with weight α=1</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://otexts.com/fpp3/arima.html">Forecasting: Principles and Practice — ARIMA chapter</a></li>
+  <li><a href="https://facebook.github.io/prophet/">Prophet Official Documentation</a></li>
+  <li><a href="https://peerj.com/preprints/3190/">Prophet Paper (Taylor & Letham, 2018)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="03-deep-learning-time-series.html">Deep Learning for Time Series</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-time-series-fundamentals.html">Previous: Time Series Fundamentals</a></p>
+</div>
+
+<script>
+function checkTS2(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'stationary') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! d=1 applies first-order differencing: y\'<sub>t</sub> = y<sub>t</sub> - y<sub>t-1</sub>. This removes a linear trend from the data, making it stationary so the AR and MA components can model the remaining autocorrelation structure.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The d parameter is the differencing order — d=1 means first-order differencing to remove trend and achieve stationarity. It transforms the series into changes rather than absolute values.'; }
+}
+</script>
+</body>
+</html>

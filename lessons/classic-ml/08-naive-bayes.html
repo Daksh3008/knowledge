@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classic ML 8: Naive Bayes</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Naive Bayes</h1>
+<p><strong>Classic ML 8</strong> — The fastest probabilistic classifier, built on Bayes' theorem with a "naive" assumption.</p>
+<div class="note"><strong>You'll get:</strong> Understanding of Gaussian, Multinomial, and Bernoulli Naive Bayes. Why the "naive" independence assumption makes it so fast, when it works surprisingly well, and when it fails.</div>
+
+<h2>Bayes' Theorem</h2>
+<div class="formula-box">P(C | X) = P(X | C) &middot; P(C) / P(X)</div>
+<p>Posterior = (Likelihood × Prior) / Evidence. In classification: what's the probability of class C given features X?</p>
+<p>The <strong>"naive"</strong> part: we assume all features are <em>independent</em> given the class. This is rarely true in reality — but the math works out surprisingly well anyway.</p>
+<div class="formula-box">P(X | C) = P(x&#8321; | C) &middot; P(x&#8322; | C) &middot; ... &middot; P(x&#8347; | C)</div>
+
+<h2>Three Variants</h2>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Variant</th><th style="padding:0.4rem; text-align:left;">P(x&#7522; | C) assumed as</th><th style="padding:0.4rem; text-align:left;">Best for</th></tr>
+  <tr><td><strong>Gaussian NB</strong></td><td>Gaussian (normal) distribution</td><td>Continuous features: height, temperature, sensor readings</td></tr>
+  <tr><td><strong>Multinomial NB</strong></td><td>Feature counts (word frequencies)</td><td>Text classification: spam detection, topic labeling</td></tr>
+  <tr><td><strong>Bernoulli NB</strong></td><td>Binary: feature present or absent</td><td>Binary features: word presence (not count) in short texts</td></tr>
+</table>
+
+<h2>Why It's Fast</h2>
+<p>Training is O(nd): one pass through data to compute means, variances, and class priors. No gradient descent, no iterative optimization. Prediction multiplies a few pre-computed numbers. This makes it ideal for real-time systems and baselines.</p>
+<p>With Laplace smoothing (adding α=1 to all counts), you avoid zero-probability problems when a feature-class combination was never seen in training.</p>
+
+<h2>When It Fails</h2>
+<ul>
+  <li><strong>Correlated features:</strong> The independence assumption breaks. "Height" and "weight" aren't independent — Naive Bayes overcounts their evidence, making predictions overconfident.</li>
+  <li><strong>Zero-frequency problem:</strong> Without smoothing, a single unseen feature-class pair makes P(X|C) = 0, zeroing the entire posterior.</li>
+  <li><strong>Non-Gaussian continuous data:</strong> Gaussian NB assumes bell curves. Multi-modal or skewed distributions degrade accuracy.</li>
+  <li><strong>Rare classes:</strong> With very imbalanced data, the prior dominates and the model ignores features.</li>
+</ul>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why does Naive Bayes work well for spam when words are clearly not independent?"<br>
+<strong>A:</strong> The independence assumption is wrong, but the <em>ranking</em> of probabilities is often correct. Even if P(X|C) is miscalibrated (overconfident), the relative ordering P(spam|X) vs P(ham|X) is usually right. Naive Bayes is a good classifier but a bad probability estimator.</p>
+<p><strong>Q:</strong> "When would you pick Naive Bayes over logistic regression?"<br>
+<strong>A:</strong> When you need blazing fast training (streaming data, real-time), have high-dimensional sparse data (text with huge vocabularies), or when features are roughly independent. Logistic regression handles correlated features better but needs more data and computation.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What does the "naive" assumption mean in Naive Bayes?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="checkA()"> All features have equal importance</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="checkA()"> Features are conditionally independent given the class</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="c" onclick="checkA()"> The model uses no prior knowledge</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="d" onclick="checkA()"> The training data is assumed to be perfect</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://scikit-learn.org/stable/modules/naive_bayes.html">scikit-learn Naive Bayes</a></li>
+  <li><a href="https://www.youtube.com/watch?v=O2L2Uv9pdDA">StatQuest: Naive Bayes</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="09-regularization.html">Regularization (Ridge, LASSO, Elastic Net)</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="07-ml-evaluation.html">Previous: ML Evaluation</a></p>
+</div>
+
+<script>
+function checkA() {
+  const fb = document.getElementById('q1-fb');
+  const v = document.querySelector('input[name="q1"]:checked').value;
+  if (v === 'b') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Features are assumed conditionally independent given the class label. This makes P(X|C) factor into a product of per-feature probabilities, dramatically simplifying computation.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The naive assumption is conditional independence: given the class, each feature is independent of all others. This is what makes the math tractable.'; }
+}
+</script>
+</body>
+</html>

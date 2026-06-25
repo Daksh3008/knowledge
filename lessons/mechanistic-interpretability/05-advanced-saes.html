@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>MI 5: Advanced Sparse Autoencoders</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{font-family:'IBM Plex Mono',monospace;background:var(--code-bg);padding:0.8rem 1rem;border-radius:6px;margin:1rem 0;text-align:center;font-size:0.95rem;}</style>
+</head>
+<body>
+<h1>Advanced Sparse Autoencoders</h1>
+<p><strong>Mechanistic Interpretability 5</strong> — Beyond vanilla SAEs: the architectural innovations that produce cleaner, more interpretable features and how to evaluate SAE quality.</p>
+<div class="note"><strong>Why this matters:</strong> Standard SAEs (with L1 sparsity penalty) often learn duplicate features at different scales — the "feature splitting" problem. Advanced architectures (JumpReLU, Gated, TopK) solve this, producing features that are more interpretable and more causally meaningful.</div>
+
+<h2>The Feature Splitting Problem</h2>
+<p>Vanilla SAEs use an L1 penalty on hidden activations to enforce sparsity. Problem: the SAE learns to represent the same feature at multiple scales — a weak version (high L1 penalty) and a strong version (low L1 penalty) — rather than learning distinct features. This inflates the number of "features" without adding new information, making the dictionary redundant and hard to interpret.</p>
+
+<h2>JumpReLU SAEs</h2>
+<p>Instead of an L1 sparsity penalty (which pushes all activations toward zero uniformly), JumpReLU applies a <strong>hard threshold</strong>: any activation below some value θ is set to exactly zero. Activations above θ pass through unchanged. This is simpler than L1-based sparsity, requires no sparsity hyperparameter tuning (just the threshold), and produces more interpretable features because the threshold creates a clean separation between "active" and "inactive."</p>
+<div class="formula-box">
+Standard SAE: activation = ReLU(W_enc(x) - b_enc) → L1 penalty on activations<br>
+JumpReLU SAE: activation = JumpReLU(W_enc(x) - b_enc, θ)<br>
+where JumpReLU(z, θ) = z if z > θ, else 0
+</div>
+
+<h2>Gated SAEs</h2>
+<p>Gated SAEs use a <strong>separate gate</strong> (a second learned linear layer) that determines which features activate. The gate output is binary (or soft-binary via a sigmoid), and the main encoder determines the feature magnitude. This decouples two questions: "should this feature be active?" (gate) from "how strongly should it fire?" (magnitude). Decoupling prevents the SAE from using magnitude as a proxy for activation decisions, producing cleaner features.</p>
+
+<h2>TopK SAEs</h2>
+<p>Instead of any sparsity penalty, TopK SAEs keep exactly the <strong>K strongest activations</strong> and zero out the rest — every input activates exactly K features. This guarantees a fixed sparsity level (L0 = K) without any hyperparameter tuning. The simplicity is the point: no sparsity penalty, no threshold, no gate. Just take the top K. Surprisingly, this produces features that are competitive with or better than more complex methods.</p>
+
+<h2>Transcoders</h2>
+<p>SAEs decompose activations at a single layer. <strong>Transcoders</strong> learn to decode from one layer's feature space to another's — they are cross-layer dictionary learning. This allows tracking how features transform across layers: a "dog" feature in layer 5 might project to "animal" + "domesticated" features in layer 10. Transcoders bridge the gap between single-layer interpretability and multi-layer circuit analysis.</p>
+
+<h2>Cross-Layer Feature Tracking with Transcoders</h2>
+<p>Standard SAEs decompose features within a single layer, but features transform across layers. A "dog" feature in layer 5 is not the same as "dog" in layer 15 — it has been refined, combined, and contextualized. Transcoders learn a mapping from one layer's SAE features to another's, allowing you to trace how a specific concept evolves through the network. This is essential for building end-to-end circuit explanations that span multiple layers, not just local feature dictionaries. The ultimate goal: trace a complete "thought" from input embedding to output token through SAE features at every layer.</p>
+
+<h2>Evaluating SAE Quality</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Metric</th><th style="padding:0.4rem;text-align:left;">Meaning</th><th style="padding:0.4rem;text-align:left;">Trade-off</th></tr>
+  <tr><td><strong>L0 sparsity</strong></td><td>Average number of active features per input</td><td>Lower = more interpretable, but too low = reconstruction loss increases</td></tr>
+  <tr><td><strong>Reconstruction loss</strong></td><td>MSE between original and reconstructed activations</td><td>Lower = better representation, but trade-off against sparsity</td></tr>
+  <tr><td><strong>Feature interpretability</strong></td><td>Can humans understand what each feature encodes?</td><td>Evaluated via auto-interp (LLM judges feature descriptions)</td></tr>
+</table>
+
+<h2>Training SAEs at Scale: Engineering Challenges</h2>
+<p>Training SAEs on large models (70B+) is computationally intensive. A single SAE on one layer of Llama-3-70B can take days on 8 H100s. The dictionary size (number of learned features) is typically 4-16x the model dimension — for a 8192-dim model, that's 32K-131K features per SAE. Training SAEs across all layers of a frontier model remains prohibitively expensive. Research priorities: better initialization (reuse SAEs from adjacent layers), amortized training (train one SAE for multiple layers), and scaling laws for SAE quality vs compute. The practical bottleneck in mechanistic interpretability is often not ideas but GPU hours.</p>
+
+<h2>Auto-Interpretability: Using LLMs to Understand SAE Features</h2>
+<p>With thousands of features per SAE and dozens of layers, manual inspection of every feature is impossible. Auto-interpretability uses an LLM to automatically generate natural language descriptions of SAE features: feed the model examples of texts that strongly activate a given feature, and ask it to describe what those texts have in common. The LLM might label feature #4521 as "texts about financial transactions" or feature #289 as "mentions of temporal sequence." These auto-generated labels are scored by how well they predict activation patterns on held-out text. While not perfect (LLMs bring their own biases), auto-interp scales feature understanding from dozens to millions, making large-scale SAE analysis feasible.</p>
+
+<h2>Matryoshka SAEs: Nested Feature Hierarchies</h2>
+<p>A more recent innovation: Matryoshka SAEs learn features at multiple granularities simultaneously. Instead of training separate SAEs with different dictionary sizes, a single Matryoshka SAE produces nested feature sets — the first K features, the first 2K, 4K, etc., each forming a valid sparse decomposition. Benefits:</p>
+<ul>
+  <li><strong>Graceful degradation:</strong> If you have limited compute at inference time, use fewer features. If you need higher fidelity, use more — same SAE, no retraining.</li>
+  <li><strong>Feature hierarchy:</strong> Smaller feature sets capture coarse concepts (animal, object); larger sets capture fine-grained distinctions (golden retriever, coffee mug). The nested structure naturally forms a concept hierarchy.</li>
+  <li><strong>Compute-efficiency:</strong> Train once, get multiple dictionary sizes. Dramatically reduces the cost of exploring different sparsity-fidelity trade-offs.</li>
+</ul>
+<p>Matryoshka SAEs address a key practical problem: you don't know in advance how many features you need for a given analysis. With standard SAEs, you'd need to train and evaluate multiple SAEs at different dictionary sizes. Matryoshka SAEs give you the entire Pareto frontier in one training run.</p>
+
+<h2>SAEs and AI Safety: The Big Picture</h2>
+<p>SAEs are not just academic tools — they are a central bet in the AI safety strategy of labs like Anthropic. The logic: if we can decompose a model's activations into interpretable features, we can:</p>
+<ul>
+  <li><strong>Audit:</strong> Does this model have a "deception" feature? A "power-seeking" feature? Does it activate in deployment?</li>
+  <li><strong>Edit:</strong> Amplify or suppress specific features. Turn down deception, turn up honesty. Feature-level interventions are more precise than prompt-based or RLHF-based interventions.</li>
+  <li><strong>Verify:</strong> Build a "safety case" — a rigorous argument that the model doesn't harbor dangerous capabilities, supported by SAE-based evidence that no concerning features exist or activate in deployment contexts.</li>
+</ul>
+<p>The current limitation: SAEs only work well up to ~70B parameter models, and even then, features are noisy and incomplete. Scaling SAEs to frontier models (400B+) while maintaining interpretability is an open engineering challenge. But if successful, SAE-based auditing could transform safety from an empirical cat-and-mouse game into a verifiable engineering discipline.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How does a Gated SAE improve over a standard SAE with L1 sparsity?"<br>
+<strong>A:</strong> In a standard SAE, the same signal (activation magnitude) determines both whether a feature fires and how strongly. This coupling causes problems — the L1 penalty pushes weak features to zero but strong features survive, leading to duplicate features at different magnitudes. Gated SAEs separate the decision to activate (binary gate) from the strength of activation (encoder magnitude), producing features that are distinct rather than duplicated at different scales.</p>
+<p><strong>Q:</strong> "Why would you choose a TopK SAE over more complex alternatives?"<br>
+<strong>A:</strong> TopK SAEs have zero hyperparameters beyond K (the number of features to activate). No sparsity penalty coefficient to tune, no threshold to calibrate, no gate network to train. The simplicity means they're easier to train, more reproducible, and harder to mess up. For many practical interpretability tasks, the simplicity win outweighs the marginal quality gain from more complex architectures. Start with TopK, only move to gated/JumpReLU if reconstruction quality demands it.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the "feature splitting" problem that advanced SAE architectures aim to solve?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="too_few" onclick="checkSAEa('too_few')"> SAEs learn too few features</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="duplicate" onclick="checkSAEa('duplicate')"> Vanilla SAEs with L1 penalty learn duplicate representations of the same feature at different activation strengths — a weak version (survives high L1) and a strong version (survives low L1) — inflating the dictionary without adding new information</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="slow" onclick="checkSAEa('slow')"> SAEs are too slow to train</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="memory" onclick="checkSAEa('memory')"> SAEs use too much memory</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2307.09458">JumpReLU SAEs (Lieberum et al.)</a></li>
+  <li><a href="https://arxiv.org/abs/2404.16014">Gated SAEs (Rajamanoharan et al.)</a></li>
+  <li><a href="https://arxiv.org/abs/2309.08600">Towards Monosemanticity (Anthropic) — introducing transcoders</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="06-ioi-circuit.html">IOI Circuit &amp; Causal Methods</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="04-grokking-and-emergence.html">Previous: Grokking &amp; Emergence</a></p>
+</div>
+<script>
+function checkSAEa(v){const fb=document.getElementById('q1-fb');if(v==='duplicate'){fb.className='quiz-feedback correct';fb.textContent='Correct! Feature splitting occurs because L1 penalties create a gradient that pushes features toward zero uniformly, but features at different activation magnitudes experience different effective penalties. The SAE learns "big dog" and "small dog" features rather than one "dog" feature, inflating the dictionary. Gated, JumpReLU, and TopK SAEs solve this by decoupling the activation decision from magnitude.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Feature splitting is when the SAE learns duplicate features at different scales due to the L1 penalty\'s interaction with varying activation magnitudes. Advanced architectures fix this by decoupling activation decisions from activation strength.';}
+}
+</script>
+</body></html>

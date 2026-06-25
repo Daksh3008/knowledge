@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Computer Vision 3: Object Detection</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Object Detection</h1>
+<p><strong>Computer Vision 3</strong> — R-CNN family, YOLO, SSD: from region proposals to real-time detection.</p>
+<div class="note"><strong>You'll get:</strong> The evolution from two-stage to one-stage detectors, how anchor boxes work, why non-max suppression is essential, and when to pick which architecture for production.</div>
+
+<h2>What Object Detection Does</h2>
+<p>Classification answers "what?" Detection answers "what and where?" — it must both label objects and localize them with bounding boxes. This is harder than classification: you need to search across locations, scales, and aspect ratios, then classify each candidate.</p>
+
+<h2>Two-Stage Detectors: The R-CNN Family</h2>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Model</th><th style="padding:0.4rem; text-align:left;">Year</th><th style="padding:0.4rem; text-align:left;">Key Idea</th></tr>
+  <tr><td><strong>R-CNN</strong></td><td>2013</td><td>~2000 region proposals via selective search → warp each → run through CNN → classify with SVM. Slow: ~47s/image.</td></tr>
+  <tr><td><strong>Fast R-CNN</strong></td><td>2015</td><td>Run CNN once on whole image → extract feature map → RoI Pooling on each proposal. ~0.3s/image excluding proposal time.</td></tr>
+  <tr><td><strong>Faster R-CNN</strong></td><td>2015</td><td>Replaces selective search with <strong>Region Proposal Network (RPN)</strong>: a small conv net that predicts proposals from the feature map. End-to-end trainable. ~0.2s/image.</td></tr>
+  <tr><td><strong>Mask R-CNN</strong></td><td>2017</td><td>Adds a parallel branch to Faster R-CNN for instance segmentation masks. Replaces RoI Pooling with <strong>RoIAlign</strong> (no quantization → pixel-accurate masks).</td></tr>
+</table>
+<p><strong>RPN:</strong> Slides a small network over the conv feature map. At each position, predicts k anchor boxes (default k=9: 3 scales × 3 aspect ratios). For each anchor: objectness score + bounding box regression offset.</p>
+
+<h2>One-Stage Detectors: YOLO & SSD</h2>
+<p>One-stage detectors skip the proposal step — they predict boxes and classes directly from the feature map in a single pass, trading some accuracy for speed.</p>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Model</th><th style="padding:0.4rem; text-align:left;">Key Idea</th><th style="padding:0.4rem; text-align:left;">Speed (FPS)</th></tr>
+  <tr><td><strong>YOLO</strong></td><td>Divides image into S×S grid. Each cell predicts B boxes + class probabilities. Global reasoning (sees whole image). Struggles with small objects and dense scenes.</td><td>45 (v1), 155+ (v8)</td></tr>
+  <tr><td><strong>SSD</strong></td><td>Predicts at multiple feature map scales. Uses default boxes (similar to anchors) at each scale. Better small-object detection than early YOLO.</td><td>59</td></tr>
+</table>
+<p>YOLO versions evolved: v2 (anchor boxes, batch norm), v3 (multi-scale, Darknet-53 backbone), v4-v8 (CSPNet, PANet, anchor-free heads). Modern YOLO is competitive with two-stage detectors in both speed and accuracy.</p>
+
+<h2>Core Concepts</h2>
+<h3>Anchor Boxes</h3>
+<p>Pre-defined bounding box shapes (sizes + aspect ratios) used as reference templates. The network predicts offsets relative to anchors instead of absolute coordinates. This makes regression easier — you're learning small adjustments to reasonable starting points.</p>
+
+<h3>Intersection over Union (IoU)</h3>
+<div class="formula-box">IoU = &nbsp; Area of Overlap &nbsp;/&nbsp; Area of Union</div>
+<p>Measures overlap between predicted and ground-truth boxes. IoU &ge; 0.5 is typical for "correct" detection. mAP averages precision at multiple IoU thresholds (mAP@0.50, mAP@0.50:0.95).</p>
+
+<h3>Non-Max Suppression (NMS)</h3>
+<p>A detector often produces multiple overlapping boxes for the same object. NMS keeps the highest-confidence box and removes any box with IoU &gt; threshold (e.g. 0.5) with it. Process repeats for remaining boxes.</p>
+
+<h3>Mean Average Precision (mAP)</h3>
+<p>The standard detection metric. For each class, compute precision-recall curve → area under it = AP. mAP = mean AP across classes. Modern benchmarks use COCO mAP (averaged over 10 IoU thresholds from 0.5 to 0.95).</p>
+
+<h2>Two-Stage vs One-Stage</h2>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;"></th><th style="padding:0.4rem; text-align:left;">Two-Stage (Faster R-CNN)</th><th style="padding:0.4rem; text-align:left;">One-Stage (YOLO, SSD)</th></tr>
+  <tr><td><strong>Accuracy</strong></td><td>Higher, especially on small objects</td><td>Slightly lower, but catching up</td></tr>
+  <tr><td><strong>Speed</strong></td><td>Slower (~5-15 FPS)</td><td>Fast (30-150+ FPS)</td></tr>
+  <tr><td><strong>Class imbalance</strong></td><td>RPN filters most negatives</td><td>Huge class imbalance (most locations are background). Needs focal loss or hard negative mining.</td></tr>
+  <tr><td><strong>Best for</strong></td><td>Precision-critical: medical, satellite</td><td>Real-time: autonomous driving, video surveillance, mobile</td></tr>
+</table>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why does Faster R-CNN use a Region Proposal Network instead of selective search?"<br>
+<strong>A:</strong> Selective search runs on CPU and takes ~2 seconds per image — it's the bottleneck. RPN shares convolutional features with the detection network, runs on GPU, and is end-to-end trainable. This makes the entire pipeline both faster and more accurate because the proposals are learned specifically for the detection task.</p>
+<p><strong>Q:</strong> "Explain non-max suppression and why it's needed."<br>
+<strong>A:</strong> A detector typically produces many overlapping boxes around the same object with different confidence scores. NMS greedily selects the highest-confidence box, then suppresses all other boxes with IoU above a threshold (commonly 0.5). Without NMS you'd have dozens of "detections" for one object, inflating false positives and making results unusable.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why do one-stage detectors (YOLO, SSD) suffer from extreme class imbalance during training?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="checkOd()"> They use smaller input images than two-stage detectors</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="checkOd()"> They predict on a dense grid — most locations are "background" (negative class), overwhelming the few positive object locations</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="c" onclick="checkOd()"> They have fewer parameters, limiting capacity for rare classes</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="d" onclick="checkOd()"> They use anchor boxes, which only match a subset of objects</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1506.01497">Faster R-CNN (Ren et al., 2015)</a></li>
+  <li><a href="https://arxiv.org/abs/1506.02640">YOLOv1 (Redmon et al., 2015)</a></li>
+  <li><a href="https://arxiv.org/abs/1512.02325">SSD (Liu et al., 2015)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="04-segmentation.html">Segmentation (U-Net, DeepLab, SAM)</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="02-efficient-cnns.html">Previous: Efficient CNNs</a></p>
+</div>
+
+<script>
+function checkOd() {
+  const fb = document.getElementById('q1-fb');
+  const v = document.querySelector('input[name="q1"]:checked').value;
+  if (v === 'b') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! One-stage detectors evaluate ~10,000+ locations but only a handful contain objects. This ~1000:1 imbalance means the loss is dominated by easy negatives. Solutions: focal loss (down-weights easy examples) or hard negative mining.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The key issue is the dense prediction grid: most spatial locations are background, creating a severe foreground/background imbalance during training.'; }
+}
+</script>
+</body>
+</html>

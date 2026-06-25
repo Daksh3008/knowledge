@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Advanced DL 9: Optimizer Variants</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;}</style>
+</head>
+<body>
+<h1>Optimizer Variants</h1>
+<p><strong>Advanced DL 9</strong> — From SGD+momentum to AdamW to Lion: how optimizers work, why AdamW is the transformer default, and when SGD still wins.</p>
+<div class="note"><strong>Why this matters:</strong> The optimizer is the engine of training. Choosing AdamW vs SGD+momentum can mean the difference between convergence and divergence for large models. Understanding the internals lets you debug training and tune effectively.</div>
+
+<h2>SGD + Momentum</h2>
+<p>Plain SGD oscillates in ravines (directions where the surface curves more steeply). Momentum smooths the update by accumulating a velocity vector:</p>
+<div class="formula-box">v = β·v + ∇L(θ)&emsp;→&emsp;θ = θ - η·v</div>
+<p>β is typically 0.9. Momentum dampens oscillations in high-curvature directions while accelerating movement in consistent directions — like a ball rolling down a hill, it builds speed in consistent gradients.</p>
+<p><strong>Nesterov accelerated gradient (NAG):</strong> Compute the gradient at the <em>lookahead</em> position θ - β·v first, then update. This gives a "correction" to the momentum direction before committing. Slightly better convergence in theory, similar in practice for most deep learning tasks.</p>
+
+<h2>Adam: Full Breakdown</h2>
+<div class="formula-box">
+m<sub>t</sub> = β₁·m<sub>t-1</sub> + (1-β₁)·g<sub>t</sub>&emsp;(first moment — mean of gradients)<br>
+v<sub>t</sub> = β₂·v<sub>t-1</sub> + (1-β₂)·g²<sub>t</sub>&emsp;(second moment — uncentered variance)<br>
+m̂<sub>t</sub> = m<sub>t</sub>/(1-β₁<sup>t</sup>)&emsp;v̂<sub>t</sub> = v<sub>t</sub>/(1-β₂<sup>t</sup>)&emsp;(bias correction)<br>
+θ<sub>t</sub> = θ<sub>t-1</sub> - η·m̂<sub>t</sub>/(√v̂<sub>t</sub> + ε)
+</div>
+<p><strong>Bias correction:</strong> m and v are initialized to 0, so early steps are biased toward 0. Dividing by (1-βᵗ) corrects this. <strong>ε (eps=1e-8):</strong> Prevents division by zero. Standard defaults: β₁=0.9, β₂=0.999.</p>
+
+<h2>AdamW: The Right Way</h2>
+<p>In standard Adam, weight decay is implemented as L2 regularization — modifying the gradient. But this couples weight decay with Adam's adaptive learning rates per parameter. AdamW <strong>decouples</strong> weight decay:</p>
+<div class="formula-box">θ = θ - η·(m̂/(√v̂+ε) + λ·θ)&emsp;— weight decay is additive, not in the gradient</div>
+<p>This is the correct formulation and the default for transformers (GPT, Llama, BERT). The decoupling means weight decay strength doesn't depend on gradient magnitude — each parameter is regularized independently.</p>
+
+<h2>Other Notable Optimizers</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Optimizer</th><th style="padding:0.4rem;text-align:left;">Key Idea</th></tr>
+  <tr><td><strong>RAdam</strong></td><td>Rectified Adam — uses Adam with bias correction only after the variance estimate is reliable. Avoids the need for a learning rate warmup. Essentially: Adam with automatic warmup via adaptive variance rectification.</td></tr>
+  <tr><td><strong>Lion</strong></td><td>Sign-based optimizer discovered by evolutionary search (Google, 2023). Update = sign(momentum of sign(gradient)). Uses only binary ±1 directions — memory-efficient (no v term), often matches or beats AdamW for LLMs. Used in the original PaliGemma training.</td></tr>
+  <tr><td><strong>SGD+momentum</strong></td><td>Still wins on some vision tasks (ImageNet with ResNet). SGD generalizes slightly better than Adam in some settings — the noise in SGD acts as implicit regularization. Always worth trying as a baseline.</td></tr>
+</table>
+
+<h2>Learning Rate Schedules</h2>
+<p><strong>Cosine annealing with warmup:</strong> The modern default. Linear warmup from 0 to peak LR over ~1% of training, then cosine decay: η(t) = η_min + ½(η_max - η_min)(1 + cos(π·t/T)). Smooth, predictable, and works well across architectures. <strong>1cycle:</strong> One cycle of LR increase then decrease — trains fast with large batch sizes. <strong>Step decay:</strong> Halve LR at fixed epoch intervals — simple but requires tuning the decay points.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What's the difference between Adam and AdamW, and why does it matter?"<br>
+<strong>A:</strong> In Adam, weight decay is implemented by adding λθ to the gradient before the adaptive update — this means parameters with small gradients get proportionally stronger weight decay. AdamW decouples it: θ = θ - η·(adaptive_update + λθ). The regularization is uniform across parameters. For large models, the difference is measurable — AdamW consistently outperforms Adam with L2 regularization, and virtually all modern transformer training uses AdamW.</p>
+<p><strong>Q:</strong> "When would you still use SGD+momentum over Adam?"<br>
+<strong>A:</strong> SGD+momentum can generalize slightly better on some tasks (notably ImageNet classification with CNNs) because the noise in stochastic gradient estimates acts as implicit regularization — Adam's per-parameter scaling smooths gradients in a way that can hurt generalization. It's also simpler and more predictable. For vision tasks where convergence is not the bottleneck, SGD+momentum with cosine annealing is a strong choice. But for transformers and LLMs, AdamW is the clear winner.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why does AdamW decouple weight decay from the gradient?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="speed" onclick="checkOV('speed')"> It's computationally faster</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="decouple" onclick="checkOV('decouple')"> In Adam, L2 regularization (adding λθ to the gradient) gets scaled by Adam's adaptive learning rates — parameters with small gradient variance get stronger regularization. Decoupling makes weight decay uniform across all parameters, which is theoretically correct and empirically better.</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="memory" onclick="checkOV('memory')"> It uses less memory</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="simpler" onclick="checkOV('simpler')"> It's simpler to code</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1412.6980">Adam: A Method for Stochastic Optimization (Kingma & Ba, 2014)</a></li>
+  <li><a href="https://arxiv.org/abs/1711.05101">Decoupled Weight Decay Regularization (Loshchilov & Hutter, 2017)</a> — the AdamW paper</li>
+  <li><a href="https://arxiv.org/abs/2302.06675">Lion: Symbolic Discovery of Optimization Algorithms (Chen et al., 2023)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="10-normalizing-flows.html">Normalizing Flows</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="08-loss-functions.html">Previous: Loss Functions</a></p>
+</div>
+<script>
+function checkOV(v){const fb=document.getElementById('q1-fb');if(v==='decouple'){fb.className='quiz-feedback correct';fb.textContent='Correct! In Adam, L2 regularization modifies the gradient g → g+λθ, which then gets divided by √v̂ — parameters with small second moments get amplified weight decay. AdamW applies λθ directly to the parameter update, decoupled from gradient scaling. This makes regularization uniform and is empirically superior for transformers and vision models alike.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The key issue is that Adam\'s adaptive learning rates (dividing by √v̂+ε) also scale the weight decay term when it\'s added to the gradient. AdamW applies weight decay directly to parameters, making regularization strength independent of gradient statistics.';}
+}
+</script>
+</body></html>

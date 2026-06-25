@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Feature Engineering 2: Imbalanced Data & Anomaly Detection</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Imbalanced Data & Anomaly Detection</h1>
+<p><strong>Feature Engineering 2</strong> — Handling class imbalance and finding the needles in haystacks.</p>
+<div class="note"><strong>You'll get:</strong> Why 99% accuracy is meaningless when 99% of data is one class, how to rebalance data, and the core algorithms for anomaly detection.</div>
+
+<h2>Why Accuracy is Useless with Imbalanced Data</h2>
+<p>If you're detecting fraud (0.1% of transactions), a model that always predicts "not fraud" achieves 99.9% accuracy — and catches zero fraudsters. Accuracy masks catastrophic failure on the minority class. Metrics that matter: <strong>precision</strong> (when we flag fraud, how often are we right?), <strong>recall</strong> (what fraction of fraud do we catch?), <strong>F1</strong> (harmonic mean), <strong>AUC-PR</strong> (Precision-Recall AUC — more informative than ROC-AUC for imbalance because it ignores true negatives).</p>
+<p>Precision vs recall tradeoff in fraud: if you're too aggressive (high recall), you annoy customers with false alarms. Too conservative (high precision), fraud goes undetected. The business context determines which matters more — cancer screening prioritizes recall, spam filtering prioritizes precision.</p>
+
+<h2>Resampling Techniques</h2>
+<p><strong>SMOTE (Synthetic Minority Oversampling Technique, Chawla et al., 2002):</strong> For each minority sample, randomly pick a nearest neighbor from the minority class, create a synthetic point along the line connecting them. x<sub>new</sub> = x + λ × (x<sub>neighbor</sub> − x) where λ ∈ [0,1]. Generates new minority points that are plausible, not just duplicates. Limitation: can create ambiguous points near class boundaries and amplify noise if minority class has outliers.</p>
+<p><strong>ADASYN (Adaptive Synthetic Sampling):</strong> Generates more synthetic samples near the decision boundary (where majority neighbors are dense) — focuses on "hard" regions instead of uniformly across minority class. More adaptive than SMOTE but more sensitive to outliers at the boundary.</p>
+<p><strong>SMOTE + Tomek Links:</strong> After SMOTE, remove Tomek links — pairs of points from opposite classes that are each other's nearest neighbor. These are ambiguous boundary points. The combination creates a cleaner decision boundary.</p>
+<p><strong>Undersampling:</strong> Random undersampling — throw away majority samples. Simple but discards data. <strong>Edited Nearest Neighbors:</strong> Remove majority samples that are misclassified by their k nearest neighbors (likely noisy or at the boundary). <strong>Tomek Links:</strong> Remove ambiguous pairs. Undersampling preserves minority class distribution but loses information from the majority class.</p>
+
+<h2>Algorithmic Solutions</h2>
+<p><strong>Class Weights:</strong> Instead of manipulating data, penalize misclassifying minority samples more. In scikit-learn: <code>class_weight='balanced'</code> — weight inversely proportional to frequency. Equivalent to oversampling the minority class but without creating synthetic data. Works with any classifier that supports sample weights (logistic regression, SVM, random forest, gradient boosting).</p>
+<p><strong>Threshold Moving:</strong> Train a classifier normally, then adjust the decision threshold. Default: predict class 1 if P(y=1|x) > 0.5. For imbalance: predict class 1 if P(y=1|x) > t where t is tuned for desired precision/recall. This is post-hoc and doesn't require retraining. Find the optimal threshold via precision-recall curve.</p>
+<p><strong>Cost-Sensitive Learning:</strong> Embed misclassification costs directly into the loss function. False negative costs $500, false positive costs $5 → incorporate this ratio during training (via modified objective or class weights). More principled than resampling or threshold moving when misclassification costs are known.</p>
+
+<h2>Anomaly Detection</h2>
+<p>Anomaly detection is the extreme case of imbalance — typically < 1% anomalies, often fully unsupervised (no labeled anomalies at training time), and the definition of "anomalous" may shift over time (concept drift).</p>
+<p><strong>Isolation Forest (Liu et al., 2008):</strong> Key insight: anomalies are "few and different" — they're easier to isolate than normal points. Build an ensemble of random trees that recursively partition the feature space. The average path length to isolate a point is its anomaly score: shorter path = easier to isolate = more anomalous. No distance metric, no density estimation — purely based on random partitioning. Linear time complexity, works in high dimensions, and doesn't require normal distribution assumptions. Default go-to for tabular anomaly detection.</p>
+<p><strong>LOF (Local Outlier Factor):</strong> Compares the local density of a point to its neighbors. A point in a sparse region surrounded by dense clusters is anomalous. This catches <strong>local outliers</strong> that global methods miss — e.g., a moderate purchase in a region where everyone buys small amounts. Global outlier would be a $10M purchase; local outlier is $500 in a $20 neighborhood. Computationally heavy (O(n²) naive).</p>
+<p><strong>One-Class SVM:</strong> Learns a boundary that encloses the "normal" data in feature space (via kernel). New points outside the boundary are anomalies. Works well for well-clustered normal data but is sensitive to kernel choice and doesn't scale to high dimensions well.</p>
+<p><strong>Autoencoder-Based:</strong> Train an autoencoder to reconstruct normal data. Anomalies have high reconstruction error — the model never learned to represent them. Simple, flexible (works on images, sequences, tabular), but requires mostly normal training data and the threshold for "high" error is arbitrary.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why does SMOTE generate synthetic samples on the line between neighbors instead of randomly jittering existing samples?"<br>
+<strong>A:</strong> Random jittering is just adding noise — it doesn't "grow" the minority class decision region; it might create points outside the true minority distribution. SMOTE interpolates between real minority samples, creating points that lie within the convex hull of the minority class. This expands the minority decision region in a plausible way. However, this assumption breaks when the minority class is not a contiguous region — SMOTE can connect sub-clusters and create points in majority-dense areas, confusing the classifier. Variants like Borderline-SMOTE only interpolate near the decision boundary to mitigate this.</p>
+<p><strong>Q:</strong> "How does Isolation Forest detect anomalies without any labeled data or distance metrics?"<br>
+<strong>A:</strong> It exploits a simple geometric fact: anomalies are easier to isolate through random splits. Build a tree by randomly selecting a feature and a random split value between its min and max. Normal points are surrounded by other normal points — you need many splits to isolate them. Anomalies are in sparse regions — just 1–2 splits and they're alone. The average path length over an ensemble of random trees is the anomaly score. No labels, no density computation, no distance matrix — just the property that anomalies are few and spread out. It's the random forest equivalent for anomaly detection.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">A fraud detection model has 99.9% accuracy on a dataset where 0.1% of transactions are fraudulent. Which metric would reveal the actual model performance?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="acc" onclick="checkFE2('acc')"> Accuracy — it's the standard, universally comparable metric</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="aucroc" onclick="checkFE2('aucroc')"> ROC-AUC — it handles class imbalance automatically</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="recall" onclick="checkFE2('recall')"> Recall and precision — accuracy is meaningless; the model could achieve 99.9% by predicting "not fraud" for everything while catching 0 fraud</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="mse" onclick="checkFE2('mse')"> Mean Squared Error — it penalizes large mistakes more</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1106.1813">SMOTE Paper (Chawla et al., 2002)</a></li>
+  <li><a href="https://cs.nju.edu.cn/zhouzh/zhouzh.files/publication/icdm08b.pdf">Isolation Forest (Liu et al., 2008)</a></li>
+  <li><a href="https://machinelearningmastery.com/tactics-to-combat-imbalanced-classes/">Tactics to Combat Imbalanced Classes</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="../ml-fairness/01-ml-fairness.html">ML Fairness & Ethics</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-feature-engineering.html">Previous: Feature Engineering</a></p>
+</div>
+
+<script>
+function checkFE2(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'recall') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! A model predicting "not fraud" always gets 99.9% accuracy but 0% recall. For imbalanced classification, per-class metrics (precision, recall, F1) are essential. Precision-Recall AUC is also more informative than ROC-AUC.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. High accuracy is deceiving with imbalanced data — a trivial classifier that always predicts the majority class achieves 99.9% accuracy. Recall, precision, and F1 per class expose whether the model actually catches any fraud.'; }
+}
+</script>
+</body>
+</html>

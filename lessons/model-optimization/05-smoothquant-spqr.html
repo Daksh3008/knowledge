@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>MO 5: SmoothQuant & Advanced Quantization</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{font-family:'IBM Plex Mono',monospace;background:var(--code-bg);padding:0.8rem 1rem;border-radius:6px;margin:1rem 0;text-align:center;font-size:0.95rem;}</style>
+</head>
+<body>
+<h1>SmoothQuant &amp; Advanced Quantization</h1>
+<p><strong>Model Optimization 5</strong> — Beyond basic weight quantization: how to quantize activations, handle outlier features, and apply mixed-precision strategies that preserve quality at low bit-widths.</p>
+<div class="note"><strong>Why this matters:</strong> Weight-only quantization (INT4 weights, FP16 activations) is common. But W8A8 (8-bit weights AND activations) is the key to 2x throughput on modern hardware. This lesson covers the techniques that make it possible.</div>
+
+<h2>Weights vs Activations: The Quantization Gap</h2>
+<p>Weight quantization is relatively easy — weights have a narrow, well-behaved distribution (roughly Gaussian). <strong>Activation quantization is much harder.</strong> Activations emerge from non-linear operations and exhibit extreme outliers: in LLMs, approximately <strong>1% of activations have 100x the magnitude</strong> of the rest. These outliers contain critical information (they often encode delimiter tokens, punctuation, and semantic boundaries), so you can't simply clip them. Naive INT8 activation quantization collapses quality.</p>
+
+<h2>SmoothQuant: W8A8 Made Possible</h2>
+<p>SmoothQuant solves the activation outlier problem by <strong>migrating quantization difficulty from activations to weights</strong>. It applies a per-channel scaling factor that smooths activation outliers while proportionally scaling the corresponding weight channel in the opposite direction:</p>
+<div class="formula-box">
+Y = X · W = (X · diag(s)) · (diag(s)⁻¹ · W)<br><br>
+X (activations, hard to quantize) → X · s (smoothed, easy)<br>
+W (weights, easy to quantize) → s⁻¹ · W (still easy)<br><br>
+Result: Both are now well-behaved for INT8 quantization.
+</div>
+<p>The scaling factor s is chosen to balance the quantization difficulty. Mathematically equivalent to the original computation — no approximation. This enables W8A8 with negligible quality loss.</p>
+
+<h2>SpQR: Handling Outlier Weights</h2>
+<p>Sparse-Quantized Representation (SpQR) addresses a complementary problem: <strong>weight outliers</strong>. A tiny fraction of weights (0.1-1%) have unusually large magnitude and carry disproportionate importance. SpQR stores these outlier weights in FP16 and quantizes the rest to INT3/INT4. This hybrid approach captures the best of both worlds — the compression of low-bit quantization with the precision of FP16 where it matters.</p>
+
+<h2>LLM.int8(): The Outlier-Aware Approach</h2>
+<p>LLM.int8() (Dettmers et al., 2022) introduced the key insight about activation outliers: they emerge in specific feature dimensions and are systematic, not random. The method uses mixed-precision decomposition — outlier feature dimensions (with large magnitudes) are processed in FP16, while the remaining ~99% of dimensions are processed in INT8. This preserves the critical information in outlier channels while achieving near-INT8 memory and throughput for the bulk of the computation. The "emergent features" at scale (6.7B+ parameters) are the reason activation quantization failed before LLM.int8() was developed.</p>
+
+<h2>Mixed-Precision &amp; KV-Cache Quantization</h2>
+<ul>
+  <li><strong>Mixed-precision:</strong> Not all layers are equally sensitive to quantization. Keep attention layers and the first/last layers in FP16, quantize feed-forward layers more aggressively. This preserves quality while still achieving significant memory reduction.</li>
+  <li><strong>KV-cache quantization:</strong> The key-value cache dominates memory during long-context inference (e.g., 128K context can consume 100+ GB just for KV-cache). Quantizing cached keys and values to INT8 or INT4 (LLM.int8() approach) can cut KV-cache memory by 50-75% with negligible quality loss. Per-channel quantization handles outlier channels.</li>
+  <li><strong>Per-channel vs per-token:</strong> Per-channel quantization (one scale per channel) works well for weights (channels have consistent distributions). Per-token quantization (one scale per token) works better for activations (different tokens can have wildly different norms).</li>
+</ul>
+
+<h2>ZeroQuant and the Inference Efficiency Frontier</h2>
+<p>ZeroQuant showed that post-training quantization (PTQ) can match quantization-aware training when done carefully. The key technique: per-token activation quantization with group-wise weight quantization (128 weights per group), combined with a hardware-efficient kernel that fuses dequantization with the INT8 matmul. This achieves < 0.5% perplexity degradation at W8A8 on GPT-3 scale models. The broader lesson: hardware-aware quantization design (matching the quantization granularity to GPU warp/memory hierarchy) is as important as the quantization algorithm itself. A theoretically optimal quantization scheme that doesn't map to hardware is worthless in practice.</p>
+
+<h2>The Outlier Problem in Depth</h2>
+<p>Emergent outlier features in LLMs are not random noise — they are highly structured and appear consistently in specific feature dimensions once models cross ~6.7B parameters. These outlier dimensions often correspond to specific linguistic functions: delimiter tokens (periods, newlines), quotation marks, and semantic boundary markers. The model learns to route critical syntactic information through these high-magnitude channels. When naive quantization clips or rounds these outlier values, the model loses its ability to track sentence boundaries, dialogue turns, and document structure — causing cascading quality degradation. This is why LLM.int8() keeps these dimensions in FP16: the cost of losing them far exceeds the memory savings of quantizing them.</p>
+
+<h2>Practical Quantization Workflow</h2>
+<p>When deploying a model with quantization, the workflow typically follows:</p>
+<ul>
+  <li><strong>Step 1:</strong> Start with AWQ or GPTQ at INT4 weight-only. This is the easiest path — most frameworks support it, quality loss is minimal (0.5-2%).</li>
+  <li><strong>Step 2:</strong> If you need further throughput gains, move to W8A8 via SmoothQuant. This requires activation quantization support in your inference framework.</li>
+  <li><strong>Step 3:</strong> Apply KV-cache quantization to INT8. This is almost always safe (negligible quality loss) and dramatically reduces memory for long-context serving.</li>
+  <li><strong>Step 4:</strong> Profile per-layer sensitivity. Some layers tolerate INT4 while others need INT8. Use mixed-precision to keep sensitive layers in higher precision.</li>
+  <li><strong>Step 5:</strong> Benchmark on your actual workload, not just perplexity. Quantization artifacts often appear as subtle failures (formatting errors, off-by-one in math) that perplexity doesn't capture.</li>
+</ul>
+<p>The key principle: quantization is not one-size-fits-all. The optimal configuration depends on your model architecture, target hardware, and tolerance for quality degradation. The only way to know is to measure.</p>
+
+<h2>Quantization-Aware Training vs Post-Training Quantization</h2>
+<p>A crucial distinction in deployment strategy: QAT simulates quantization noise during training, allowing the model to learn robust representations that compensate for precision loss. This produces the highest quality at low bit-widths but requires full training access. PTQ applies quantization after training with no weight updates — faster and simpler, but can't recover from the information loss at very low precision (INT3, INT2). Decision rule: if you have access to the original training pipeline and need INT4 or below, use QAT. If you're using a pre-trained model (common with open-source LLMs), use PTQ (AWQ/GPTQ) and accept the small quality trade-off. If you need W8A8, use SmoothQuant (a PTQ method that handles both weights and activations without retraining). Most practitioners will only ever use PTQ — QAT is reserved for frontier labs training the base models.</p>
+
+<h2>Quantization in Practice: What Actually Works</h2>
+<p>Community consensus from real-world deployment experience with popular models:</p>
+<ul>
+  <li><strong>Llama-3-8B:</strong> Q4_K_M (GGUF) or INT4-AWQ (GPU). Quality loss imperceptible for most tasks. Q8_0 if you're paranoid.</li>
+  <li><strong>Llama-3-70B:</strong> INT4-AWQ is the standard deployment format. FP16 requires 2x A100s; INT4 fits on one. The 0.5-1% quality loss is worth the 2x cost reduction.</li>
+  <li><strong>Mixtral-8x7B:</strong> INT4 works well for the expert layers but keep the router in FP16. The router is small but precision-sensitive.</li>
+  <li><strong>Code models (DeepSeek-Coder, CodeLlama):</strong> More sensitive to quantization than general LLMs. Code generation quality degrades noticeably below INT4. Use at least Q5_K_M.</li>
+</ul>
+<p>The rule of thumb: INT8 is always safe. INT4 is safe for general chat and summarization. Below INT4, test thoroughly on your specific use case before deploying. The quality impact is use-case dependent — there is no universal quantization threshold.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why are activations harder to quantize than weights in LLMs?"<br>
+<strong>A:</strong> Weights are static and roughly Gaussian-distributed — easy to find a good scaling factor. Activations are dynamic, input-dependent, and exhibit <strong>emergent outliers</strong> — a small fraction of activation channels (often corresponding to delimiter tokens or special patterns) show 100x larger magnitudes than typical channels. These outliers carry important information, so clipping them destroys quality. SmoothQuant's insight: mathematically redistribute this outlier difficulty from activations to the more quantizable weights.</p>
+<p><strong>Q:</strong> "When would you use SpQR vs standard weight quantization?"<br>
+<strong>A:</strong> Use SpQR when pushing to very low bit-widths (INT3) where outlier weights cause disproportionate quality degradation. SpQR's sparse FP16 storage for outliers is worth the small memory overhead (~2-5%) when standard quantization at the target bit-width shows unacceptable quality loss. At INT4 and above, the overhead of SpQR isn't usually justified — standard AWQ/GPTQ suffice.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is SmoothQuant's key insight for enabling W8A8 quantization?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="clip" onclick="checkSQ('clip')"> It clips activation outliers</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="migrate" onclick="checkSQ('migrate')"> It migrates quantization difficulty from activations to weights via a mathematically-equivalent per-channel scaling — smoothing hard-to-quantize activations while weights (which are easy to quantize) absorb the scaling</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="retrain" onclick="checkSQ('retrain')"> It retrains the model to produce smaller activations</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="fp16" onclick="checkSQ('fp16')"> It keeps activations in FP16 while only quantizing weights</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2211.10438">SmoothQuant Paper</a></li>
+  <li><a href="https://arxiv.org/abs/2306.03078">SpQR Paper</a></li>
+  <li><a href="https://arxiv.org/abs/2208.07339">LLM.int8() — 8-bit Matrix Multiplication for Transformers</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="06-lora-variants.html">LoRA &amp; PEFT Variants</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="04-inference-optimization.html">Previous: Inference Optimization</a></p>
+</div>
+<script>
+function checkSQ(v){const fb=document.getElementById('q1-fb');if(v==='migrate'){fb.className='quiz-feedback correct';fb.textContent='Correct! SmoothQuant uses a mathematical equivalence: Y = XW = (X·diag(s))·(diag(s)⁻¹·W). By choosing s to smooth activation outliers, the activations become well-behaved for INT8 while weights — which are naturally easy to quantize — absorb the inverse scaling. This enables true W8A8 with minimal quality loss.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. SmoothQuant doesn\'t clip or retrain — it redistributes quantization difficulty via a mathematically equivalent per-channel scaling. Activations get smoothed, weights absorb the inverse scaling.';}
+}
+</script>
+</body></html>

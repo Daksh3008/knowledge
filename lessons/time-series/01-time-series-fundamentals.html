@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Time Series 1: Fundamentals</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Time Series Fundamentals</h1>
+<p><strong>Time Series 1</strong> — Decomposition, stationarity, autocorrelation, and how to avoid critical data leakage pitfalls.</p>
+<div class="note"><strong>You'll get:</strong> The statistical foundations all time series models build on. Understand decomposition, why stationarity is central, and the cardinal rule: never randomly shuffle time series data.</div>
+
+<h2>What Makes Time Series Different</h2>
+<p>In standard ML, data points are i.i.d. (independent and identically distributed). In time series, observations are <strong>ordered and dependent</strong>: yesterday's temperature predicts today's, Monday's stock price influences Tuesday's. This temporal dependence invalidates random train/test splits and makes standard cross-validation dangerous. Time series modeling is about capturing this <strong>autocorrelation structure</strong>.</p>
+
+<h2>Decomposition</h2>
+<p>Any time series can be decomposed into components:</p>
+<div class="formula-box">y<sub>t</sub> = T<sub>t</sub> + S<sub>t</sub> + R<sub>t</sub></div>
+<p><strong>Trend (T<sub>t</sub>):</strong> Long-term direction — increasing, decreasing, or stable. Example: global average temperature rising over decades. <strong>Seasonality (S<sub>t</sub>):</strong> Regular, repeating patterns at fixed intervals — daily (commute traffic peaks at 8am/6pm), weekly (restaurant bookings spike Friday-Saturday), yearly (retail sales spike in December). <strong>Residual (R<sub>t</sub>):</strong> What's left — unpredictable noise after removing trend and seasonality.</p>
+<p>Decomposition can be additive (amplitude of seasonal pattern is constant: temperature varies ±10°C regardless of year) or multiplicative (amplitude grows with trend: iPhone sales seasonal pattern gets bigger as sales grow).</p>
+
+<h2>Stationarity</h2>
+<p>A time series is <strong>stationary</strong> if its statistical properties — mean, variance, autocorrelation — are <strong>constant over time</strong>. This is the central assumption of most time series models (ARIMA, exponential smoothing).</p>
+<p><strong>Why it matters:</strong> If the mean shifts over time, a model trained on past data will systematically under/over-predict the future. Stationarity ensures that the patterns observed in training persist. Non-stationary processes have fundamentally different statistical behavior in different time periods.</p>
+<p><strong>Testing for stationarity — Augmented Dickey-Fuller (ADF) test:</strong> Null hypothesis: unit root exists (non-stationary). If p-value < 0.05, reject null → series is stationary. KPSS test is the complementary test (null: stationary) — run both for confidence.</p>
+
+<h2>Making Data Stationary</h2>
+<p>Methods to transform non-stationary data:</p>
+<ul>
+  <li><strong>Differencing:</strong> y'<sub>t</sub> = y<sub>t</sub> − y<sub>t-1</sub>. Removes trend. Second differencing if trend is quadratic. This is the "I" in ARIMA.</li>
+  <li><strong>Log transform:</strong> Stabilizes variance when series grows exponentially. Optionally combined with differencing: Δlog(y<sub>t</sub>) gives approximate percentage change.</li>
+  <li><strong>Detrending:</strong> Fit a regression line to time, subtract it out. Works for linear trends.</li>
+  <li><strong>Seasonal differencing:</strong> y'<sub>t</sub> = y<sub>t</sub> − y<sub>t-s</sub> where s is the seasonal period (e.g., s=12 for monthly data with yearly seasonality).</li>
+</ul>
+
+<h2>Autocorrelation (ACF & PACF)</h2>
+<p><strong>Autocorrelation Function (ACF):</strong> Correlation of y<sub>t</sub> with y<sub>t-k</sub> for each lag k. A strong spike at lag 1 means yesterday's value strongly predicts today's. A spike at lag 7 in daily data = weekly pattern. ACF at lag k includes indirect effects (lag 2 includes the chain y<sub>t</sub> → y<sub>t-1</sub> → y<sub>t-2</sub>).</p>
+<p><strong>Partial Autocorrelation Function (PACF):</strong> Correlation of y<sub>t</sub> with y<sub>t-k</sub> <em>after removing the effects of intermediate lags</em>. PACF at lag 2 = correlation(y<sub>t</sub>, y<sub>t-2</sub> | y<sub>t-1</sub>). Used to determine AR order: if PACF cuts off after lag p, an AR(p) model is appropriate.</p>
+
+<h2>Train/Test Split for Time Series</h2>
+<p><strong>Never randomly shuffle.</strong> Train must be entirely before test. Standard approach: <strong>time-based holdout</strong> — train on 2018–2022, test on 2023. For model selection, use <strong>time series cross-validation</strong> (rolling/expanding window): train on [1..t], validate on [t+1..t+h]; slide t forward. Each fold preserves temporal order.</p>
+<p><strong>Look-ahead bias:</strong> Using future information during training — the most catastrophic and common time series mistake. Example: normalizing using mean and std of the entire series (including future) leaks future info into features. Always compute statistics using only training data.</p>
+<p><strong>Data leakage through time:</strong> Using lagged features of the <em>target</em> that accidentally span the train/test boundary. Or using features that are only known in hindsight (quarterly earnings when predicting daily stock prices at month-end).</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why can't you use random K-fold cross-validation on time series?"<br>
+<strong>A:</strong> Randomly splitting a time series destroys temporal order — your model will train on some future points and test on some past points. This gives unrealistically optimistic performance because the model sees data from "the future" during training, leaking forward-looking information. Time series cross-validation (expanding window) respects temporal causality: each validation fold is always after its training data. This gives honest estimates of how the model will perform on truly unseen future data.</p>
+<p><strong>Q:</strong> "How would you check if a time series is stationary without statistical tests?"<br>
+<strong>A:</strong> Visual inspection: plot the series and look for (1) a consistent mean over time (no obvious upward/downward trend), (2) constant variance (no fanning out or narrowing over time), (3) no obvious seasonal pattern repeating at fixed intervals. Also plot rolling statistics: compute a rolling mean and rolling standard deviation (e.g., 12-month window) — if these fluctuate significantly, the series is likely non-stationary. Plot ACF — if it decays very slowly (persists for many lags), that's a strong sign of non-stationarity (unit root).</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What does a slow, gradual decay in the ACF plot typically indicate?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="white" onclick="checkTS1('white')"> The series is white noise with no temporal structure</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="nonstat" onclick="checkTS1('nonstat')"> The series is non-stationary — likely has a trend or unit root that needs differencing</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="ar1" onclick="checkTS1('ar1')"> The series follows a perfect AR(1) process</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="seasonal" onclick="checkTS1('seasonal')"> The series has strong daily seasonality</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://otexts.com/fpp3/">Forecasting: Principles and Practice (Hyndman & Athanasopoulos) — free online</a></li>
+  <li><a href="https://machinelearningmastery.com/decompose-time-series-data/">Time Series Decomposition Guide</a></li>
+  <li><a href="https://www.statsmodels.org/stable/tsa.html">statsmodels Time Series Analysis</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="02-arima-prophet.html">ARIMA & Prophet</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="../recommendation-systems/02-neural-recommendation.html">Previous: Neural Recommendation</a></p>
+</div>
+
+<script>
+function checkTS1(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'nonstat') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! A slow, gradual decay in the ACF (significant at many lags) is the classic signature of non-stationarity — often a unit root. A stationary series has an ACF that drops to zero quickly (within 1-2 lags for MA, geometrically for AR).'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. White noise has no significant ACF at any lag. AR(1) has geometrically decaying ACF. Slow, gradual decay persisting across many lags strongly suggests non-stationarity — the series needs differencing.'; }
+}
+</script>
+</body>
+</html>

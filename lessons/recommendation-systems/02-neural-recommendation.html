@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Recommendation Systems 2: Neural Recommendation</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Neural Recommendation</h1>
+<p><strong>RecSys 2</strong> — Neural Collaborative Filtering, Two-Tower models, and production architectures at YouTube and Google.</p>
+<div class="note"><strong>You'll get:</strong> How neural networks improve on matrix factorization, the retrieval-vs-ranking architecture, and the billion-scale systems that power YouTube and Google Play recommendations.</div>
+
+<h2>Neural Collaborative Filtering (NCF)</h2>
+<p>Matrix factorization computes the score as a <strong>dot product</strong>: p<sub>u</sub><sup>T</sup> q<sub>i</sub>. NCF (He et al., 2017) replaces this with a neural network:</p>
+<div class="formula-box">r̂<sub>ui</sub> = f(MLP(p<sub>u</sub> ⊕ q<sub>i</sub>))</div>
+<p>User and item embeddings are concatenated (⊕) and fed through a multi-layer perceptron with ReLU activations. The MLP can model <strong>non-linear user-item interactions</strong> that a dot product misses. Example: a user might like horror-comedies — this is an <em>interaction</em> between genre dimensions, not capturable by separate user and item embeddings dotting together.</p>
+<p>NCF generalizes MF — if you set the MLP to be identity and the output to dot product, you recover MF exactly. Adding layers adds expressiveness. However, gains over well-tuned MF are often marginal (2–5% on standard benchmarks) — MF is a very strong baseline.</p>
+
+<h2>Two-Tower Models</h2>
+<p>The dominant architecture for large-scale retrieval. Two separate neural networks:</p>
+<ul>
+  <li><strong>User Tower:</strong> Encodes user features (ID, demographics, watch history, search queries, context) → user embedding u ∈ ℝ<sup>d</sup></li>
+  <li><strong>Item Tower:</strong> Encodes item features (ID, title, category, upload date, creator) → item embedding v ∈ ℝ<sup>d</sup></li>
+</ul>
+<div class="formula-box">score(user, item) = cosine(u, v) = u<sup>T</sup>v / (||u|| · ||v||)</div>
+<p>The two towers are trained jointly with contrastive loss (or sampled softmax): maximize similarity for positive (user, item) pairs, minimize for random negatives.</p>
+<p><strong>Why two towers?</strong> At serving time, item embeddings are precomputed and stored in an ANN (Approximate Nearest Neighbor) index. For each user query, compute the user embedding once, then do fast ANN search (millions of items in milliseconds). This is the retrieval stage of modern recommender systems.</p>
+
+<h2>YouTube's Recommendation System (2016)</h2>
+<p>YouTube's architecture has two stages:</p>
+<p><strong>Candidate Generation (Retrieval):</strong> Two-tower deep neural network. User features: watch history (average embedding of last N videos), search tokens, demographics, context. Item features: video embeddings. Trained to predict next watched video from millions of candidates via sampled softmax (negative sampling with importance correction). At serving: user embedding → ANN search over precomputed video embeddings → hundreds of candidates from millions.</p>
+<p><strong>Ranking:</strong> A deeper network scores the few hundred candidates. Features: richer (video age, channel, language, click-through rate, watch time). The ranking objective is <strong>expected watch time</strong> (via weighted logistic regression — each positive weighted by watch time). This directly optimizes for engagement, not click probability.</p>
+
+<h2>Wide & Deep (Google Play, 2016)</h2>
+<p>Cheng et al. at Google introduced the Wide & Deep architecture for app recommendations:</p>
+<ul>
+  <li><strong>Wide part:</strong> Linear model over sparse features + cross-product transformations (e.g., "installed app X AND impressed app Y → install"). Learns <strong>memorization</strong> — "if user installed Netflix, they'd likely install TikTok" (specific co-occurrence rules).</li>
+  <li><strong>Deep part:</strong> DNN over embedding vectors. Learns <strong>generalization</strong> — "users who install video apps install similar apps" (abstract patterns).</li>
+</ul>
+<div class="formula-box">P(y=1|x) = σ(w<sub>wide</sub><sup>T</sup>[x, φ(x)] + w<sub>deep</sub><sup>T</sup> a<sup>(L)</sup> + b)</div>
+<p>Jointly trained — the wide part handles exceptions and rare rules, the deep part captures general patterns. This architecture increased app installs by +3.9% offline and saw significant gains online.</p>
+
+<h2>DeepFM (2017)</h2>
+<p>Extends Wide & Deep by replacing the wide part's manual feature crosses with a <strong>Factorization Machine (FM) layer</strong>. FM models pairwise feature interactions automatically — no manual engineering of cross features. The FM and DNN components share the same input embeddings, enabling end-to-end training without separate feature engineering. DeepFM jointly trains FM (for low-order interactions) and DNN (for high-order interactions).</p>
+
+<h2>Retrieval vs Ranking</h2>
+<p>Real-world recommender systems are two-stage:</p>
+<ol>
+  <li><strong>Retrieval:</strong> Reduce millions/billions of items → hundreds/thousands. Fast, approximate. Methods: Two-tower with ANN, collaborative filtering, graph-based (PinSage).</li>
+  <li><strong>Ranking:</strong> Score the retrieved candidates precisely. Slower, can use complex features. Methods: Deep neural networks, GBDT, multi-task learning (predict click + watch time + like simultaneously).</li>
+</ol>
+<p>You can't rank all items (too slow), but retrieval must have high recall. This is the <strong>precision-recall tradeoff in systems design</strong> — retrieval optimizes recall, ranking optimizes precision.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why use cosine similarity instead of dot product in Two-Tower models?"<br>
+<strong>A:</strong> Cosine normalizes out embedding magnitude, preventing popular items from dominating. Without normalization, frequently-interacted items get larger embedding norms, and the dot product biases toward them regardless of relevance. Cosine similarity gives every item a fair chance. However, some systems use dot product with L2-normalized embeddings at training but raw dot product at serving (for simplicity with approximate nearest neighbor libraries).</p>
+<p><strong>Q:</strong> "How does YouTube's ranking model optimize for watch time instead of clicks?"<br>
+<strong>A:</strong> They use weighted logistic regression: each positive example (clicked video) is weighted by the watch time. The model still outputs a probability, but the learned odds ≈ expected watch time. At serving, videos are ranked by this expected watch time. This elegantly handles the problem that clickbait gets high CTR but low watch time — a 5-second click gets weight 0.083 while a 10-minute watch gets weight 10, so the model learns to prefer engaging content. The technique transforms a binary classification into a regression on the positive class weight.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the primary advantage of a Two-Tower model over a single neural network for large-scale recommendation?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="accuracy" onclick="checkRec2('accuracy')"> Two-tower models achieve significantly higher accuracy through specialized user and item networks</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="serving" onclick="checkRec2('serving')"> Item embeddings can be precomputed offline and stored in an ANN index — at serving time, only the user embedding is computed, enabling real-time scoring over millions of candidates</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="training" onclick="checkRec2('training')"> Two-tower models train faster because the two networks can be optimized independently</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="features" onclick="checkRec2('features')"> Two-tower models can use more input features than a single network</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1606.07792">Wide & Deep Learning (Cheng et al., 2016)</a></li>
+  <li><a href="https://static.googleusercontent.com/media/research.google.com/en//pubs/archive/45530.pdf">YouTube DNN Recommendations (Covington et al., 2016)</a></li>
+  <li><a href="https://arxiv.org/abs/1708.05031">Neural Collaborative Filtering (He et al., 2017)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="../time-series/01-time-series-fundamentals.html">Time Series Fundamentals</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-recommendation-systems.html">Previous: Collaborative Filtering</a></p>
+</div>
+
+<script>
+function checkRec2(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'serving') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! The decoupling of user and item is the key to scalability: item embeddings are precomputed offline (refreshed periodically), and at serving time, only one forward pass through the user tower is needed, followed by a fast ANN lookup.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The main advantage is serving efficiency: item embeddings are precomputed and indexed, so scoring millions of items requires just one user-forward-pass + ANN search, not millions of forward passes.'; }
+}
+</script>
+</body>
+</html>

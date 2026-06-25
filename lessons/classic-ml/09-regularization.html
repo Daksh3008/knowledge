@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classic ML 9: Regularization</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Regularization</h1>
+<p><strong>Classic ML 9</strong> — Ridge, LASSO, and Elastic Net: keeping models simple when data is scarce and features are many.</p>
+<div class="note"><strong>You'll get:</strong> Understanding of L1 vs L2 penalties, why LASSO performs feature selection automatically, when Elastic Net beats both, and the bias-variance interpretation of regularization.</div>
+
+<h2>The Problem: Overfitting</h2>
+<p>With many features and limited data, linear regression finds coefficients that fit noise, not signal. Large coefficients zigzag to capture every training point — and fail on new data. Regularization adds a penalty for large weights, forcing the model to stay simple.</p>
+
+<h2>Ridge Regression (L2)</h2>
+<div class="formula-box">Loss = MSE + &lambda; &middot; &Sigma; w&#7523;&sup2;</div>
+<p>Adds the <strong>squared magnitude</strong> of coefficients as penalty. All coefficients shrink toward zero but <em>none reach zero</em>. Ridge keeps all features, just dampens their influence.</p>
+<p><strong>When to use:</strong> Many correlated features, all potentially relevant. Ridge distributes weight among correlated features rather than picking one. Good default when you suspect most features matter.</p>
+<p><strong>Drawback:</strong> No feature selection — if you have 10,000 features, you still have 10,000 non-zero coefficients. Interpretation stays messy.</p>
+
+<h2>LASSO (L1)</h2>
+<div class="formula-box">Loss = MSE + &lambda; &middot; &Sigma; |w&#7523;|</div>
+<p>Adds the <strong>absolute value</strong> of coefficients. The L1 penalty creates a diamond-shaped constraint region — coefficients hit the corners and become exactly zero. <strong>LASSO performs automatic feature selection.</strong></p>
+<p><strong>When to use:</strong> Sparse solutions — you believe only a few features matter. High-dimensional data where you want interpretability. LASSO gives you a short list of important features.</p>
+<p><strong>Drawback:</strong> With groups of correlated features, LASSO picks one arbitrarily and zeros out the rest. Unstable — small data changes can swap which correlated feature survives.</p>
+
+<h2>Elastic Net</h2>
+<div class="formula-box">Loss = MSE + &lambda;&#8321; &middot; &Sigma; |w&#7523;| + &lambda;&#8322; &middot; &Sigma; w&#7523;&sup2;</div>
+<p>Best of both worlds: L1 for sparsity, L2 for stability among correlated features. The L2 term encourages groups of correlated features to enter or leave together.</p>
+<p><strong>When to use:</strong> Default choice when you have more features than observations (p > n), or when features are correlated and you want both selection and stability.</p>
+
+<h2>Choosing &lambda;</h2>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">&lambda; value</th><th style="padding:0.4rem; text-align:left;">Effect</th></tr>
+  <tr><td>&lambda; = 0</td><td>No regularization — ordinary least squares</td></tr>
+  <tr><td>&lambda; small</td><td>Gentle shrinkage — mostly fits data, slight preference for small weights</td></tr>
+  <tr><td>&lambda; large</td><td>Heavy penalty — many coefficients hit zero (L1) or near-zero (L2)</td></tr>
+  <tr><td>&lambda; → &infin;</td><td>All coefficients zero — model predicts the mean</td></tr>
+</table>
+<p>Cross-validation is the standard way to pick &lambda;: try many values, pick the one with best validation performance.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why does LASSO produce sparse coefficients while Ridge doesn't?"<br>
+<strong>A:</strong> L1 penalty contours are diamond-shaped (sharp corners at axes). The loss contour touches the constraint boundary at a corner, where some coefficients are exactly zero. L2 contours are circles — smooth, touching anywhere along the curve, coefficients shrink toward zero but rarely hit it exactly.</p>
+<p><strong>Q:</strong> "When would you skip regularization entirely?"<br>
+<strong>A:</strong> When n >> p (many more observations than features), data is clean, and you specifically need unbiased coefficient estimates for inference or causal interpretation. Even then, a tiny &lambda; rarely hurts.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Which regularization method performs automatic feature selection?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="checkQ1()"> Ridge (L2)</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="checkQ1()"> LASSO (L1)</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="c" onclick="checkQ1()"> Elastic Net</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="d" onclick="checkQ1()"> Both B and C</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://scikit-learn.org/stable/modules/linear_model.html#ridge-regression">scikit-learn Ridge/LASSO/ElasticNet</a></li>
+  <li><a href="https://www.youtube.com/watch?v=Q81RR3yKn30">StatQuest: Ridge, LASSO, Elastic Net</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="10-gaussian-mixture-models.html">Gaussian Mixture Models</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="08-naive-bayes.html">Previous: Naive Bayes</a></p>
+</div>
+
+<script>
+function checkQ1() {
+  const fb = document.getElementById('q1-fb');
+  const v = document.querySelector('input[name="q1"]:checked').value;
+  if (v === 'd') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! LASSO (L1) drives coefficients to exactly zero. Elastic Net includes L1 and can also zero out features. Ridge (L2) only shrinks toward zero but never eliminates features.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Both LASSO (L1) and Elastic Net (which includes L1) perform feature selection by driving coefficients to zero. Ridge (L2) alone does not.'; }
+}
+</script>
+</body>
+</html>

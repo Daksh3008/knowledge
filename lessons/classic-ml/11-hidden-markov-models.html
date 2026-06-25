@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classic ML 11: Hidden Markov Models</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Hidden Markov Models</h1>
+<p><strong>Classic ML 11</strong> — Inferring hidden states from observed sequences. The classic model behind speech recognition, POS tagging, and bioinformatics.</p>
+<div class="note"><strong>You'll get:</strong> Understanding of the Markov assumption, the three HMM problems (evaluation, decoding, learning), the Viterbi and Forward-Backward algorithms, and why LSTMs and transformers eventually replaced HMMs for most NLP tasks.</div>
+
+<h2>The Core Idea</h2>
+<p>You observe a sequence: <strong>words, sounds, stock prices, DNA bases</strong>. But the thing you actually care about — <strong>part-of-speech tags, phonemes, market regimes, gene structures</strong> — is hidden. An HMM models the joint probability of hidden states and observations.</p>
+<p><strong>Two key assumptions:</strong></p>
+<ul>
+  <li><strong>Markov property:</strong> The next hidden state depends only on the current hidden state, not the full history. P(S&#8345;&#8320431; | S&#8321;...S&#8345;) = P(S&#8345;&#8320431; | S&#8345;).</li>
+  <li><strong>Output independence:</strong> Each observation depends only on its current hidden state. P(O&#8345; | S&#8321;...S&#8345;) = P(O&#8345; | S&#8345;).</li>
+</ul>
+
+<h2>HMM Components</h2>
+<div class="formula-box">&lambda; = (A, B, &pi;)</div>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Component</th><th style="padding:0.4rem; text-align:left;">Meaning</th><th style="padding:0.4rem; text-align:left;">Example (POS Tagging)</th></tr>
+  <tr><td><strong>A — Transition matrix</strong></td><td>P(S&#8345;&#8320431;=j | S&#8345;=i): probability of moving from state i to j</td><td>P(Noun→Verb) = 0.3</td></tr>
+  <tr><td><strong>B — Emission matrix</strong></td><td>P(O&#8345;=k | S&#8345;=i): probability of observing k from state i</td><td>P("run" | Verb) = 0.01</td></tr>
+  <tr><td><strong>&pi; — Initial distribution</strong></td><td>P(S&#8321;=i): probability of starting in state i</td><td>P(start = Determiner) = 0.4</td></tr>
+</table>
+
+<h2>The Three HMM Problems</h2>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Problem</th><th style="padding:0.4rem; text-align:left;">Question</th><th style="padding:0.4rem; text-align:left;">Algorithm</th></tr>
+  <tr><td><strong>1. Evaluation</strong></td><td>Given model &lambda; and observations O, what's P(O | &lambda;)?</td><td>Forward algorithm (dynamic programming, O(N²T))</td></tr>
+  <tr><td><strong>2. Decoding</strong></td><td>Given &lambda; and O, what's the most likely hidden state sequence?</td><td><strong>Viterbi algorithm</strong> (dynamic programming — find max-probability path)</td></tr>
+  <tr><td><strong>3. Learning</strong></td><td>Given O but no labeled states, how do we estimate &lambda;?</td><td><strong>Baum-Welch</strong> (EM algorithm — forward-backward for HMMs)</td></tr>
+</table>
+
+<h2>Viterbi Algorithm</h2>
+<p>The most practically important: given a sequence of observations, find the most likely sequence of hidden states. It's dynamic programming — at each step t, compute the max probability of reaching each state, and keep a backpointer to reconstruct the best path.</p>
+<p><strong>Use case:</strong> "The dog runs fast" → Viterbi finds the most likely tag sequence: Det Noun Verb Adv.</p>
+
+<h2>Real-World Applications</h2>
+<ul>
+  <li><strong>Speech recognition (1980s-2010s):</strong> HMMs modeled phoneme sequences. Each phoneme state emitted acoustic features. Viterbi decoded audio → text. Replaced by deep learning around 2015.</li>
+  <li><strong>POS tagging:</strong> Classic NLP — HMMs tag words with parts of speech using a small, interpretable model.</li>
+  <li><strong>Bioinformatics:</strong> Gene finding (coding vs non-coding regions), protein secondary structure prediction.</li>
+  <li><strong>Finance:</strong> Regime detection — HMM hidden states capture bull/bear/sideways market regimes from observed returns.</li>
+</ul>
+
+<h2>Why They Fell Out of Fashion</h2>
+<ul>
+  <li><strong>Markov assumption is too weak:</strong> Real language needs long-range dependencies. "The cat ... (10 words later) ... sat." — HMM only sees one step back.</li>
+  <li><strong>Discrete states limit expressiveness:</strong> LSTMs and transformers have continuous hidden states with orders of magnitude more capacity.</li>
+  <li><strong>Hand-crafted features:</strong> HMMs need explicit emission distributions. Deep learning learns features from raw data.</li>
+</ul>
+<p><strong>But HMMs still shine</strong> when data is scarce, interpretability matters, or you need a lightweight probabilistic model with well-understood guarantees.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What's the difference between the Forward and Viterbi algorithms?"<br>
+<strong>A:</strong> Forward sums probabilities over all paths (total probability of observations). Viterbi finds the single maximum-probability path (best state sequence). Both use dynamic programming, but Forward uses sum and Viterbi uses max at each step.</p>
+<p><strong>Q:</strong> "Can you train an HMM on unlabeled data?"<br>
+<strong>A:</strong> Yes — Baum-Welch (EM) learns transition and emission probabilities from unlabeled sequences. It alternates between computing expected state occupancies (E-step, forward-backward) and re-estimating parameters (M-step).</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Which HMM problem does the Viterbi algorithm solve?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="checkV()"> Evaluation — compute P(observations | model)</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="checkV()"> Decoding — find most likely hidden state sequence</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="c" onclick="checkV()"> Learning — estimate model parameters from data</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="d" onclick="checkV()"> All of the above</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://web.stanford.edu/~jurafsky/slp3/A.pdf">Jurafsky &amp; Martin: HMMs (Ch. A)</a></li>
+  <li><a href="https://www.youtube.com/watch?v=kqSzLo9fenk">Rabiner's classic HMM tutorial</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="12-adaboost.html">AdaBoost</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="10-gaussian-mixture-models.html">Previous: GMMs</a></p>
+</div>
+
+<script>
+function checkV() {
+  const fb = document.getElementById('q1-fb');
+  const v = document.querySelector('input[name="q1"]:checked').value;
+  if (v === 'b') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Viterbi solves the decoding problem: given observations and the HMM, find the single most probable sequence of hidden states. It uses dynamic programming with max (not sum) at each step.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Viterbi solves decoding (best state sequence). Forward solves evaluation. Baum-Welch solves learning.'; }
+}
+</script>
+</body>
+</html>

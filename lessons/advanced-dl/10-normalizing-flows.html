@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Advanced DL 10: Normalizing Flows</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;}</style>
+</head>
+<body>
+<h1>Normalizing Flows</h1>
+<p><strong>Advanced DL 10</strong> — Invertible neural networks that map simple distributions to complex data distributions. Exact likelihood, RealNVP, Glow, and why flows lost to diffusion.</p>
+<div class="note"><strong>Why this matters:</strong> Normalizing flows are the only generative model family that gives exact log-likelihood along with fast sampling and inference. They're used in density estimation, anomaly detection, and as building blocks in more complex generative pipelines. Understanding them deepens your grasp of all likelihood-based models.</div>
+
+<h2>The Change of Variables Formula</h2>
+<p>A normalizing flow learns an invertible mapping f: z → x between a simple base distribution p(z) (typically N(0,I)) and the complex data distribution p(x). With the change of variables formula:</p>
+<div class="formula-box">p(x) = p(z) · |det ∂f<sup>-1</sup>/∂x|&emsp;where z = f<sup>-1</sup>(x)</div>
+<p>The Jacobian determinant accounts for how f stretches or compresses space. For a chain of K invertible transformations f = f_K ∘ ... ∘ f₁:</p>
+<div class="formula-box">log p(x) = log p(z) + Σ<sub>i=1</sub><sup>K</sup> log |det ∂f<sub>i</sub>/∂h<sub>i-1</sub>|</div>
+<p>This gives <strong>exact</strong> likelihood — unlike VAEs (lower bound) or GANs (implicit density). The catch: f must be invertible with an efficiently computable Jacobian determinant. This severely constrains architecture design.</p>
+
+<h2>Key Architectures</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Flow</th><th style="padding:0.4rem;text-align:left;">How It Works</th></tr>
+  <tr><td><strong>NICE</strong></td><td>Non-linear Independent Components Estimation. Splits dimensions into two halves. First half passes through unchanged; second half is transformed via additive coupling (shift only, no scaling). Simple, volume-preserving (|det| = 1).</td></tr>
+  <tr><td><strong>RealNVP</strong></td><td>Real-valued Non-Volume Preserving. Extends NICE with <strong>affine coupling layers</strong>: split input → transform one half with scale s and shift t predicted by a neural net conditioned on the other half → x₂ = x₂ ⊙ exp(s(x₁)) + t(x₁). The Jacobian is triangular, determinant = Π exp(s_i) — trivial to compute.</td></tr>
+  <tr><td><strong>Glow</strong></td><td>Adds <strong>1×1 invertible convolutions</strong> (learnable permutation of channel dimensions) and <strong>actnorm</strong> (activation normalization with learned scale/bias). These replace fixed permutations between coupling layers, making the model fully learnable. Powers realistic face generation.</td></tr>
+</table>
+
+<h2>Applications</h2>
+<ul>
+  <li><strong>Density estimation:</strong> Exact log-likelihood evaluation — useful for anomaly detection (low p(x) → anomaly) and model comparison via test-set log-likelihood.</li>
+  <li><strong>Generative modeling:</strong> Sample z ~ N(0,I), apply f(z) — produces samples with known likelihood. Glow generates realistic 256×256 faces with exact likelihood.</li>
+  <li><strong>Probabilistic inference:</strong> The inverse direction p(z|x) is available by construction (run the flow backward). Useful for inverse problems and representation learning.</li>
+</ul>
+
+<h2>Why Flows Are Less Popular Than Diffusion</h2>
+<ul>
+  <li><strong>Architecture constraint:</strong> Every layer must be invertible with a tractable Jacobian. This eliminates most standard neural network layers — no ReLU (not invertible), no arbitrary convolutions. Design space is much smaller.</li>
+  <li><strong>Expressiveness per parameter:</strong> Achieving competitive sample quality requires deep flows (tens to hundreds of coupling layers), making them parameter-heavy and slower to sample from than diffusion models at comparable quality.</li>
+  <li><strong>Diffusion advantage:</strong> Diffusion models use a fixed forward process for noise addition — no invertibility constraint. The denoising network can be any architecture. This flexibility plus better empirical results has made diffusion the dominant likelihood-free generative approach.</li>
+</ul>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What makes RealNVP's affine coupling layers tractable?"<br>
+<strong>A:</strong> The coupling layer splits dimensions and transforms half conditioned on the other half: y₁:d = x₁:d, y_{d+1}:D = x_{d+1}:D ⊙ exp(s(x₁:d)) + t(x₁:d). The Jacobian is lower-triangular because y₁:d doesn't depend on x_{d+1}:D. Determinant of a triangular matrix = product of diagonal entries = Π exp(s_i). The inverse is also trivial: swap the roles. This gives O(D) Jacobian computation instead of O(D³).</p>
+<p><strong>Q:</strong> "Why would you ever choose normalizing flows over diffusion models?"<br>
+<strong>A:</strong> When you need exact likelihoods. Flows give p(x) exactly — useful for density estimation, anomaly detection with calibrated thresholds, and Bayesian model comparison. Diffusion models (score-based) can estimate likelihoods only via ODE solvers with approximation error. Flows also have fast exact inference (x→z is one forward pass), while diffusion requires iterative denoising in reverse. For tasks where likelihood quality matters more than sample quality, flows remain the right tool.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the fundamental constraint that makes normalizing flows harder to design than other generative models?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="memory" onclick="checkNF('memory')"> They require more GPU memory</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="invertible" onclick="checkNF('invertible')"> Every transformation must be invertible with an efficiently computable Jacobian determinant — most standard NN layers (ReLU, pooling, arbitrary convolutions) don't satisfy this</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="data" onclick="checkNF('data')"> They need more training data</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="label" onclick="checkNF('label')"> They require labeled data</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1605.08803">RealNVP (Dinh et al., 2016)</a> — the coupling layer paper</li>
+  <li><a href="https://arxiv.org/abs/1807.03039">Glow: Generative Flow with Invertible 1×1 Convolutions (Kingma & Dhariwal, 2018)</a></li>
+  <li><a href="https://lilianweng.github.io/posts/2018-10-13-flow-models/">Lil'Log: Flow-based Deep Generative Models</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="11-deep-belief-networks.html">Deep Belief Networks</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="09-optimizer-variants.html">Previous: Optimizer Variants</a></p>
+</div>
+<script>
+function checkNF(v){const fb=document.getElementById('q1-fb');if(v==='invertible'){fb.className='quiz-feedback correct';fb.textContent='Correct! Normalizing flows require f to be bijective (invertible) with a tractable Jacobian determinant. This rules out non-invertible activations (ReLU), dimensionality-changing layers (pooling, strided convolutions), and most standard architectures. Coupling layers (RealNVP) solve this by using triangular Jacobians, but the constraint still limits design space severely.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. The key constraint is invertibility with tractable Jacobian. Flows need det(∂f/∂x) for the change-of-variables formula, requiring the transformation to be bijective and the determinant to be O(D) computable. This eliminates most standard NN layers and forces specialized architectures like coupling layers.';}
+}
+</script>
+</body></html>

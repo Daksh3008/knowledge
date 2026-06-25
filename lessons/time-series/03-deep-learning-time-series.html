@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Time Series 3: Deep Learning for Time Series</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Deep Learning for Time Series</h1>
+<p><strong>Time Series 3</strong> — LSTM, TFT, TimesNet, N-BEATS, and multi-horizon probabilistic forecasting.</p>
+<div class="note"><strong>You'll get:</strong> How deep learning handles time series when classical models aren't enough — complex patterns, multiple covariates, and uncertainty-aware forecasts.</div>
+
+<h2>LSTM/GRU for Sequences</h2>
+<p>LSTM (Long Short-Term Memory, Hochreiter & Schmidhuber 1997) remains a strong baseline for time series. The cell state C<sub>t</sub> acts as a memory highway — the forget gate removes stale info, the input gate adds new info, the output gate controls what's emitted. This solves the vanishing gradient problem of vanilla RNNs.</p>
+<p><strong>For forecasting:</strong> Encoder-decoder LSTM — encoder reads the history (t−L ... t), decoder generates predictions (t+1 ... t+H). The decoder can be autoregressive (each output fed as next input) or direct (all horizon steps predicted in one shot). GRU (Cho et al., 2014) simplifies LSTM to two gates (reset, update), typically matching LSTM performance with fewer parameters.</p>
+<p><strong>Limitations:</strong> (1) Sequential processing prevents parallelization across time steps. (2) Long-range dependencies still degrade beyond ~100 steps despite gating. (3) LSTMs don't naturally handle multiple related time series or external static covariates.</p>
+
+<h2>Temporal Fusion Transformer (TFT)</h2>
+<p>TFT (Lim et al., 2021) is designed specifically for <strong>interpretable multi-horizon forecasting</strong> with heterogeneous inputs:</p>
+<ul>
+  <li><strong>Variable Selection Networks:</strong> At each time step, learn which input features matter most. Handles static metadata (product category, store location), known future inputs (day of week, holidays), and observed inputs (past sales, weather).</li>
+  <li><strong>LSTM + Multi-head Attention:</strong> LSTM encodes local temporal patterns; attention captures long-range dependencies. The attention is "interpretable" — modified multi-head attention where each head shares weights, and you can visualize what past time steps the model attends to.</li>
+  <li><strong>Gating + Skip Connections:</strong> Residual layers with GRN (Gated Residual Network) — the model can skip unnecessary components, making it robust to overfitting when some inputs are noisy.</li>
+  <li><strong>Quantile Regression Output:</strong> Predicts multiple quantiles (e.g., 10th, 50th, 90th percentile) for probabilistic forecasts — not just a point estimate but a full prediction interval.</li>
+</ul>
+<p>TFT won the M5 forecasting competition and is used in production for demand forecasting, energy load prediction, and traffic flow. Its strength: handles static + time-varying + known-future features in a single architecture with built-in interpretability.</p>
+
+<h2>TimesNet: 1D → 2D</h2>
+<p>TimesNet (Wu et al., ICLR 2023) makes a clever observation: time series have <strong>intra-period</strong> variation (within a day: morning peak, afternoon lull, evening peak) and <strong>inter-period</strong> variation (Monday vs Tuesday vs ...). CNNs are great at 2D — can we make time series 2D?</p>
+<p>TimesNet reshapes a 1D time series into a <strong>2D tensor</strong> where rows = periods and columns = positions within a period. An FFT-based method discovers the dominant periods automatically. A 2D CNN (Inception-style) then processes the reshaped data, capturing both within-period patterns (horizontal convolution) and across-period patterns (vertical convolution). Then reshape back to 1D.</p>
+<p>This achieves SOTA on multiple benchmarks (ETT, Weather, Electricity) without complex attention mechanisms. Key insight: most real time series have multiple overlapping periods (daily, weekly, annual), and 2D CNNs naturally handle multi-scale periodic patterns.</p>
+
+<h2>N-BEATS: Pure MLP, No Feature Engineering</h2>
+<p>N-BEATS (Oreshkin et al., ICLR 2020) is a deep stack of fully-connected layers — no RNNs, no attention, no convolutional layers. Each "block" in the stack has two outputs:</p>
+<div class="formula-box">ŷ = Σ trend<sub>block</sub> + Σ seasonality<sub>block</sub></div>
+<p>Each block outputs a <strong>backcast</strong> (reconstruction of the input window) and a <strong>forecast</strong> (prediction of the horizon). The block's input is the residual backcast from the previous block — hierarchical decomposition. Trend blocks use polynomial basis functions (t, t², ..., t<sup>p</sup>). Seasonality blocks use Fourier basis functions.</p>
+<p>N-BEATS won the M4 competition (100,000 time series, diverse domains) with pure MLPs — no domain-specific feature engineering, no scaling, no preprocessing. It handles trend and seasonality implicitly through its basis function architecture. <strong>N-HiTS</strong> (Challu et al., 2023) improves efficiency by subsampling the signal at each level, dramatically reducing parameters.</p>
+
+<h2>Multi-Horizon & Probabilistic Forecasting</h2>
+<p><strong>Multi-horizon:</strong> Predict H steps ahead (e.g., next 24 hours). Two strategies: <strong>direct</strong> (train separate model for each horizon — simple but ignores correlations between steps) vs <strong>iterative/autoregressive</strong> (predict t+1, feed as input for t+2 — flexible but error accumulates). Modern DL models do <strong>direct multi-output</strong> — the decoder emits all H predictions at once, with self-attention capturing cross-horizon dependencies.</p>
+<p><strong>Probabilistic forecasts:</strong> Point estimates ("sales = 100") are misleading — uncertainty intervals matter for inventory, staffing, risk. Two approaches: (1) <strong>Quantile regression</strong> — train separate models for each quantile (10th, 25th, 50th, 75th, 90th) using pinball loss. (2) <strong>Distribution output</strong> — model outputs parameters of a distribution (μ, σ of a Gaussian, or shape/scale of a Gamma for positive-only data). Maximize likelihood. Distribution approach is more parameter-efficient; quantile approach makes no distributional assumptions.</p>
+<p><strong>Pinball loss</strong> (for quantile q): L(y, ŷ<sub>q</sub>) = max(q·(y−ŷ<sub>q</sub>), (q−1)·(y−ŷ<sub>q</sub>)). Asymmetric — over-predicting is penalized differently from under-predicting based on the quantile.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why does TimesNet reshape 1D time series into 2D, and what does this buy you?"<br>
+<strong>A:</strong> The key insight is that time series have multi-periodic structure — daily patterns within a week, weekly patterns within a year. Reshaping into 2D (period × within-period) separates these two axes. A 2D CNN can then apply convolution horizontally (capturing within-period patterns — "what does a typical hour look like?") and vertically (capturing inter-period patterns — "how does Monday differ from Sunday?"). This explicitly leverages the multi-periodic nature of real-world time series. The alternative — 1D convolution or attention on raw time steps — struggles to disentangle these two scales of variation.</p>
+<p><strong>Q:</strong> "When would you use N-BEATS over a Transformer-based model like TFT?"<br>
+<strong>A:</strong> N-BEATS excels when the time series is <strong>univariate</strong> and follows interpretable trend/seasonality patterns — no external covariates needed. It's simpler (pure MLP), faster to train, and state-of-the-art on benchmarks like M4. Use TFT when you have rich <strong>heterogeneous inputs</strong> (static metadata, time-varying covariates, known future inputs like weather forecasts or calendar events) and need <strong>interpretability</strong> of which features drive predictions. TFT is overkill for simple univariate forecasting; N-BEATS can't handle the rich feature sets TFT was designed for. The choice depends on whether your predictive power comes from the series' own history or from external covariates.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the advantage of pinball loss over MSE for probabilistic forecasting?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="faster" onclick="checkTS3('faster')"> Pinball loss converges faster during training</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="asymmetric" onclick="checkTS3('asymmetric')"> Pinball loss is asymmetric — different quantiles penalize over-prediction and under-prediction differently, enabling the model to output prediction intervals (e.g., 80% confidence that sales are between 50 and 120)</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="robust" onclick="checkTS3('robust')"> Pinball loss is more robust to outliers than MSE</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="gradient" onclick="checkTS3('gradient')"> Pinball loss has better gradient properties for deep networks</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1912.09363">TFT Paper (Lim et al., 2021)</a></li>
+  <li><a href="https://arxiv.org/abs/2210.02186">TimesNet Paper (Wu et al., ICLR 2023)</a></li>
+  <li><a href="https://arxiv.org/abs/1905.10437">N-BEATS Paper (Oreshkin et al., ICLR 2020)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="../feature-engineering/01-feature-engineering.html">Feature Engineering</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="02-arima-prophet.html">Previous: ARIMA & Prophet</a></p>
+</div>
+
+<script>
+function checkTS3(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'asymmetric') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Pinball loss penalizes over- and under-prediction asymmetrically based on the quantile. For q=0.1, underestimation is penalized 9× more than overestimation — the model learns the lower bound. For q=0.9, the opposite. Multiple quantile models together give prediction intervals with well-calibrated coverage.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The key property is asymmetry: pinball loss lets you train models that output specific quantiles of the distribution. The 0.5 quantile model predicts the median; the 0.1 and 0.9 quantile models together give an 80% prediction interval.'; }
+}
+</script>
+</body>
+</html>

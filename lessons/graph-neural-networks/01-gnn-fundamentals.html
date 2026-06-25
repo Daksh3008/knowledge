@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GNN 1: Graph Neural Network Fundamentals</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Graph Neural Network Fundamentals</h1>
+<p><strong>GNN 1</strong> — What graph data is, message passing, and the GCN architecture.</p>
+<div class="note"><strong>You'll get:</strong> Why standard architectures fail on graphs, the message passing framework that underpins all GNNs, and when to use transductive vs inductive learning.</div>
+
+<h2>What is Graph Data?</h2>
+<p>Graphs model <strong>entities (nodes/vertices) and relationships (edges)</strong>. Unlike images (grid) or text (sequence), graphs have no fixed structure — each node can have a different number of neighbors, and symmetries are encoded by the topology.</p>
+<p>A graph G = (V, E) with N nodes, often represented by an adjacency matrix <strong>A</strong> ∈ ℝ<sup>N×N</sup> (Aᵢⱼ = 1 if edge i→j exists). Node features <strong>X</strong> ∈ ℝ<sup>N×F</sup> (F features per node). Common cases: undirected (A symmetric), weighted (Aᵢⱼ ∈ ℝ), attributed (nodes/edges have features).</p>
+<p>Use cases: molecules (atoms = nodes, bonds = edges), social networks (people = nodes, friendships = edges), citation networks (papers = nodes, citations = edges), knowledge graphs (entities = nodes, relations = labeled edges), recommendations (users + items = nodes, interactions = edges).</p>
+
+<h2>Why CNNs and RNNs Don't Work</h2>
+<p>CNNs assume a <strong>regular grid</strong> (pixels in rows/columns). On a graph, node i might have 3 neighbors, node j has 50. Convolution kernels with fixed receptive fields make no sense. RNNs assume a <strong>sequential order</strong> — but graph nodes have no natural ordering (permutation invariance). Treating a graph as a sequence throws away the rich relational structure. GNNs are designed from first principles for <strong>permutation-invariant, arbitrary-topology</strong> data.</p>
+
+<h2>Message Passing Framework</h2>
+<p>All GNNs follow the <strong>message passing</strong> paradigm (Gilmer et al., 2017). For each node, at each layer:</p>
+<div class="formula-box">h<sub>v</sub><sup>(l+1)</sup> = UPDATE(h<sub>v</sub><sup>(l)</sup>, AGGREGATE({h<sub>u</sub><sup>(l)</sup> : u ∈ N(v)}))</div>
+<p><strong>AGGREGATE:</strong> Collect information from neighbor nodes. Could be mean, sum, max, or a learned function. <strong>UPDATE:</strong> Combine aggregated neighbor info with the node's own representation (usually via a neural network). After L layers, each node's embedding has information from its L-hop neighborhood.</p>
+
+<h2>GCN: Graph Convolutional Network</h2>
+<p>Kipf & Welling (ICLR 2017) simplified spectral graph convolution to a spatial averaging operation:</p>
+<div class="formula-box">H<sup>(l+1)</sup> = σ(D̃<sup>-½</sup>ÃD̃<sup>-½</sup> H<sup>(l)</sup> W<sup>(l)</sup>)</div>
+<p>Where Ã = A + I (add self-loops), D̃ = degree matrix of Ã (normalization), H<sup>(l)</sup> = node features at layer l, W<sup>(l)</sup> = learnable weight matrix, σ = activation (ReLU). The key operation: each node averages its neighbors' features (with self-loop), transforms with a learned weight, applies nonlinearity. Simple, effective, and the most-cited GNN architecture.</p>
+<p><strong>Intuition:</strong> At layer 1, nodes see immediate neighbors. At layer 2, they see neighbors-of-neighbors. The receptive field grows exponentially with depth — but so does the over-smoothing risk.</p>
+
+<h2>Transductive vs Inductive Learning</h2>
+<p><strong>Transductive:</strong> Train and test on the <em>same graph</em> (just different nodes/labels). The model sees the full graph structure at training time. Example: classifying papers in a fixed citation network. GCN is inherently transductive — it uses the full adjacency matrix.</p>
+<p><strong>Inductive:</strong> Train on one graph, generalize to <em>unseen graphs/nodes</em>. The model learns a function that maps node features + local neighborhood → embedding, without relying on the global graph. Example: predicting properties of new molecules. GraphSAGE and GAT support inductive learning by design.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why add self-loops (I) to the adjacency matrix in GCN?"<br>
+<strong>A:</strong> Without self-loops, a node's own features are discarded during aggregation — each node's new representation is purely a function of its neighbors. Self-loops ensure h<sub>v</sub><sup>(l+1)</sup> includes h<sub>v</sub><sup>(l)</sup>, preserving the node's own identity through layers. This dramatically improves performance and prevents information loss for isolated or weakly-connected nodes.</p>
+<p><strong>Q:</strong> "What happens if you stack too many GCN layers?"<br>
+<strong>A:</strong> Over-smoothing — after repeated averaging over neighborhoods, all node embeddings converge to the same value (proportional to the graph's dominant eigenvector). With 3–4 layers, node representations become nearly indistinguishable, destroying discriminative power. This is a fundamental limitation of isotropic averaging. Solutions: skip connections (GCNII), attention (GAT), or keeping layers shallow.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Which of these data types is NOT naturally graph-structured?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="molecule" onclick="checkGNN1('molecule')"> Molecular structure (atoms = nodes, bonds = edges)</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="image" onclick="checkGNN1('image')"> RGB image with 224×224 pixel grid</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="social" onclick="checkGNN1('social')"> Twitter follower network (users = nodes, follows = edges)</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="citation" onclick="checkGNN1('citation')"> Citation network (papers = nodes, citations = edges)</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1609.02907">GCN Paper (Kipf & Welling, 2017)</a></li>
+  <li><a href="https://arxiv.org/abs/1704.01212">Message Passing Neural Networks (Gilmer et al., 2017)</a></li>
+  <li><a href="https://www.youtube.com/watch?v=M9ht8vsVEw8">CS224W: Machine Learning with Graphs (Stanford)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="02-gnn-variants.html">GNN Variants (GraphSAGE, GAT, GIN)</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="../audio-speech/02-audio-generation.html">Previous: Audio Generation</a></p>
+</div>
+
+<script>
+function checkGNN1(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'image') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! An RGB image is a regular 2D grid — CNNs work perfectly here. Graphs have irregular, variable connectivity — molecules, social networks, and citations all have natural graph structure.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. An image is a regular grid (perfect for CNNs). Molecules, social networks, and citation networks all have irregular graph topology — nodes with varying numbers of neighbors, no fixed order.'; }
+}
+</script>
+</body>
+</html>

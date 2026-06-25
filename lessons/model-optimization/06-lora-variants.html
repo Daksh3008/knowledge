@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>MO 6: LoRA & PEFT Variants</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{font-family:'IBM Plex Mono',monospace;background:var(--code-bg);padding:0.8rem 1rem;border-radius:6px;margin:1rem 0;text-align:center;font-size:0.95rem;}</style>
+</head>
+<body>
+<h1>LoRA &amp; PEFT Variants</h1>
+<p><strong>Model Optimization 6</strong> — The ecosystem of Parameter-Efficient Fine-Tuning methods: from vanilla LoRA to adapter merging, and when PEFT beats full fine-tuning.</p>
+<div class="note"><strong>Why this matters:</strong> PEFT is the default for practical LLM customization. Full fine-tuning requires 12x the model's memory (model + optimizer states + gradients). LoRA can fine-tune a 70B model on a single consumer GPU. Understanding the variants tells you which tool to reach for.</div>
+
+<h2>LoRA Recap &amp; The Variant Landscape</h2>
+<p>LoRA (Low-Rank Adaptation) learns a low-rank decomposition W + BA for each weight matrix, where B and A are small. Only A and B are updated during training. But vanilla LoRA has limitations — the same rank treats all weight directions equally, and the learning dynamics can be suboptimal.</p>
+
+<h2>DoRA: Weight-Decomposed LoRA</h2>
+<p>DoRA decomposes each weight matrix into <strong>magnitude</strong> and <strong>direction</strong> separately. The magnitude component is a learnable vector (updated normally), and the direction component is learned via LoRA. This separation makes DoRA more parameter-efficient — it focuses LoRA's capacity on the direction that matters most, while magnitude is a simple scalar per output. Consistently outperforms vanilla LoRA at the same rank.</p>
+
+<h2>LoRA+: Better Learning Rates</h2>
+<p>LoRA matrices A and B play asymmetric roles. LoRA+ gives them <strong>different learning rates</strong> — typically the B matrix gets a higher learning rate (λ × η for B, η for A with λ > 1). This simple change improves convergence speed and final performance by 10-20% in many cases, with zero additional cost. The insight: B is responsible for projecting into the original weight space, making it more sensitive to learning rate.</p>
+
+<h2>QLoRA: Quantized LoRA</h2>
+<p>QLoRA quantizes the base model to <strong>NF4</strong> (NormalFloat4 — a data type optimized for normally-distributed weights) and trains LoRA adapters on top. This allows fine-tuning a 65B model on a single 48GB GPU. The base model stays frozen in 4-bit, and only the small LoRA weights are trained in BF16. The NF4 data type is key — it's designed to minimize information loss when quantizing Gaussian-distributed values.</p>
+
+<h2>VeRA &amp; IA3: Extreme Parameter Efficiency</h2>
+<ul>
+  <li><strong>VeRA</strong> (Vector-based Random Adaptation): Freezes random A and B matrices (never trained) and only trains two small scaling vectors — one per layer. Reduces trainable parameters by another 10x vs LoRA, with only a small quality trade-off.</li>
+  <li><strong>IA3</strong> (Infused Adapter by Inhibiting and Amplifying Inner Activations): Learns just <strong>3 vectors per transformer layer</strong> — one each for keys, values, and feed-forward activations. These learned vectors rescale the corresponding activations. Extremely parameter-efficient (0.01% of model params) while matching full fine-tuning on many tasks.</li>
+</ul>
+
+<h2>P-Tuning &amp; Prompt Tuning</h2>
+<p>Instead of modifying model weights (like LoRA), these methods learn <strong>continuous prompt embeddings</strong> prepended to the input. Prompt Tuning learns a small set of task-specific virtual tokens that steer the frozen model's behavior — no weight updates at all. P-Tuning v2 extends this to deeper layers by inserting learned prefix vectors at every transformer layer, not just the input. This bridges toward LoRA: learnable vectors at every layer vs low-rank matrices. Prompt Tuning is extremely parameter-efficient (~0.01% of model size) but typically underperforms LoRA on complex tasks.</p>
+
+<h2>Adapter Merging &amp; Multi-LoRA Serving</h2>
+<p>Once you have LoRA adapters for different tasks (summarization, translation, coding), you can <strong>merge</strong> them into the base model weights (W + BA) — a simple matrix addition — and serve multiple adapters from a single base model instance. VLLM and other inference servers support serving different LoRA adapters per request, enabling a single GPU to host dozens of task-specific "models."</p>
+
+<h2>When PEFT Beats Full Fine-Tuning</h2>
+<p>PEFT wins when: limited compute, need fast switching between tasks, want to share a base model across multiple users/tasks, or risk of catastrophic forgetting on base capabilities. Full fine-tuning still has an edge when you have abundant compute, need maximum quality, and the task is fundamentally different from pre-training (e.g., adding a new language).</p>
+
+<h2>LoRA Rank Selection and Scaling</h2>
+<p>Choosing the LoRA rank (r) is a practical trade-off. Rank 8-16 works for most tasks; rank 64-128 for complex domain adaptation. Higher rank doesn't always mean better — there are sharply diminishing returns beyond r=64 for most language tasks. The LoRA alpha parameter scales the adapter's contribution: output = Wx + (alpha/r) * BAx. Setting alpha = r makes the adapter contribution independent of rank, letting you tune r for quality without changing effective learning rate. A practical heuristic: start with r=8, alpha=16 (common defaults), and only increase r if validation loss plateaus early.</p>
+
+<h2>VeRA: When Extreme Efficiency Matters</h2>
+<p>VeRA pushes parameter efficiency to its limit: it freezes completely random A and B matrices (sampled once and never trained) and only learns two small scaling vectors — one "d" vector that scales the adapter output per row, and one "b" vector that scales per column. This reduces trainable parameters by another 10x vs LoRA while maintaining surprisingly competitive performance. The insight: random projections are powerful when combined with learned scaling; the random matrices provide a rich basis of directions, and the learned scaling vectors select which ones are useful. VeRA is ideal when you need thousands of adapters (personalization at scale) or when storage/network bandwidth for adapter weights is the bottleneck.</p>
+
+<h2>IA3: Three Vectors Per Layer</h2>
+<p>IA3 is the most extreme form of PEFT — it learns just three vectors per transformer layer (no matrices at all):</p>
+<ul>
+  <li><strong>Key vector (l_k):</strong> Element-wise multiplies the key activations in self-attention, adjusting which tokens the head attends to.</li>
+  <li><strong>Value vector (l_v):</strong> Element-wise multiplies the value activations, adjusting what information the head propagates.</li>
+  <li><strong>FFN vector (l_ff):</strong> Element-wise multiplies the feed-forward network's intermediate activations, adjusting which "knowledge neurons" fire.</li>
+</ul>
+<p>For a Llama-3-8B model, IA3 adds just ~0.5M trainable parameters vs ~65M for full fine-tuning (0.01% of model params). Despite this extreme parameter efficiency, IA3 matches full fine-tuning on many benchmarks. The implication: much of what "fine-tuning" does is simply rescaling existing computations, not learning entirely new ones. The base model already has the knowledge; IA3 just adjusts which parts to amplify or suppress for the target task.</p>
+
+<h2>Practical PEFT Selection Guide</h2>
+<p>How to choose which PEFT method for your situation:</p>
+<ul>
+  <li><strong>Maximum quality, moderate GPU budget:</strong> DoRA or LoRA+ at rank 64-128. DoRA's magnitude/direction decomposition gives the best quality for the parameter budget.</li>
+  <li><strong>Single consumer GPU (24GB):</strong> QLoRA with rank 16-32. The NF4 base model + LoRA fits a 70B model on 24GB.</li>
+  <li><strong>Minimal parameters, acceptable quality:</strong> IA3. Three vectors per layer, 0.01% of model params. Best when you need to store/serve thousands of adapters.</li>
+  <li><strong>Ultra-minimal, storage-limited:</strong> VeRA. Fixed random matrices + learned scaling vectors. Even fewer trainable parameters than IA3.</li>
+  <li><strong>Simple tasks, fastest iteration:</strong> Prompt Tuning. Learn just the virtual token embeddings, no weight modifications at all. Fastest to train but weakest on complex reasoning.</li>
+</ul>
+<p>The trade-off is always parameter count vs quality. At the high end, DoRA approaches full fine-tuning quality with < 1% of the parameters. At the low end, IA3/VeRA are remarkably effective for their extreme efficiency. Start simple (LoRA), measure, and only move to more complex variants if quality demands it.</p>
+
+<h2>Merging LoRA Weights: When and How</h2>
+<p>A practical detail that trips up newcomers: LoRA adapters can be "merged" into the base model weights (W_merged = W_base + BA) or kept separate ("unmerged"). Merging is a one-time operation that produces a standard model checkpoint — no special inference code needed. Keeping adapters separate enables hot-swapping between tasks at inference time but requires a serving framework that supports it (vLLM, TGI). When to merge: deploying a single fine-tuned variant to production, exporting to a format that doesn't support LoRA (ONNX, TFLite), or distributing the fine-tuned model to users. When to keep separate: serving multiple adapters from one model instance, rapid A/B testing between adapters, or storing many task-specific variants without multiplying disk usage. The merge operation is mathematically exact (no quality loss) and takes seconds — it's just matrix addition.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How does DoRA improve on vanilla LoRA?"<br>
+<strong>A:</strong> DoRA decomposes weight updates into magnitude (learnable scalar vector) and direction (learned via LoRA). Vanilla LoRA couples magnitude and direction in its low-rank matrices, making it less efficient. DoRA's separation lets it focus LoRA's capacity on direction — the component that benefits most from low-rank structure — while magnitude is a simple scaling per output dimension. This gives consistently better performance at the same rank.</p>
+<p><strong>Q:</strong> "You need to serve 50 different fine-tuned variants of Llama 3. How do you do it efficiently?"<br>
+<strong>A:</strong> Train LoRA adapters for each variant (not full fine-tunes). Store one copy of the base model in GPU memory and load the correct LoRA adapter per request. VLLM supports this natively — the base model weights are shared, and only the small LoRA matrices are swapped. This is the difference between needing 50 GPUs (full fine-tunes) and 1 GPU (LoRA adapters).</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What distinguishes QLoRA from standard LoRA fine-tuning?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="faster" onclick="checkLV('faster')"> QLoRA trains faster by using smaller batch sizes</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="nf4" onclick="checkLV('nf4')"> QLoRA quantizes the frozen base model to NF4 (4-bit NormalFloat) while training LoRA adapters in full precision — allowing large models to be fine-tuned on a single consumer GPU with minimal quality loss</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="quality" onclick="checkLV('quality')"> QLoRA produces higher quality results than full fine-tuning</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="rank" onclick="checkLV('rank')"> QLoRA automatically selects the optimal LoRA rank</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2402.09353">DoRA — Weight-Decomposed Low-Rank Adaptation</a></li>
+  <li><a href="https://arxiv.org/abs/2305.14314">QLoRA Paper</a></li>
+  <li><a href="https://arxiv.org/abs/2407.01219">LoRA+ — Efficient Low Rank Adaptation of Large Models</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="07-prefix-caching.html">Prefix Caching &amp; Serving</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="05-smoothquant-spqr.html">Previous: SmoothQuant</a></p>
+</div>
+<script>
+function checkLV(v){const fb=document.getElementById('q1-fb');if(v==='nf4'){fb.className='quiz-feedback correct';fb.textContent='Correct! QLoRA quantizes the base model to 4-bit NF4 (NormalFloat4 — optimized for normally-distributed weights) and keeps it frozen, while training LoRA adapters in BF16. Combined with paged optimizers, this enables fine-tuning a 65B model on a single 48GB GPU with results matching full 16-bit fine-tuning.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. QLoRA\'s key innovation is the NF4 data type and 4-bit base model quantization — enabling fine-tuning of very large models on consumer GPUs with minimal quality trade-off.';}
+}
+</script>
+</body></html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Computer Vision 5: GANs</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>GANs &amp; DCGANs</h1>
+<p><strong>Computer Vision 5</strong> — Generative Adversarial Networks: making images from noise.</p>
+<div class="note"><strong>You'll get:</strong> The minimax game between generator and discriminator, why GAN training is unstable, how WGAN and StyleGAN fixed it, and real-world applications from super-resolution to deepfakes.</div>
+
+<h2>The GAN Architecture</h2>
+<p>A GAN is two networks playing a game:</p>
+<ul>
+  <li><strong>Generator G(z):</strong> Takes random noise z and produces a fake image. Goal: fool the discriminator.</li>
+  <li><strong>Discriminator D(x):</strong> Takes an image and predicts whether it's real or fake. Goal: correctly classify real vs generated.</li>
+</ul>
+<div class="formula-box">min<sub>G</sub> max<sub>D</sub> &ensp;E<sub>x~p<sub>data</sub></sub>[log D(x)] + E<sub>z~p(z)</sub>[log(1 - D(G(z)))]</div>
+<p>The discriminator maximizes log-probability of correct classifications. The generator minimizes log(1-D(G(z))) — equivalently, maximizes D(G(z)), making fakes look real. This is a minimax game: both improve until the generator produces images indistinguishable from real ones.</p>
+
+<h2>DCGAN — Deep Convolutional GAN (2016)</h2>
+<p>DCGAN replaced fully-connected layers with convolutional layers, making GANs actually work on images:</p>
+<ul>
+  <li><strong>Generator:</strong> Transposed convolutions (fractionally-strided conv) + batch norm + ReLU, except output uses Tanh.</li>
+  <li><strong>Discriminator:</strong> Strided convolutions + batch norm + LeakyReLU (not regular ReLU — avoids "dying" gradients).</li>
+  <li><strong>No pooling:</strong> Learned strided/transposed convolutions instead.</li>
+  <li><strong>Latent space arithmetic:</strong> "Smiling woman" - "neutral woman" + "neutral man" = "smiling man" — the latent space learned meaningful directions.</li>
+</ul>
+
+<h2>Training Instability</h2>
+<p>GAN training is notoriously unstable. Three common failure modes:</p>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Problem</th><th style="padding:0.4rem; text-align:left;">What Happens</th><th style="padding:0.4rem; text-align:left;">Cause</th></tr>
+  <tr><td><strong>Mode collapse</strong></td><td>Generator produces only a few varieties of output (e.g. one type of face). Ignores diversity.</td><td>Generator finds a few outputs that always fool D. Nash equilibrium is missed — G doesn't explore.</td></tr>
+  <tr><td><strong>Vanishing gradients</strong></td><td>Generator stops learning. D gets too good too fast — D(x) ≈ 0 for all fakes, gradient ≈ 0.</td><td>When discriminator is near-perfect, log(1-D(G(z))) saturates.</td></tr>
+  <tr><td><strong>Non-convergence</strong></td><td>Loss oscillates. Neither model stabilizes.</td><td>GANs are not optimizing a single loss — it's a dynamic system, not gradient descent on a fixed objective.</td></tr>
+</table>
+
+<h2>WGAN &amp; WGAN-GP (2017)</h2>
+<p>Wasserstein GAN replaces the discriminator with a <strong>critic</strong> that estimates Earth Mover's Distance (Wasserstein distance) between real and generated distributions. Key changes:</p>
+<ul>
+  <li><strong>No sigmoid output:</strong> Critic outputs a real-valued score, not a probability. The loss is the difference between mean critic scores for real vs fake.</li>
+  <li><strong>Weight clipping (WGAN) → gradient penalty (WGAN-GP):</strong> Enforces 1-Lipschitz constraint on the critic. WGAN-GP penalizes the gradient norm directly — more stable, better results.</li>
+  <li><strong>Benefits:</strong> Loss correlates with sample quality (unlike original GAN). More stable training. No mode collapse in practice.</li>
+</ul>
+
+<h2>StyleGAN (2019)</h2>
+<p>NVIDIA's StyleGAN revolutionized controllable generation:</p>
+<ul>
+  <li><strong>Progressive growing:</strong> Train on 4×4 first, then gradually add layers for 8×8, 16×16... up to 1024×1024. Easier optimization — the network learns coarse structure first, then refines.</li>
+  <li><strong>Style mixing:</strong> Inject latent code w through AdaIN (adaptive instance normalization) at each resolution. Coarse layers (4×4–8×8) control pose/face shape. Middle layers control facial features. Fine layers (64×64–1024×1024) control color scheme and micro-structure.</li>
+  <li><strong>Mapping network:</strong> Instead of feeding z directly, map it through an 8-layer MLP to w — disentangles the latent space, making interpolation more meaningful.</li>
+</ul>
+
+<h2>Applications</h2>
+<ul>
+  <li><strong>Image generation:</strong> ThisPersonDoesNotExist, art generation, product design mockups.</li>
+  <li><strong>Super-resolution (SRGAN, ESRGAN):</strong> Upscale low-res images with realistic texture — perceptual loss + adversarial loss produces sharper results than MSE alone.</li>
+  <li><strong>Image-to-image translation (pix2pix, CycleGAN):</strong> Style transfer, photo → painting, day → night, satellite → map.</li>
+  <li><strong>Data augmentation:</strong> Generate synthetic training data when real data is scarce or privacy-limited.</li>
+</ul>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What is mode collapse and how do you mitigate it?"<br>
+<strong>A:</strong> Mode collapse is when the generator produces very limited variety — it maps many different z values to nearly identical outputs. Mitigation: WGAN-GP (Wasserstein loss + gradient penalty stabilizes training), minibatch discrimination (let D compare samples within a batch), unrolled GANs, or simply training multiple generators covering different modes.</p>
+<p><strong>Q:</strong> "Why is GAN training a minimax game and not just minimizing a single loss?"<br>
+<strong>A:</strong> Because two networks have opposing objectives. The discriminator wants to maximize its ability to tell real from fake; the generator wants to minimize the discriminator's accuracy. They're not optimizing the same function — it's a saddle-point problem, not a minimum. This is fundamentally different from standard supervised training where you minimize a single fixed loss on a static dataset.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why does WGAN replace the discriminator's sigmoid output with an unbounded real-valued score?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="checkGan()"> To make the network run faster</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="checkGan()"> The sigmoid saturates when the discriminator is good, killing gradients. The Wasserstein critic estimates a meaningful distance even when distributions don't overlap — loss correlates with quality throughout training.</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="c" onclick="checkGan()"> Sigmoid outputs can't handle negative values</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="d" onclick="checkGan()"> It reduces the number of parameters</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1406.2661">Original GAN (Goodfellow et al., 2014)</a></li>
+  <li><a href="https://arxiv.org/abs/1701.07875">WGAN (Arjovsky et al., 2017)</a></li>
+  <li><a href="https://arxiv.org/abs/1812.04948">StyleGAN (Karras et al., 2019)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="06-vision-transformer.html">Vision Transformer (ViT)</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="04-segmentation.html">Previous: Segmentation</a></p>
+</div>
+
+<script>
+function checkGan() {
+  const fb = document.getElementById('q1-fb');
+  const v = document.querySelector('input[name="q1"]:checked').value;
+  if (v === 'b') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! The Wasserstein distance provides meaningful gradients even when real and fake distributions have little overlap. The sigmoid-based discriminator saturates when it becomes too good, halting generator learning. WGAN\'s critic outputs a real-valued "realness" score — not a probability — and the loss reliably tracks sample quality.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The key reason is gradient health: a sigmoid discriminator saturates and kills generator gradients. WGAN\'s real-valued critic provides a useful signal throughout training.'; }
+}
+</script>
+</body>
+</html>

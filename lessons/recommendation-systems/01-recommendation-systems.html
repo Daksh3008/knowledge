@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Recommendation Systems 1: Collaborative Filtering & Matrix Factorization</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Recommendation Systems — Collaborative Filtering</h1>
+<p><strong>RecSys 1</strong> — Collaborative filtering, matrix factorization, and the Netflix Prize solution.</p>
+<div class="note"><strong>You'll get:</strong> The classical approach that dominated recommendation for decades — from user-user similarity to latent factor models. Understand sparsity, the cold start problem, and how to evaluate recommenders.</div>
+
+<h2>The User-Item Matrix</h2>
+<p>Recommendation data is an <strong>R ∈ ℝ<sup>U×I</sup></strong> matrix: U users, I items, R<sub>ui</sub> = rating (or 0/1 for implicit). The matrix is <strong>extremely sparse</strong> — Netflix has ~100,000 movies averaging ~200 ratings each: 99.8% empty. Amazon: billions of items, most users interact with < 0.001% of them. Filling this matrix is the core task.</p>
+
+<h2>Collaborative Filtering</h2>
+<p>Two classical approaches — both using only the ratings matrix, no item/user features:</p>
+<p><strong>User-Based CF:</strong> Find users similar to you (cosine/Pearson correlation on rating vectors) → recommend items they liked that you haven't seen. Problem: user-user similarity is unstable with few ratings, and computing all pairwise similarities is O(U²).</p>
+<p><strong>Item-Based CF (Amazon, 2003):</strong> "Customers who bought X also bought Y." Find items similar to what you like, based on co-occurrence in user histories. More stable than user-based (items change slowly, users change fast) and precomputable. Amazon's original recommendation engine used this.</p>
+
+<h2>Matrix Factorization (Netflix Prize Solution)</h2>
+<p>Decompose the ratings matrix into low-dimensional embeddings: R ≈ P<sup>T</sup>Q, where P ∈ ℝ<sup>k×U</sup> (user vectors) and Q ∈ ℝ<sup>k×I</sup> (item vectors). Each user and item gets a k-dimensional latent factor vector (typically k = 20–200).</p>
+<div class="formula-box">r̂<sub>ui</sub> = p<sub>u</sub><sup>T</sup> q<sub>i</sub> = Σ<sub>f=1</sub><sup>k</sup> p<sub>uf</sub> · q<sub>if</sub></div>
+<p>The dot product captures affinity. These latent factors are <strong>not interpretable</strong> a priori but often correspond to meaningful dimensions: action/comedy, artsy/blockbuster, dark/light.</p>
+<p><strong>SVD (Singular Value Decomposition):</strong> R = UΣV<sup>T</sup>. Optimal low-rank approximation. But real R has missing entries — you can't SVD a sparse matrix. Solution: optimize only on observed entries.</p>
+<p><strong>ALS (Alternating Least Squares):</strong> Fix Q, solve for P via least squares. Fix P, solve for Q. Alternate. Each step is a closed-form convex problem. ALS parallelizes naturally and handles implicit feedback by weighting all unobserved entries with low confidence. Used by Spotify, Netflix, and many others in production.</p>
+
+<h2>Implicit vs Explicit Feedback</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Explicit</th><th style="padding:0.4rem; text-align:left;">Implicit</th></tr>
+  <tr><td>Star ratings, likes/dislikes, reviews</td><td>Clicks, views, purchases, watch time, dwell time</td></tr>
+  <tr><td>Clear signal of preference</td><td>Noisy — a click may be accidental or negative</td></tr>
+  <tr><td>Sparse, few users rate</td><td>Abundant, every interaction generates signal</td></tr>
+  <tr><td>Direct negative signal (1 star = dislike)</td><td>No negative signal — "didn't click" ≠ dislike</td></tr>
+</table>
+<p>Modern systems rely on implicit feedback (more data despite noise), treating all interactions as positive with <strong>confidence weighting</strong> — a purchase counts more than a view, a long view counts more than a bounce.</p>
+
+<h2>Cold Start Problem</h2>
+<p><strong>New user:</strong> No interaction history → can't place in latent space. Solutions: ask onboarding questions, use demographic features, start with popular items, hybrid models that include content features. <strong>New item:</strong> No ratings → no embedding. Solutions: use item metadata (genre, description, price), hybrid content+CF models, explore/exploit during initial exposure.</p>
+
+<h2>Evaluation Metrics</h2>
+<p><strong>Precision@k:</strong> Among top-k recommendations, what fraction are relevant? <strong>Recall@k:</strong> Among all relevant items, what fraction were in top-k? <strong>NDCG (Normalized Discounted Cumulative Gain):</strong> Rewards relevant items at higher ranks — position 1 matters more than position 10. <strong>Hit Rate@k:</strong> Did at least one relevant item appear in top-k? Common for implicit feedback where users may like many items. <strong>MAP (Mean Average Precision):</strong> Average precision at each relevant item position.</p>
+<p>Leave-one-out evaluation: hide the last interaction, train on the rest, check if it ranks in top-k among a sampled set of negatives. Crucial: negative sampling must be realistic — don't sample items nobody would ever see.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How does ALS handle the sparsity of the user-item matrix?"<br>
+<strong>A:</strong> ALS only optimizes over <em>observed</em> entries — it doesn't need to fill the full matrix. For implicit feedback, it uses all entries but treats unobserved ones as low-confidence negatives (confidence c<sub>ui</sub> = 1 + α·r<sub>ui</sub>, where r = 0 for unobserved). The key trick: there may be billions of unobserved entries, but ALS exploits the structure to compute updates efficiently by precomputing X<sup>T</sup>X (item-item covariance), which is the same for all users. This decouples computational complexity from the number of ratings.</p>
+<p><strong>Q:</strong> "Why did matrix factorization win the Netflix Prize instead of deep learning?"<br>
+<strong>A:</strong> The Netflix Prize ran from 2006–2009, before deep learning's rise. MF won because it's simple, interpretable, and handles sparsity well. The winning solution (BellKor's Pragmatic Chaos) was an ensemble of hundreds of models, mostly MF variants with temporal dynamics, neighborhood models, and careful regularization. Deep learning was tried by some teams (Restricted Boltzmann Machines from Salakhutdinov) and contributed to the ensemble, but MF was the backbone. Even today, MF remains competitive — YouTube's 2016 paper showed deep models only slightly outperformed MF, and MF is far cheaper to train and deploy.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why can't you directly apply SVD to a user-item ratings matrix?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="size" onclick="checkRec1('size')"> SVD is too slow for matrices with millions of rows and columns</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="missing" onclick="checkRec1('missing')"> SVD requires a complete matrix — the missing entries (unknown ratings) cannot be treated as zero without biasing the decomposition</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="rank" onclick="checkRec1('rank')"> The ratings matrix is full-rank, and SVD cannot decompose full-rank matrices</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="nonneg" onclick="checkRec1('nonneg')"> SVD produces negative singular values, but ratings are always non-negative</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://datajobs.com/data-science-repo/Recommender-Systems-[Netflix].pdf">Netflix Prize Paper — Matrix Factorization Techniques</a></li>
+  <li><a href="https://www.youtube.com/watch?v=9gBC9R-msAk">Google Developers: Recommendation Systems (ALS)</a></li>
+  <li><a href="http://yifanhu.net/PUB/cf.pdf">Collaborative Filtering for Implicit Feedback (Hu et al., 2008)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="02-neural-recommendation.html">Neural Recommendation (Two-Tower, Wide & Deep)</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="../graph-neural-networks/03-gnn-applications.html">Previous: GNN Applications</a></p>
+</div>
+
+<script>
+function checkRec1(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'missing') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! SVD requires all entries to be filled. Setting missing ratings to 0 would falsely signal strong dislike, and mean-imputation would destroy the sparsity structure that matrix factorization exploits.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The fundamental issue is missing entries — SVD needs a fully observed matrix. Treating missing ratings as zero or mean would introduce severe bias. That\'s why ALS and SGD-based MF optimize only on observed entries.'; }
+}
+</script>
+</body>
+</html>

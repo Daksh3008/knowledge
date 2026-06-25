@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML Fairness & Ethics</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>ML Fairness & Ethics</h1>
+<p><strong>ML Fairness 1</strong> — Sources of bias, formal fairness definitions, detection, and mitigation strategies.</p>
+<div class="note"><strong>You'll get:</strong> The vocabulary and frameworks for thinking about fairness in ML — why fairness definitions conflict, how real systems failed, and what you can do as a practitioner.</div>
+
+<h2>Sources of Bias</h2>
+<p>Bias in ML doesn't come from malice — it comes from data, measurement, and structural choices that reflect historical inequality:</p>
+<p><strong>Historical bias:</strong> The world is biased, and data captures that. If historically fewer women were hired for engineering roles, a model trained on historical hiring data will learn to prefer male candidates — not because men are "better," but because the data reflects past discrimination.</p>
+<p><strong>Representation bias:</strong> Training data over-/under-represents certain groups. Facial recognition systems trained predominantly on white faces (early datasets were >80% white) perform worse on darker skin tones. This isn't a model bug — it's a data representation failure.</p>
+<p><strong>Measurement bias:</strong> The features used to proxy for an attribute are systematically different across groups. Using "number of arrests" as a proxy for "criminality" — Black Americans are arrested at higher rates for the same offenses, so the proxy carries systemic bias independent of actual criminality.</p>
+<p><strong>Aggregation bias:</strong> A model that works well on average across groups may fail for specific subgroups. A diabetes predictor trained on a mixed population may underperform for Asian patients (who develop diabetes at lower BMI thresholds — the BMI-diabetes relationship differs by ethnicity).</p>
+<p><strong>Label bias:</strong> The human-generated labels the model learns from are biased. Judges' recidivism decisions (which COMPAS attempted to predict) already embed racial disparities. If your "ground truth" is biased, your model will learn that bias.</p>
+
+<h2>Fairness Definitions — And Why They Conflict</h2>
+<p>There is no single definition of fairness. Multiple mathematical definitions exist, and they are <strong>mathematically incompatible</strong> — you cannot satisfy all simultaneously (except in degenerate cases, as proven by Kleinberg et al., 2016).</p>
+<p><strong>Demographic Parity (Statistical Parity):</strong> The model's positive prediction rate should be equal across groups. P(ŷ=1 | A=a) = P(ŷ=1 | A=b). "Same percentage of men and women get the loan." Problem: ignores whether predictions are correct. If women are actually more creditworthy, this forces the model to deny qualified women or approve unqualified men.</p>
+<p><strong>Equal Opportunity:</strong> The model's true positive rate should be equal across groups. P(ŷ=1 | Y=1, A=a) = P(ŷ=1 | Y=1, A=b). "Among people who will repay, same approval rate regardless of group." Allows different false positive rates (approving bad loans — which may be acceptable if the protected group actually defaults less).</p>
+<p><strong>Equalized Odds:</strong> Both true positive rate AND false positive rate equal across groups. Strictest common definition — requires the model to be equally accurate and equally wrong at the same rate for all groups. Very hard to satisfy without sacrificing overall accuracy.</p>
+<p><strong>Individual Fairness:</strong> "Similar individuals should receive similar predictions." Requires defining a distance metric for "similar" — what's the appropriate similarity measure between two loan applicants? This is the hardest to formalize and the most philosophically satisfying.</p>
+
+<h2>Fairness-Accuracy Tradeoff</h2>
+<p>Enforcing fairness constraints almost always reduces accuracy (or AUC). The question is: how much, and is it worth it? Viewing it purely as "accuracy vs fairness" is a framing choice — you can also argue that an unfair model is objectively <em>wrong</em> (its predictions don't reflect actual probability of the outcome across groups). The <strong>Pareto frontier</strong> of fairness-accuracy shows: you can often achieve significant fairness gains with minimal accuracy loss by choosing the right model on this frontier.</p>
+
+<h2>Detecting Bias</h2>
+<p><strong>Disparate Impact (80% rule):</strong> Selection rate for the disadvantaged group / selection rate for the advantaged group < 0.8 → potential discrimination. Originates from US employment law (EEOC). For ML: compute positive prediction rate per group and compare ratios.</p>
+<p><strong>Confusion Matrix per Group:</strong> Compute precision, recall, FPR, FNR separately for each group. A model with similar overall AUC may have dramatically different error patterns: higher FPR for one group (more false accusations), lower recall for another (more missed opportunities). The <strong>equality of opportunity difference</strong> = |TPR_group_a − TPR_group_b|.</p>
+<p><strong>Calibration per group:</strong> For each predicted probability bin, are actual positive rates similar across groups? If model says "80% chance of repayment" for both a white and a Black applicant, do both actually repay ~80% of the time? Poor calibration means the model's confidence means different things for different groups.</p>
+
+<h2>Mitigation Strategies</h2>
+<p><strong>Pre-processing (fix the data):</strong> Reweight training examples so groups contribute equally. "Massaging" — relabel borderline examples to reduce disparity. Disparate impact remover — transform features to remove group-identifying information while preserving rank within groups.</p>
+<p><strong>In-processing (constrain training):</strong> Adversarial debiasing — add an adversary that tries to predict the protected attribute from the model's predictions. The main model is penalized if the adversary succeeds. The model learns a representation that is predictive of the target but not of the protected attribute. Can be applied to any neural network.</p>
+<p><strong>Post-processing (adjust outputs):</strong> Threshold adjustment — use different decision thresholds per group to equalize TPR or FPR. For example, if FPR is higher for Group A (more false positives), raise the threshold for Group A. Simple, model-agnostic, but treats groups differently at decision time, which may itself be legally problematic.</p>
+
+<h2>Real-World Cases</h2>
+<p><strong>COMPAS Recidivism (2016, ProPublica investigation):</strong> Algorithm used in US courts to predict re-offense risk. Black defendants were twice as likely to be falsely labeled "high risk" (higher FPR) and white defendants were twice as likely to be falsely labeled "low risk." The algorithm's overall calibration was similar (risk scores meant similar things across groups), but error patterns were not — equal calibration ≠ fairness.</p>
+<p><strong>Amazon Hiring (2018):</strong> Amazon built an ML system to screen resumes, trained on 10 years of hiring data. The model penalized resumes containing "women's" (women's chess club captain), attendance at all-women's colleges, and ranked male candidates higher. The engineers tried to fix it but couldn't guarantee fairness — Amazon scrapped the system.</p>
+<p><strong>Apple Card (2019):</strong> Users reported that wives received lower credit limits than husbands despite shared assets and better credit scores. The algorithm (Goldman Sachs) had no explicit gender input, but used features that correlated with gender. Investigation found no illegal discrimination under current law, but the case highlighted that removing protected attributes doesn't prevent proxy discrimination.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why can't a model satisfy demographic parity and equalized odds simultaneously?"<br>
+<strong>A:</strong> These two definitions are mathematically incompatible when base rates differ between groups (Kleinberg et al., 2016). Imagine men repay loans at 90% and women at 80%. Equalized odds requires maintaining these different true positive/false positive rates per group. Demographic parity requires equal acceptance rates regardless. To equalize acceptance rates while having different true positive rates, you'd need to approve some unqualified people (lowering precision for one group) or deny qualified people — creating tension between the definitions. The only situations where all definitions align are when base rates are equal or the model is perfect, neither of which holds in reality. Choosing a fairness definition is inherently a normative, not technical, choice.</p>
+<p><strong>Q:</strong> "How does adversarial debiasing work, and what are its limitations?"<br>
+<strong>A:</strong> The main model (predictor) and an adversary are trained simultaneously with a gradient reversal layer between them. The predictor minimizes its loss for the target task while maximizing the adversary's loss at predicting the protected attribute from its hidden representation. The gradient reversal flips the sign — the predictor is pushed to produce representations that are useful for prediction but uninformative about the protected attribute. Limitations: (1) The adversary must be appropriately sized — too weak and it's ineffective, too strong and it dominates. (2) The protected attribute may be predictable from combinations of other features (proxy variables) in ways a simple adversary misses. (3) It works for neural networks but not tree-based models. (4) There's no guarantee of fairness on unseen data — the adversary only sees training data.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What did the ProPublica investigation of the COMPAS recidivism algorithm reveal?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="random" onclick="checkFair1('random')"> The algorithm performed no better than random guessing for all groups</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="fpr" onclick="checkFair1('fpr')"> The algorithm was equally calibrated across groups but had unequal error rates — Black defendants had twice the false positive rate (wrongly labeled high-risk) while white defendants had higher false negative rates</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="explicit" onclick="checkFair1('explicit')"> The algorithm explicitly used race as a feature in its predictions</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="all" onclick="checkFair1('all')"> The algorithm was proven to be completely unbiased after independent audit</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://www.propublica.org/article/machine-bias-risk-assessments-in-criminal-sentencing">ProPublica: Machine Bias (COMPAS investigation)</a></li>
+  <li><a href="https://arxiv.org/abs/1609.07236">Kleinberg et al. (2016) — Inherent Trade-Offs in Fairness</a></li>
+  <li><a href="https://fairmlbook.org/">Fair ML Book (Barocas, Hardt, Narayanan) — free online</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="../classic-ml/01-intro-to-ml.html">Classic ML — Intro to ML</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="../feature-engineering/02-imbalanced-data.html">Previous: Imbalanced Data & Anomaly Detection</a></p>
+</div>
+
+<script>
+function checkFair1(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'fpr') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! The model was equally calibrated (risk scores meant similar probabilities for both groups) but error types differed: Black defendants were more often falsely labeled high-risk (high FPR), while white defendants were more often falsely labeled low-risk (high FNR). Equal calibration ≠ equal error rates — this case crystallized why multiple fairness metrics matter.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. COMPAS didn\'t use race explicitly and performed better than random. But error rates differed by race: Black defendants had higher false positive rates (wrongly classified high-risk), white defendants had higher false negative rates. The algorithm was calibrated but not fair across error types.'; }
+}
+</script>
+</body>
+</html>

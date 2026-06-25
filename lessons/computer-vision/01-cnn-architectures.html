@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Computer Vision 1: CNN Architectures</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>CNN Architectures: LeNet to ResNet</h1>
+<p><strong>Computer Vision 1</strong> — The classic CNN architectures that built modern computer vision.</p>
+<div class="note"><strong>You'll get:</strong> How CNNs work (convolution, pooling, channels), the historical arc from LeNet through AlexNet, VGG, and ResNet, and the design principles each contributed.</div>
+
+<h2>Why Convolutions?</h2>
+<p>A fully-connected layer on a 224×224×3 image would need 224×224×3×100 = 15M parameters just for the first 100-neuron layer. And it would treat every pixel independently — losing the spatial structure.</p>
+<p>Convolutions exploit two properties: <strong>translation invariance</strong> (a cat in the corner is still a cat) and <strong>locality</strong> (nearby pixels are related, far-away pixels less so). A small filter (3×3 or 5×5) slides across the image, reusing the same weights — dramatically fewer parameters that learn spatial patterns.</p>
+
+<h2>CNN Building Blocks</h2>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Operation</th><th style="padding:0.4rem; text-align:left;">What it does</th><th style="padding:0.4rem; text-align:left;">Example</th></tr>
+  <tr><td><strong>Convolution</strong></td><td>Slide learnable filter across input, compute dot product</td><td>3×3 filter detects edges, textures</td></tr>
+  <tr><td><strong>Pooling (Max/Avg)</strong></td><td>Downsample spatially, increase receptive field</td><td>2×2 max pool: halve H and W</td></tr>
+  <tr><td><strong>Stride</strong></td><td>How many pixels the filter jumps each step</td><td>Stride 2 = downsample by 2</td></tr>
+  <tr><td><strong>Channels</strong></td><td>Number of filters = output depth</td><td>64 filters → output is H×W×64</td></tr>
+</table>
+<div class="formula-box">Output size = (N - F + 2P) / S + 1<br>N = input size, F = filter size, P = padding, S = stride</div>
+
+<h2>LeNet-5 (LeCun, 1998)</h2>
+<p>The original CNN. Designed for digit recognition (MNIST): 32×32 grayscale input → Conv → Pool → Conv → Pool → FC → FC → 10 outputs.</p>
+<p><strong>Contributions:</strong> Proved backprop works for training CNNs. Convolution + pooling + fully-connected pattern established. <strong>Limitation:</strong> Small, shallow (5 layers), couldn't scale to complex images.</p>
+
+<h2>AlexNet (Krizhevsky et al., 2012)</h2>
+<p>The architecture that launched the deep learning revolution. Won ImageNet 2012 by a huge margin (15.3% error vs 26.2% for the runner-up).</p>
+<p><strong>Key innovations:</strong></p>
+<ul>
+  <li><strong>ReLU</strong> instead of tanh — 6× faster training, no vanishing gradient.</li>
+  <li><strong>Dropout</strong> (0.5) in fully-connected layers — prevents overfitting on 60M parameters.</li>
+  <li><strong>GPU training</strong> — split across two GTX 580s (3GB memory each).</li>
+  <li><strong>Data augmentation</strong> — random crops, flips, color jitter.</li>
+  <li><strong>Local Response Normalization</strong> — later replaced by BatchNorm.</li>
+</ul>
+<p><strong>Architecture:</strong> 5 conv layers + 3 FC layers. 11×11 and 5×5 filters (large by modern standards). 60M parameters.</p>
+
+<h2>VGG (Simonyan &amp; Zisserman, 2014)</h2>
+<p>VGG's insight: <strong>deep and simple beats shallow and clever.</strong> Use only 3×3 convolutions throughout — two stacked 3×3 convs have the receptive field of a 5×5 but with fewer parameters and more nonlinearity.</p>
+<p>VGG-16: 13 conv layers + 3 FC. VGG-19: 16 + 3. <strong>Drawback:</strong> The 3 FC layers have 120M+ parameters (most of the model). Massive memory footprint. VGG is still used as a feature extractor but rarely trained from scratch.</p>
+<p><strong>Design rule:</strong> As spatial size halves (pooling), double the channels — maintaining roughly constant computation per layer.</p>
+
+<h2>ResNet (He et al., 2015)</h2>
+<p>The breakthrough that enabled truly deep networks. Before ResNet, 20+ layer networks performed <em>worse</em> than shallower ones — not just overfitting, but higher training error. The problem was optimization, not capacity.</p>
+<div class="formula-box">Output = F(x) + x  (Residual connection: learn the residual, not the full mapping)</div>
+<p><strong>Why it works:</strong> Without skip connections, gradients vanish/explode through deep networks. The skip connection creates a "gradient highway" — the identity path carries gradient directly backward, making optimization of 152-layer networks feasible.</p>
+<p><strong>Bottleneck block:</strong> 1×1 conv (reduce channels) → 3×3 conv (process) → 1×1 conv (expand channels). Reduces computation while preserving representational power.</p>
+<p><strong>Variants:</strong> ResNet-18/34 (basic block), ResNet-50/101/152 (bottleneck block). ResNet-152 won ImageNet 2015 with 3.57% top-5 error — better than human performance.</p>
+
+<h2>The Evolution of Design</h2>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Architecture</th><th style="padding:0.4rem; text-align:left;">Year</th><th style="padding:0.4rem; text-align:left;">Depth</th><th style="padding:0.4rem; text-align:left;">Key innovation</th></tr>
+  <tr><td>LeNet-5</td><td>1998</td><td>5</td><td>Convolution + pooling pattern</td></tr>
+  <tr><td>AlexNet</td><td>2012</td><td>8</td><td>ReLU, Dropout, GPU training</td></tr>
+  <tr><td>VGG-16</td><td>2014</td><td>16</td><td>Small filters, deep stack</td></tr>
+  <tr><td>ResNet-50</td><td>2015</td><td>50</td><td>Skip connections (train very deep)</td></tr>
+</table>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why do CNNs use small filters (3×3) instead of large ones?"<br>
+<strong>A:</strong> Two 3×3 convs = one 5×5 receptive field, but with 2×(3²)=18 parameters instead of 25. Plus, two nonlinearities (ReLUs) instead of one. Stacking small filters gives same receptive field with fewer parameters and more representational power.</p>
+<p><strong>Q:</strong> "Why do residual connections help training?"<br>
+<strong>A:</strong> The gradient flows through the identity path: ∂L/∂x = ∂L/∂F · ∂F/∂x + ∂L/∂y (where y = F(x) + x). The +1 term means the gradient can't vanish — even if F contributes nothing, the gradient still flows. This eliminates the degradation problem in deep networks.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">A 3×3 convolution with stride 1, padding 1 on a 32×32 input produces output size?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="checkCNN()"> 30×30</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="checkCNN()"> 32×32</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="c" onclick="checkCNN()"> 31×31</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="d" onclick="checkCNN()"> 29×29</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1512.03385">ResNet paper (He et al., 2015)</a></li>
+  <li><a href="http://vision.stanford.edu/teaching/cs231n/">CS231n: CNNs for Visual Recognition</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="02-efficient-cnns.html">Efficient CNNs (MobileNet, EfficientNet)</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a></p>
+</div>
+
+<script>
+function checkCNN() {
+  const fb = document.getElementById('q1-fb');
+  const v = document.querySelector('input[name="q1"]:checked').value;
+  if (v === 'b') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Output = (32 - 3 + 2×1) / 1 + 1 = 32. Padding=1 preserves the spatial dimension with a 3×3 filter — this is the standard "same" convolution.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. With padding=1: (32 - 3 + 2) / 1 + 1 = 32. Padding preserves spatial dimensions.'; }
+}
+</script>
+</body>
+</html>

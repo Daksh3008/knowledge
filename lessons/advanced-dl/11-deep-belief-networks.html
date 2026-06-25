@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Advanced DL 11: Deep Belief Networks</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;}</style>
+</head>
+<body>
+<h1>Deep Belief Networks</h1>
+<p><strong>Advanced DL 11</strong> — The 2006 breakthrough that kicked off modern deep learning. Stacked RBMs, contrastive divergence, greedy layer-wise pre-training, and why DBNs were both revolutionary and ultimately superseded.</p>
+<div class="note"><strong>Why this matters:</strong> DBNs proved that deep networks could be trained at all. Before Hinton et al. (2006), deep neural networks were considered untrainable beyond 2-3 layers. Understanding DBNs gives you historical context for why modern architectures work and why certain choices (ReLU, BatchNorm, skip connections) became essential.</div>
+
+<h2>Restricted Boltzmann Machines (RBMs)</h2>
+<p>The RBM is the building block of DBNs. It's an energy-based model with two layers — visible units v (the data) and hidden units h (learned features). No connections within a layer (hence "restricted"). The energy:</p>
+<div class="formula-box">E(v,h) = -a<sup>T</sup>v - b<sup>T</sup>h - v<sup>T</sup>Wh</div>
+<p>The probability of a joint configuration: p(v,h) = exp(-E(v,h)) / Z, where Z is the partition function (sum over all possible states — intractable for realistic sizes). Because of the bipartite structure, conditional distributions are simple:</p>
+<div class="formula-box">p(h<sub>j</sub>=1|v) = σ(b<sub>j</sub> + (W<sup>T</sup>v)<sub>j</sub>)&emsp;p(v<sub>i</sub>=1|h) = σ(a<sub>i</sub> + (Wh)<sub>i</sub>)</div>
+
+<h2>Contrastive Divergence (CD-k)</h2>
+<p>Training RBMs is hard because the gradient involves computing expectations under the model distribution, requiring the intractable Z. CD-k approximates the gradient by running alternating Gibbs sampling for k steps (often k=1 is sufficient):</p>
+<div class="formula-box">ΔW ∝ E<sub>data</sub>[vh<sup>T</sup>] - E<sub>recon</sub>[v<sub>k</sub>h<sub>k</sub><sup>T</sup>]</div>
+<p>Start from a data point v₀, sample h₀|v₀, sample v₁|h₀, sample h₁|v₁ (one full CD-1 step). The difference between data-driven and reconstruction-driven correlations gives the weight update. It's a biased but fast approximation that works well in practice for pre-training.</p>
+
+<h2>Greedy Layer-Wise Pre-Training</h2>
+<p>The key insight that made DBNs the 2006 breakthrough: train one layer at a time. Procedure:</p>
+<ol>
+  <li>Train an RBM on the data — its hidden layer h₁ learns first-level features.</li>
+  <li>Freeze that RBM. Use h₁ as visible input for a <em>second</em> RBM stacked on top.</li>
+  <li>Repeat for as many layers as desired. Each layer learns increasingly abstract features.</li>
+  <li>Finally, add a supervised layer (e.g., softmax) and fine-tune end-to-end with backprop.</li>
+</ol>
+<p>This solved the vanishing gradient problem of the era — pre-training initializes weights near a good basin, and fine-tuning just refines. Before DBNs, training a 5-layer MLP from random initialization reliably failed. After DBNs, it worked.</p>
+
+<h2>Why DBNs Were Superseded</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">DBN Era Problem</th><th style="padding:0.4rem;text-align:left;">Modern Solution</th></tr>
+  <tr><td>Vanishing gradients in deep networks</td><td>ReLU (non-saturating), BatchNorm (stabilizes distributions), ResNet skip connections (gradient highway)</td></tr>
+  <tr><td>Poor weight initialization</td><td>Xavier/Glorot and He initialization — mathematically derived to preserve variance through layers</td></tr>
+  <tr><td>Slow training, needs pre-training</td><td>Better optimizers (AdamW), larger datasets, GPUs make end-to-end training from scratch fast</td></tr>
+  <tr><td>Unsupervised pre-training necessary</td><td>Supervised training on ImageNet-scale data works without pre-training</td></tr>
+</table>
+<p>DBNs weren't wrong — they solved the right problems. But better initialization, activation functions, normalization, and larger labeled datasets made the layer-wise pre-training hack unnecessary. The architecture itself (stacked RBMs) was replaced by simpler, more scalable feedforward and convolutional networks.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What problem did DBNs solve that made them revolutionary?"<br>
+<strong>A:</strong> Before DBNs, deep neural networks with more than 2-3 layers simply didn't train — sigmoid activations caused vanishing gradients, random initialization placed weights in poor basins, and no unsupervised pre-training meant no good starting point. DBNs proved that layer-wise unsupervised pre-training (training one RBM at a time) could initialize a deep network into a good region, and then supervised fine-tuning could push it to state-of-the-art performance. This empirical demonstration that deep networks <em>could</em> work reignited commercial and academic interest in deep learning.</p>
+<p><strong>Q:</strong> "Do RBMs or DBNs have any practical use today?"<br>
+<strong>A:</strong> Very little. They're primarily of historical interest — DBNs were a stepping stone between shallow neural nets and modern deep learning. The concepts live on: unsupervised pre-training evolved into self-supervised learning (BERT, SimCLR), and energy-based modeling ideas appear in modern architectures like energy-based models and some diffusion formulations. But RBMs as building blocks have been completely replaced by simpler, more scalable alternatives.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What was the key contribution of Hinton et al. (2006) with Deep Belief Networks?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="rbm" onclick="checkDBN('rbm')"> Inventing the RBM</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="layerwise" onclick="checkDBN('layerwise')"> Proving that deep networks could be trained by greedy layer-wise unsupervised pre-training — each layer trains an RBM whose output feeds the next. This solved the vanishing gradient and initialization problems of the era.</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="relu" onclick="checkDBN('relu')"> Introducing ReLU activations</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="dropout" onclick="checkDBN('dropout')"> Introducing dropout regularization</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://www.cs.toronto.edu/~hinton/absps/fastnc.pdf">A Fast Learning Algorithm for Deep Belief Nets (Hinton et al., 2006)</a> — the landmark</li>
+  <li><a href="https://www.cs.toronto.edu/~hinton/absps/guideTR.pdf">A Practical Guide to Training RBMs (Hinton, 2010)</a></li>
+  <li><a href="https://www.deeplearningbook.org/contents/rbm.html">Deep Learning Book, Chapter 20: Deep Generative Models</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="12-neural-architecture-search.html">Neural Architecture Search</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="10-normalizing-flows.html">Previous: Normalizing Flows</a></p>
+</div>
+<script>
+function checkDBN(v){const fb=document.getElementById('q1-fb');if(v==='layerwise'){fb.className='quiz-feedback correct';fb.textContent='Correct! The breakthrough was greedy layer-wise pre-training: train an RBM, use its hidden activations as input for the next RBM, repeat. This gave each layer a good initialization before supervised fine-tuning. Before this, deep networks (3+ layers) with sigmoid activations and random initialization reliably failed to converge. DBNs proved deep networks could work, sparking the deep learning revolution.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. RBMs existed before 2006. The key insight was greedy layer-wise pre-training — stacking RBMs and training them one at a time to initialize a deep network. This solved the optimization problems that prevented deep networks from training before better activation functions (ReLU), initialization, and normalization were developed.';}
+}
+</script>
+</body></html>

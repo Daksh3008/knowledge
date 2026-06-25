@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Feature Engineering 1: Encoding, Scaling & Missing Values</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Feature Engineering</h1>
+<p><strong>Feature Engineering 1</strong> — Encoding categoricals, scaling, missing values, and the art of turning raw data into model-ready features.</p>
+<div class="note"><strong>You'll get:</strong> Practical techniques for preprocessing tabular data — when to use each encoding, why scaling matters, and how to handle the inevitable mess of real-world data.</div>
+
+<h2>Encoding Categorical Variables</h2>
+<p>Models need numbers. The right encoding depends on the variable and the model:</p>
+<p><strong>One-Hot Encoding:</strong> Each category → binary column. "Color = Red, Blue, Green" becomes 3 binary columns. Simple, interpretable, no false ordering. But: high cardinality (10,000+ categories) explodes dimensionality. Works with linear models and tree-based models.</p>
+<p><strong>Label Encoding:</strong> Map categories to integers 0, 1, 2, ... . Compact but implies an ordering ("Red=0, Blue=1, Green=2" suggests Blue > Red). Safe for tree-based models (which split on thresholds) — dangerous for linear models (which treat 2 as "twice" 1).</p>
+<p><strong>Target Encoding:</strong> Replace category with the mean target value for that category. "City = NY" → average house price in NY. Captures the relationship between category and target directly. Risk: <strong>target leakage</strong> — if you encode on the full dataset, you're leaking test target info. Always encode using only training data (with smoothing: (count × mean + prior × m) / (count + m)). Powerful for high-cardinality categoricals in Kaggle competitions.</p>
+<p><strong>Frequency Encoding:</strong> Replace category with its occurrence count/frequency. Simple, no leakage risk, captures "popularity" signal. Not as powerful as target encoding but safer.</p>
+<p><strong>Embeddings:</strong> Learn a dense vector per category during training (like word embeddings for categoricals). Dominant in deep learning, especially for high-cardinality features (user IDs, item IDs in recommendation systems). The embedding dimension typically = min(50, sqrt(cardinality)).</p>
+
+<h2>Scaling and Normalization</h2>
+<p>Models that rely on distances or gradients are sensitive to feature scales:</p>
+<p><strong>StandardScaler (Z-score):</strong> x' = (x − μ) / σ. Centers to mean 0, std 1. Doesn't bound values — outliers remain large. Best default choice for most algorithms.</p>
+<p><strong>MinMaxScaler:</strong> x' = (x − min) / (max − min). Bounds to [0, 1]. Preserves zero entries (sparse data). Sensitive to outliers — one extreme value compresses everything else.</p>
+<p><strong>RobustScaler:</strong> x' = (x − median) / IQR. Uses median and interquartile range — not thrown off by outliers. Best when data has outliers you can't remove.</p>
+<p>Scale after train/test split. Fit scaler on training data only, transform both train and test with that fit. Scaling test with its own μ/σ leaks information.</p>
+
+<h2>Handling Missing Values</h2>
+<p>Missing data comes in three flavors: <strong>MCAR</strong> (Missing Completely At Random — totally random, e.g., sensor glitch), <strong>MAR</strong> (Missing At Random — probability depends on observed variables, e.g., older patients less likely to report income), <strong>MNAR</strong> (Missing Not At Random — probability depends on the missing value itself, e.g., high-income people less likely to report).</p>
+<p><strong>Deletion:</strong> Drop rows with missing values. Only safe when missingness is MCAR and < 5% of data. Creates bias otherwise (e.g., dropping rows where income is missing might remove all high-income respondents).</p>
+<p><strong>Imputation:</strong> Fill in missing values. Mean/median imputation — simple, works for MCAR. Preserves mean but reduces variance. KNN imputation — uses similar rows to estimate missing values, better but slower. MICE (Multiple Imputation by Chained Equations) — iteratively impute each column using all others, generate multiple complete datasets, pool results. Gold standard for statistical inference but rarely needed for predictive modeling.</p>
+<p><strong>Indicator variable:</strong> Add a binary column "Feature_was_missing" — lets the model learn that "missing" is itself informative (often it is — credit applicants who leave income blank are riskier).</p>
+
+<h2>Binning, Interactions & Polynomial Features</h2>
+<p><strong>Binning/Discretization:</strong> Convert continuous → categorical by splitting into bins. "Age" → [0-18, 19-35, 36-50, 50+]. Reduces noise and captures non-linear effects when the relationship isn't smooth. Risky: loses information, bin boundaries are arbitrary.</p>
+<p><strong>Interaction features:</strong> x<sub>1</sub> × x<sub>2</sub>. Captures that the effect of one feature depends on another. "Humidity × Temperature = how it actually feels." Tree models can learn interactions implicitly; linear models need them explicitly.</p>
+<p><strong>Polynomial features:</strong> x, x², x³ for capturing curvature. Useful for underfitting linear models; useless for tree-based models (which can approximate curves via piecewise constants).</p>
+
+<h2>When to Engineer vs Let the Model Learn</h2>
+<p>The line shifted with deep learning: neural nets learn features (CNNs learn edge detectors, transformers learn attention patterns), reducing manual engineering. But in tabular data, gradient-boosted trees (XGBoost, LightGBM) still dominate, and they benefit less from complex feature engineering (trees learn interactions naturally). The rule: <strong>engineer features that encode domain knowledge the model can't infer from raw data</strong> — time-based (day of week, days since holiday), ratios (price per square foot), and interactions based on physical/economic constraints.</p>
+
+<h2>Feature Stores</h2>
+<p>A feature store (Feast, Tecton, Databricks Feature Store) is a centralized repository for feature definitions and computed values — prevents "feature duplication" where every team independently computes the same "days since last purchase." Key benefits: consistent features across training and serving (no training-serving skew), point-in-time correctness for time-series features, and feature sharing across teams.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "When would you use target encoding but NOT one-hot encoding?"<br>
+<strong>A:</strong> (1) High cardinality — a column with 10,000+ categories; one-hot would create 10,000 new columns, blowing up memory and training time. (2) Tree-based models — target encoding gives the tree a continuous signal about category importance; one-hot gives binary indicators the tree must learn to combine. (3) When the category-target relationship is strong — target encoding directly injects this signal. However: always use cross-validated target encoding or smoothing to prevent overfitting to small categories and avoid target leakage.</p>
+<p><strong>Q:</strong> "Why is mean imputation problematic even though it seems reasonable?"<br>
+<strong>A:</strong> Mean imputation reduces variance — all missing values become the same number, compressing the distribution. It also distorts correlations with other variables (the imputed values are uncorrelated with everything). For predictive modeling, it's "good enough" most of the time. For statistical inference (estimating effect sizes, p-values), it biases coefficients and underestimates standard errors — use MICE instead. Adding a missingness indicator column partially mitigates the information loss by letting the model know which values were imputed.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why should you fit the StandardScaler on training data only, then transform test data with that same fit?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="speed" onclick="checkFE1('speed')"> It's computationally faster than fitting on the full dataset</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="leakage" onclick="checkFE1('leakage')"> Fitting on test data leaks μ and σ from the test set into training — the model sees test distribution statistics, giving unrealistically optimistic performance that won't generalize</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="normal" onclick="checkFE1('normal')"> Test data doesn't follow a normal distribution, so scaling wouldn't work</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="memory" onclick="checkFE1('memory')"> Test data is usually too large to fit a scaler in memory</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://scikit-learn.org/stable/modules/preprocessing.html">scikit-learn Preprocessing Guide</a></li>
+  <li><a href="https://www.kaggle.com/code/alexisbcook/categorical-variables">Kaggle: Categorical Variables Tutorial</a></li>
+  <li><a href="https://docs.feast.dev/">Feast Feature Store Documentation</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="02-imbalanced-data.html">Imbalanced Data & Anomaly Detection</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="../time-series/03-deep-learning-time-series.html">Previous: DL for Time Series</a></p>
+</div>
+
+<script>
+function checkFE1(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'leakage') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! The test set represents unseen future data. If you fit the scaler on it, you\'ve peeked at test statistics — the model\'s evaluation becomes unrealistically optimistic. The scaler parameters (μ, σ) are part of the model and must only be learned from training data.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The issue is data leakage: the scaler\'s μ and σ are learned parameters. Learning them from test data means the model has seen test distribution statistics during "training," inflating performance. In production, you won\'t know future data\'s stats in advance.'; }
+}
+</script>
+</body>
+</html>

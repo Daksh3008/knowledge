@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>MO 8: Edge Deployment & ONNX</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{font-family:'IBM Plex Mono',monospace;background:var(--code-bg);padding:0.8rem 1rem;border-radius:6px;margin:1rem 0;text-align:center;font-size:0.95rem;}</style>
+</head>
+<body>
+<h1>Edge Deployment &amp; ONNX</h1>
+<p><strong>Model Optimization 8</strong> — How to run ML models on phones, browsers, and IoT devices: the frameworks, formats, and practical limits of on-device inference.</p>
+<div class="note"><strong>Why this matters:</strong> Edge deployment eliminates server costs, reduces latency to near-zero, and enables offline functionality. Privacy-sensitive applications increasingly demand on-device inference. Knowing what can realistically run on a phone is a practical skill every ML engineer needs.</div>
+
+<h2>The Edge-ML Pipeline</h2>
+<div class="formula-box">
+Train in cloud (FP32/BF16) → Quantize (INT8/INT4)<br>
+→ Convert to edge format → Optimize for target hardware<br>
+→ Deploy to device → Run inference locally
+</div>
+<p>Each framework handles different stages of this pipeline. The key constraint: phone and browser environments have 2-8 GB RAM, no CUDA, limited battery, and strict thermal limits.</p>
+
+<h2>Framework Landscape</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Framework</th><th style="padding:0.4rem;text-align:left;">Platform</th><th style="padding:0.4rem;text-align:left;">Strengths</th></tr>
+  <tr><td><strong>TFLite</strong></td><td>Android, iOS, embedded</td><td>Mature, Google Edge TPU integration, INT8 quantization</td></tr>
+  <tr><td><strong>CoreML</strong></td><td>Apple (iOS, macOS)</td><td>Apple Neural Engine acceleration, native Swift/Obj-C APIs</td></tr>
+  <tr><td><strong>ONNX Runtime</strong></td><td>Cross-platform</td><td>Universal interchange format, vendor-neutral, supports most accelerators</td></tr>
+  <tr><td><strong>ExecuTorch</strong></td><td>Mobile, embedded</td><td>PyTorch's native mobile solution, delegates to platform accelerators</td></tr>
+</table>
+
+<h2>ONNX as the Interchange Format</h2>
+<p>ONNX (Open Neural Network Exchange) is the lingua franca of model deployment. Export from any framework (PyTorch, TensorFlow, JAX) to ONNX, then run via ONNX Runtime on any platform. ONNX Runtime optimizes the graph (operator fusion, constant folding) and delegates compute to platform-specific hardware accelerators: Apple Neural Engine (CoreML EP), Qualcomm Hexagon (QNN EP), or NVIDIA CUDA.</p>
+
+<h2>Model Compression for Edge</h2>
+<p>Edge deployment requires aggressive compression beyond just quantization. Techniques include: weight pruning (remove near-zero weights), structured pruning (remove entire attention heads or layers), knowledge distillation (train a smaller student model to mimic a larger teacher), and quantization-aware training (simulate low-precision during training so the model learns to compensate). The compression ratio from training to edge deployment can be 10-50x — a 7B teacher might distill to a 300M student with acceptable quality for narrow tasks.</p>
+
+<h2>Hardware Accelerators</h2>
+<ul>
+  <li><strong>Apple Neural Engine (ANE):</strong> 16-core neural engine on A-series/M-series chips. Optimized for INT8/FP16 convolution and matrix multiply. CoreML automatically delegates to ANE when available.</li>
+  <li><strong>Qualcomm Hexagon:</strong> DSP-based accelerator on Snapdragon chips. Supports INT8 inference. Accessible via QNN (Qualcomm Neural Network) SDK.</li>
+  <li><strong>Google Edge TPU:</strong> USB/PCIe ASIC for INT8 inference. Designed for 4 TOPS of sustained INT8 performance at low power (2W per TOPS). Only supports TFLite models.</li>
+</ul>
+
+<h2>Practical Limits: What Can Run on a Phone?</h2>
+<p>Current flagships (iPhone 15 Pro, Galaxy S24): roughly 8 GB RAM available to apps, with ~6 GB usable for model weights + KV-cache. A 1-3B parameter LLM quantized to INT4 fits in 1-2 GB — this is the current practical ceiling for on-device LLMs. Larger models require streaming from the cloud (speculative decoding can reduce perceived latency by running a 1B draft model on-device while a 70B model verifies outputs in the cloud).</p>
+
+<h2>Web Deployment: WebGPU and WebAssembly</h2>
+<p>Running LLMs in the browser is now possible via WebGPU (GPU access from JavaScript). WebLLM and llama.cpp's WASM backend load quantized models directly in the browser, with inference running on the client's GPU through WebGPU compute shaders. This enables fully private, zero-server-cost chatbot experiences. The limits: models are constrained to ~1-2B parameters (fit in browser tab memory), and WebGPU performance is roughly 30-50% of native GPU performance due to API overhead. But for many applications — offline document QA, private summarization — browser-based LLMs are already viable today.</p>
+
+<h2>Quantization Formats for Edge: A Comparison</h2>
+<p>GGUF (llama.cpp) dominates local/edge LLM deployment with a granular quantization menu: Q4_K_M is the community standard (4-bit with medium quality optimizations), Q5_K_M offers slightly better quality at ~15% more memory, and Q2_K pushes compression to the limit with noticeable quality degradation. GGUF's advantage: it bundles the model weights, tokenizer, and metadata into a single file that runs on CPU (via AVX2/NEON SIMD) with no GPU required. For mobile specifically, MediaPipe and MLC LLM offer alternative runtimes that leverage phone GPUs. The practical decision tree: CPU-only → GGUF (any bit-width). Phone with GPU → MLC or MediaPipe (INT4). Apple devices → CoreML with ANE delegation (INT8/FP16). Browser → WebLLM with WebGPU (INT4).</p>
+
+<h2>The Edge Deployment Decision Framework</h2>
+<p>When to deploy on-device vs cloud:</p>
+<ul>
+  <li><strong>Privacy-critical:</strong> On-device. Medical transcription, personal journal analysis, private messaging — anything where data should never leave the device.</li>
+  <li><strong>Latency-critical:</strong> On-device. Real-time speech-to-text, AR applications, camera-based ML — server round-trips add 50-200ms that ruins the experience.</li>
+  <li><strong>Offline-required:</strong> On-device. Field applications without connectivity (agriculture, remote sensing, disaster response).</li>
+  <li><strong>Capability-critical:</strong> Cloud. If the task requires a 70B+ model, on-device can't compete — the quality gap is too large.</li>
+  <li><strong>Cost-sensitive at scale:</strong> On-device. If you have 10M users making 100 inferences/day, server costs become astronomical. On-device inference is free after initial app install.</li>
+</ul>
+<p>Hybrid approach: run a small on-device model for common cases, fall back to cloud for complex cases. This gives the best of both worlds: privacy + low latency for most requests, capability for the hard ones. Apple Intelligence uses exactly this pattern with on-device models + Private Cloud Compute.</p>
+
+<h2>The Future of On-Device LLMs</h2>
+<p>Several trends are rapidly expanding what's possible on-device:</p>
+<ul>
+  <li><strong>Hardware:</strong> Apple's M4 has a 38 TOPS Neural Engine (up from 15.8 on M2). Qualcomm's Snapdragon 8 Gen 3 has a 45 TOPS Hexagon NPU. Edge AI hardware is improving faster than server hardware.</li>
+  <li><strong>Model design:</strong> Small models are getting dramatically better. Phi-3-mini (3.8B) rivals Llama-2-13B. Gemma-2-2B matches Mistral-7B. The capability-per-parameter ratio is improving ~2x per year.</li>
+  <li><strong>Hybrid architectures:</strong> Speculative decoding with a 1B on-device draft model + cloud verification gives near-instant TTFT with cloud-level quality.</li>
+  <li><strong>Federated fine-tuning:</strong> On-device fine-tuning on user data (never leaves the device) that improves the model while preserving privacy. Apple and Google are actively building infrastructure for this.</li>
+</ul>
+<p>The trajectory is clear: in 2-3 years, on-device LLMs will match today's GPT-4-level quality for narrow tasks (summarization, Q&A, writing assistance). General-purpose intelligence will remain cloud-scale, but 80% of user interactions will happen on-device — faster, private, and free.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "You need to deploy a transformer model to both iOS and Android. What's your approach?"<br>
+<strong>A:</strong> Export the model to ONNX (universal format), quantize to INT8, then use ONNX Runtime with platform-specific Execution Providers: CoreML EP for iOS (delegates to Apple Neural Engine) and XNNPACK/QNN EP for Android (delegates to CPU DSP or Hexagon). This gives a single model format with platform-native acceleration. If you need maximum iOS performance, also export directly to CoreML — CoreML's model compiler optimizes for the specific iOS version.</p>
+<p><strong>Q:</strong> "What LLM capabilities are actually possible on-device today?"<br>
+<strong>A:</strong> With 1-3B parameter INT4 models, you get: basic chat, short-form summarization, grammar correction, and simple classification. You don't get: complex reasoning, long-context (>8K), code generation beyond snippets, or reliable factual knowledge. The model is essentially a fast, cheap, private assistant for narrow tasks. For anything requiring capabilities beyond a 3B model, you need server-side inference.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">Why is ONNX considered the "lingua franca" of model deployment?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="fastest" onclick="checkED('fastest')"> ONNX is the fastest runtime for all platforms</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="interchange" onclick="checkED('interchange')"> ONNX is a vendor-neutral interchange format — models exported from any framework (PyTorch, TF, JAX) can run on any platform via ONNX Runtime, with platform-specific hardware acceleration via Execution Providers</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="smallest" onclick="checkED('smallest')"> ONNX produces the smallest model files</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="training" onclick="checkED('training')"> ONNX supports training as well as inference</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://onnxruntime.ai/">ONNX Runtime Documentation</a></li>
+  <li><a href="https://pytorch.org/executorch/">ExecuTorch — PyTorch Edge</a></li>
+  <li><a href="https://apple.github.io/coremltools/docs-guides/">Core ML Tools</a></li>
+</ul>
+
+<div class="footer">
+  <p>Module complete. → <a href="../safety-alignment/01-reward-hacking.html">Next: Safety &amp; Alignment</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="07-prefix-caching.html">Previous: Prefix Caching</a></p>
+</div>
+<script>
+function checkED(v){const fb=document.getElementById('q1-fb');if(v==='interchange'){fb.className='quiz-feedback correct';fb.textContent='Correct! ONNX is the universal model interchange format. Export once from any training framework, run anywhere via ONNX Runtime with platform-specific Execution Providers. This eliminates the need for per-platform model conversion pipelines — you get hardware acceleration on Apple Neural Engine, Qualcomm Hexagon, CUDA, and CPU, all from the same ONNX file.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. ONNX\'s value is as a universal interchange format — one export, run everywhere with native hardware acceleration via Execution Providers. It bridges the gap between training frameworks and deployment platforms.';}
+}
+</script>
+</body></html>

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modern Architecture 14: Few-Shot &amp; Meta Learning</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>Few-Shot &amp; Meta Learning</h1>
+<p><strong>Modern Architecture 14</strong> — Teaching models to learn from a handful of examples.</p>
+<div class="note"><strong>You'll get:</strong> MAML, prototypical networks, Siamese networks for one-shot classification, and how in-context learning (GPT-style) made explicit meta-learning less necessary for NLP.</div>
+
+<h2>The Problem: Learning from Scarcity</h2>
+<p>Normal supervised learning: thousands of labeled examples per class. Few-shot learning: 1-5 labeled examples per class (1-shot, 5-shot). N-way K-shot: classify among N classes with K examples each.</p>
+<p>Children do this naturally — see one giraffe, recognize giraffes forever. Neural networks traditionally need hundreds of giraffe pictures. Meta-learning aims to close this gap.</p>
+
+<h2>Siamese Networks</h2>
+<p>The simplest approach: don't classify directly. <strong>Learn to compare.</strong></p>
+<p>Two identical networks (shared weights) each encode an image. The difference between encodings is passed to a classifier that outputs "same class" or "different class." At inference, compare the query image to each support example and pick the most similar.</p>
+<div class="formula-box">f(x&#8321;, x&#8322;) = classifier(|encode(x&#8321;) - encode(x&#8322;)|)</div>
+<p><strong>Advantage:</strong> Works with one example per class (1-shot). The network learns a similarity metric, not class-specific features. <strong>Drawback:</strong> Must compare the query to every support example at inference — O(n·k) comparisons per query.</p>
+
+<h2>Prototypical Networks</h2>
+<p>Each class has a <strong>prototype</strong> — the mean embedding of its few support examples. Classification: assign the query to the nearest prototype.</p>
+<div class="formula-box">prototype&#8340; = (1/K) &Sigma; encode(x&#7523;) for all examples j of class c<br>P(y=c | q) = softmax(-dist(encode(q), prototype&#8340;))</div>
+<p><strong>Advantage:</strong> One comparison per class (not per example). Simple and effective. <strong>Drawback:</strong> Averaging loses information about within-class variance — all support examples collapse to one point.</p>
+
+<h2>MAML: Model-Agnostic Meta-Learning (Finn et al., 2017)</h2>
+<p>The most general approach: learn an <strong>initialization</strong> that can be fine-tuned to any new task in a few gradient steps.</p>
+<p><strong>Training (meta-learning loop):</strong></p>
+<ol>
+  <li>Sample a task (e.g., "classify cats vs dogs").</li>
+  <li>Take a few gradient steps from the current initialization on the task's support set → task-specific parameters &theta;'.</li>
+  <li>Evaluate &theta;' on the task's query set. The loss tells us how good our initialization was.</li>
+  <li>Update the initialization (&theta;) by gradient descent through the entire fine-tuning process — yes, <strong>gradient through gradient descent</strong> (second-order).</li>
+</ol>
+<div class="formula-box">&theta;' = &theta; - &alpha;&nabla;&#8349;L&#8347;&#8322;&#8345;&#8344;(f&#8349;)<br>&theta; ← &theta; - &beta;&nabla;&#8349;L&#8347;&#8348;&#8338;&#8347;&#8353;(f&#8349;')</div>
+<p><strong>At test time:</strong> Given a brand-new task with 5 examples, start from the learned initialization, fine-tune for a few steps — you now have a good model for that specific task.</p>
+<p><strong>Drawbacks:</strong> Expensive (second-order gradients). Hard to scale. First-order MAML (FOMAML) drops the second-order term and still works well — proving that most of the gain comes from learning a good initialization, not the meta-gradient trick.</p>
+
+<h2>In-Context Learning: The LLM Revolution</h2>
+<p>GPT-3 showed that large language models can do few-shot learning <strong>without any parameter updates</strong> — just by showing examples in the prompt:</p>
+<pre style="background:var(--code-bg); padding:0.8rem; border-radius:6px;">Translate English to French:
+sea otter → loutre de mer
+peppermint → menthe poivrée
+cheese → <strong>fromage</strong>   ← model infers the pattern from examples</pre>
+<p>This is qualitatively different from MAML-style meta-learning: the model isn't specifically trained for few-shot tasks. The ability <strong>emerges</strong> from scale — large models learn to "simulate" learning during pre-training because the training data contains many similar patterns.</p>
+<p><strong>Implication:</strong> In NLP, explicit meta-learning is largely obsolete. Scale + in-context learning handles few-shot tasks better than MAML ever did. In vision and robotics (where data is scarcer), MAML-style approaches remain relevant.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What's the difference between few-shot learning and transfer learning?"<br>
+<strong>A:</strong> Transfer learning pre-trains on a large dataset, then fine-tunes on the target task with some labeled data (usually hundreds+ of examples). Few-shot learning specifically handles 1-5 examples per class — orders of magnitude less data. Meta-learning is a framework for few-shot learning: learn how to learn from small data.</p>
+<p><strong>Q:</strong> "Why did in-context learning overtake explicit meta-learning in NLP?"<br>
+<strong>A:</strong> Scale. GPT-3's few-shot ability wasn't designed — it emerged from pre-training on diverse internet text where examples of "X → Y" patterns are abundant. Explicit meta-learning (MAML) requires careful task design and expensive meta-training. Scale made meta-learning unnecessary for language.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What does MAML learn?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="checkM()"> A classification head for each class</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="checkM()"> An initialization that can quickly adapt to new tasks via few gradient steps</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="c" onclick="checkM()"> A distance metric between examples</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="d" onclick="checkM()"> A generative model of the data distribution</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1703.03400">MAML (Finn et al., 2017)</a></li>
+  <li><a href="https://arxiv.org/abs/1703.05175">Prototypical Networks (Snell et al., 2017)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="../computer-vision/01-cnn-architectures.html">Computer Vision 1: CNN Architectures</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="13-attention-deepening.html">Previous: Attention Deepening</a></p>
+</div>
+
+<script>
+function checkM() {
+  const fb = document.getElementById('q1-fb');
+  const v = document.querySelector('input[name="q1"]:checked').value;
+  if (v === 'b') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! MAML learns a model initialization that is optimally positioned to quickly adapt to any new task. A few gradient descent steps from this initialization produce a good task-specific model.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. MAML learns a general initialization — model parameters that, after a few fine-tuning steps on a new task, produce good performance. It\'s "learning to learn" rather than learning any specific classification or metric.'; }
+}
+</script>
+</body>
+</html>

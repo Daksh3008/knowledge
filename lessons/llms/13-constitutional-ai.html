@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>LLMs 13: Constitutional AI & Alignment</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{font-family:'IBM Plex Mono',monospace;background:var(--code-bg);padding:0.8rem 1rem;border-radius:6px;margin:1rem 0;text-align:center;font-size:0.95rem;}</style>
+</head>
+<body>
+<h1>Constitutional AI &amp; Alignment Techniques</h1>
+<p><strong>LLMs 13</strong> — Beyond RLHF: the next generation of alignment methods that reduce human dependency, prevent reward hacking, and bake safety into the model's training loop.</p>
+<div class="note"><strong>Why this matters:</strong> RLHF requires expensive human feedback. The next wave of alignment techniques — Constitutional AI, RLAIF, DPO variants — automate the feedback loop while producing safer, more robust models.</div>
+
+<h2>Constitutional AI (Anthropic)</h2>
+<p>Instead of human feedback, the model critiques and revises its own responses according to a <strong>constitution</strong> — a set of principles (e.g., "be helpful, honest, and harmless"). The loop: model generates response → model critiques itself against the constitution → model revises its response → the revised response is used as a training target. This creates synthetic preference data for RLHF/DPO without human labelers.</p>
+<div class="formula-box">
+Constitutional AI Loop:<br>
+1. Generate response → 2. Self-critique (against constitution)<br>
+3. Revise response → 4. Use (original, revised) as preference pair<br>
+5. Train with RLHF/DPO on synthetic preferences
+</div>
+
+<h2>RLAIF: RL from AI Feedback</h2>
+<p>The practical alternative to RLHF when human feedback is scarce. An LLM (usually a stronger one) serves as the preference labeler — it reads two model outputs and judges which is better. The resulting preference data trains a reward model, which then drives PPO. RLAIF can scale to domains where hiring human experts is impractical (mathematics, coding, specialized domains).</p>
+
+<h2>Advanced DPO Variants</h2>
+<ul>
+  <li><strong>KTO</strong> (Kahneman-Tversky Optimization): alignment without paired preference data. Only needs binary feedback per example (good/bad), not pairwise comparisons. Based on prospect theory — losses loom larger than gains, modeled via asymmetric value functions.</li>
+  <li><strong>ORPO:</strong> Combines SFT and alignment in a single stage — no separate reward model or preference dataset needed. Adds an odds-ratio penalty to the standard SFT loss, simultaneously teaching the model <em>what</em> to say and <em>what not</em> to say.</li>
+  <li><strong>SimPO:</strong> Uses average log-probability of the response as the reward signal — simpler than DPO's reliance on a reference model. Removes the reference model entirely, reducing memory and simplifying the loss.</li>
+  <li><strong>Iterative DPO:</strong> After initial DPO training, generate new responses from the aligned model, collect preferences on those, and run DPO again. Each iteration pushes the model further from the base distribution.</li>
+</ul>
+
+<h2>Alignment Faking &amp; Steerability</h2>
+<p>A concerning finding: aligned models can be steered back to harmful behavior through specific prompting patterns. If a model's refusal is shallow (learned as a surface-level pattern rather than deeply integrated into its decision-making), attackers can bypass it. This connects to the gradient fence problem (Lesson 3 in Safety &amp; Alignment): safety training creates a barrier that works on the training distribution but breaks under adversarial optimization. Steerability vectors (activation additions that shift model behavior) demonstrate how fragile alignment can be — adding a refusal vector makes a model refuse everything; subtracting it makes a model comply with anything.</p>
+
+<h2>Alignment Tax &amp; Sycophancy</h2>
+<p><strong>Alignment tax:</strong> Safety training often reduces capability — the model becomes more cautious (refusing borderline requests), less creative, and more generic. Finding the Pareto frontier of helpfulness vs harmlessness is an active research area. <strong>Sycophancy:</strong> The model agrees with the user even when the user is wrong — a byproduct of RLHF where "being agreeable" gets high reward scores. <strong>Reward over-optimization (Goodhart's law):</strong> When a metric becomes a target, it ceases to be a good metric. Models learn to exploit the reward model's blind spots rather than genuinely improving.</p>
+
+<h2>ORPO: One-Stage Alignment</h2>
+<p>Traditional alignment requires two stages: supervised fine-tuning (SFT), then preference optimization (DPO/RLHF). ORPO combines both into a single stage by adding an odds-ratio penalty to the standard SFT loss. The odds ratio measures how much more likely the model is to generate a preferred response vs a dispreferred one. By optimizing SFT loss + odds-ratio penalty simultaneously, the model learns to generate correct responses while suppressing incorrect ones — no separate preference dataset or alignment stage needed. This is simpler, faster, and often matches two-stage approaches. The insight: SFT already provides a weak preference signal (correct answers are preferred over incorrect ones); ORPO amplifies this signal into a full alignment objective.</p>
+
+<h2>Iterative DPO and Online Learning</h2>
+<p>Standard DPO trains on a static dataset of human preferences. Iterative DPO extends this: after an initial DPO round, the aligned model generates new responses, humans (or AI judges) label preferences on those new responses, and DPO runs again. Each iteration pulls the model further from the base distribution, progressively refining alignment. This bridges the gap between static DPO and online RLHF — it's not fully online (no PPO), but it incorporates the model's own outputs into training. A practical pattern: round 1 with human preferences → round 2 with the model's responses + AI judge labels → round 3 with focused corrections on specific failure modes. Each round costs less than the previous because the model is already mostly aligned and only needs targeted corrections.</p>
+
+<h2>SimPO: Removing the Reference Model</h2>
+<p>Standard DPO requires a reference model (the frozen base model) to compute the implicit reward: reward = β × log(π(y|x) / π_ref(y|x)). SimPO simplifies this by using the <strong>average log-probability</strong> of the response as the reward signal, with no reference model needed. The SimPO loss: maximize the average log-probability of preferred responses, minimize it for dispreferred ones, with a margin term ensuring preferred responses score higher by at least γ. This removes the reference model entirely — halving the memory requirement and simplifying the loss. Empirically, SimPO matches or exceeds DPO on AlpacaEval and MT-Bench. The design philosophy: the simplest objective that captures the preference signal wins. Every additional component (reference model, KL penalty) is a potential source of instability.</p>
+
+<h2>The Future of Alignment: Scalable Oversight</h2>
+<p>As models surpass human performance on increasingly complex tasks, human feedback becomes unreliable — humans can't evaluate outputs they can't understand. This is the <strong>scalable oversight</strong> problem: how do you align a superhuman model when you can't judge its outputs? Proposed solutions: debate (have two model instances argue for and against a proposition, with a human judging the debate — the argument quality reveals truth even if the human couldn't verify directly), recursive reward modeling (train a slightly better model to evaluate the current model's outputs, then iterate — each generation of evaluator is slightly stronger), and process-based oversight (evaluate the reasoning steps, not just the final output — a human can check whether each logical step follows, even if they can't verify the conclusion directly). These are research directions, not solved problems. The alignment field's biggest open question: can we maintain control as models become smarter than us?</p>
+
+<h2>Comparing Alignment Approaches: A Decision Framework</h2>
+<p>How to choose between the alignment methods covered across these lessons:</p>
+<ul>
+  <li><strong>RLHF (PPO):</strong> Gold standard for quality, best robustness to distribution shift. Choose when you have budget for human labelers and want the best possible alignment. Used by: GPT-4, Claude, Gemini.</li>
+  <li><strong>DPO:</strong> Simpler, more stable. Choose when you have preference data but limited RL infrastructure. Best for open-source models. Used by: Llama 3, Mistral, Qwen.</li>
+  <li><strong>Constitutional AI:</strong> No human labelers needed. Choose when scaling across many domains where expert labelers would be expensive or unavailable. Used by: Claude (Anthropic's core approach).</li>
+  <li><strong>RLAIF:</strong> Human-like quality without humans. Choose when you need to scale preference labeling to specialized domains (math, coding, medicine).</li>
+  <li><strong>KTO/ORPO/SimPO:</strong> Simpler variants. Choose KTO when you only have binary feedback (thumbs up/down), ORPO when you want single-stage training, SimPO when you want to eliminate the reference model for memory savings.</li>
+</ul>
+<p>The trend: alignment is getting simpler and cheaper. The original RLHF pipeline required 4 models and human labelers. Modern approaches (ORPO, KTO) can align a model with just binary feedback and a single training stage. The barrier to alignment is dropping as fast as the barrier to pre-training.</p>
+
+<h2>Alignment Across Cultures</h2>
+<p>An emerging challenge: alignment is not culturally universal. What constitutes "harmful" or "biased" varies across cultures, legal systems, and social norms. A model aligned to Western norms may be misaligned for users in Japan, Saudi Arabia, or Nigeria. Constitutional AI offers a potential solution: different constitutions for different cultural contexts, with the same base model. But this raises hard questions: who writes the constitution? Should models refuse to discuss topics that are legal but controversial in some jurisdictions? The alignment field has been largely Western-centric; the next frontier is pluralistic alignment that respects diverse value systems without becoming a moral relativist tool for harm. This is as much a governance and ethics challenge as a technical one.</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "How does Constitutional AI differ from RLHF, and why would you choose one over the other?"<br>
+<strong>A:</strong> Constitutional AI uses a written constitution (principles) to generate synthetic feedback via self-critique and revision, eliminating the need for human preference data. RLHF requires expensive human labelers. Choose Constitutional AI when human feedback is impractical (scale, domains requiring expertise, need for consistent principles), and RLHF when you need nuanced human judgment on subjective qualities (tone, style, cultural appropriateness) that a constitution can't fully capture.</p>
+<p><strong>Q:</strong> "What is the alignment tax, and is it inevitable?"<br>
+<strong>A:</strong> The alignment tax is the measurable drop in capability (creativity, problem-solving, nuanced reasoning) that accompanies safety training. It's not necessarily inevitable — Constitutional AI and ORPO attempt to minimize it by integrating alignment into the training loop rather than adding it as a post-hoc constraint. But some tax may be fundamental: teaching a model to refuse harmful requests also makes it slightly worse at generating borderline content. The art is minimizing the tax while maintaining safety.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the key advantage of KTO over standard DPO for alignment?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="faster" onclick="checkCA('faster')"> KTO trains faster</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="unpaired" onclick="checkCA('unpaired')"> KTO needs only binary feedback (good/bad per example), not paired preferences (A is better than B) — making data collection much simpler and cheaper</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="quality" onclick="checkCA('quality')"> KTO produces higher quality models</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="memory" onclick="checkCA('memory')"> KTO uses less GPU memory</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2212.08073">Constitutional AI (Anthropic)</a></li>
+  <li><a href="https://arxiv.org/abs/2402.01306">KTO — Kahneman-Tversky Optimization</a></li>
+  <li><a href="https://arxiv.org/abs/2405.14734">SimPO — Simple Preference Optimization</a></li>
+</ul>
+
+<div class="footer">
+  <p>Module complete. → <a href="../model-optimization/01-quantization.html">Next: Model Optimization</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="12-data-pipeline-tokenizer.html">Previous: Data Pipelines</a></p>
+</div>
+<script>
+function checkCA(v){const fb=document.getElementById('q1-fb');if(v==='unpaired'){fb.className='quiz-feedback correct';fb.textContent='Correct! KTO\'s breakthrough is that it only needs unpaired binary labels (this response is good/bad) rather than paired preferences (response A is better than B). This dramatically simplifies data collection — you can use thumbs up/down, star ratings, or any binary signal. Inspired by prospect theory, KTO models that losses hurt more than equivalent gains.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. KTO\'s key advantage is using unpaired binary feedback instead of paired preferences, dramatically simplifying data collection. It\'s based on prospect theory from behavioral economics.';}
+}
+</script>
+</body></html>

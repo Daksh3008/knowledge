@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Advanced DL 13: Uncertainty Quantification</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{margin:0.5rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;}</style>
+</head>
+<body>
+<h1>Uncertainty Quantification</h1>
+<p><strong>Advanced DL 13</strong> — Knowing when your model doesn't know: aleatoric vs epistemic uncertainty, MC Dropout, deep ensembles, conformal prediction, and calibration.</p>
+<div class="note"><strong>Why this matters:</strong> For safety-critical applications (medical diagnosis, autonomous driving, fraud detection), a model that says "I'm not sure" is more valuable than one that's confidently wrong. Uncertainty quantification is the difference between a research model and a production system people trust with their lives.</div>
+
+<h2>Aleatoric vs. Epistemic Uncertainty</h2>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;"></th><th style="padding:0.4rem;text-align:left;">Aleatoric</th><th style="padding:0.4rem;text-align:left;">Epistemic</th></tr>
+  <tr><td><strong>Source</strong></td><td>Inherent noise in the data</td><td>Model ignorance (limited data/knowledge)</td></tr>
+  <tr><td><strong>Example</strong></td><td>A blurry photo of a cat — even a perfect model can't be certain</td><td>A model seeing a dinosaur for the first time — with more training data, it could learn</td></tr>
+  <tr><td><strong>Reducible?</strong></td><td>No — it's in the data</td><td>Yes — more data or a better model reduces it</td></tr>
+  <tr><td><strong>Captured by</strong></td><td>Output distribution (σ² in regression, softmax entropy in classification)</td><td>Distribution over model parameters (Bayesian methods, ensembles, MC Dropout)</td></tr>
+</table>
+
+<h2>MC Dropout</h2>
+<p>A pragmatic approximation to Bayesian inference: keep dropout active at <strong>test time</strong> (normally it's off). Run the same input through the network T times with different dropout masks — each forward pass produces a different prediction. The variance across predictions estimates epistemic uncertainty:</p>
+<div class="formula-box">Var[y|x] ≈ (1/T) Σ<sub>t</sub> ŷ<sub>t</sub>² - ((1/T) Σ<sub>t</sub> ŷ<sub>t</sub>)²</div>
+<p>The insight (Gal & Ghahramani, 2016): a network with dropout applied before every weight layer is mathematically equivalent to approximate inference in a deep Gaussian process. MC Dropout adds uncertainty estimation to <em>any</em> trained dropout network with no architectural changes — just don't deactivate dropout at inference. Limitations: dropout rate is a hyperparameter that significantly affects uncertainty quality, and the approximation is coarse compared to true Bayesian inference.</p>
+
+<h2>Deep Ensembles</h2>
+<p>The simplest practical method: train N copies of the same architecture with different random initializations (and optionally different data order/shuffling). At inference, compute the mean and variance across the N predictions. Despite (or because of) its simplicity, deep ensembles consistently outperform more complex Bayesian methods on uncertainty benchmarks. Why they work: different initializations converge to different modes in the loss landscape — the ensemble captures <strong>functional</strong> diversity, which approximates parameter uncertainty without needing weight distributions.</p>
+
+<h2>Conformal Prediction</h2>
+<p>A distribution-free, model-agnostic framework that provides prediction sets with finite-sample coverage guarantees. For a desired confidence level 1-α, conformal prediction produces a set of predictions ŷ such that the true label is in the set with probability ≥ 1-α. Key properties:</p>
+<ul>
+  <li><strong>No distributional assumptions:</strong> Works for any model, any data distribution.</li>
+  <li><strong>Finite-sample validity:</strong> Guarantee holds for any n, not just asymptotically. Requires only exchangeability of calibration data.</li>
+  <li><strong>How:</strong> Hold out a calibration set. Score each calibration point. Use the (1-α) quantile of scores as threshold. At test time, include all predictions with scores below threshold.</li>
+</ul>
+
+<h2>Calibration</h2>
+<p>A model is calibrated if its confidence matches its accuracy: when it says "90% confidence," it should be correct 90% of the time. Modern neural networks (especially large ones post-BatchNorm) are notoriously miscalibrated — overconfident on wrong predictions.</p>
+<table style="width:100%;border-collapse:collapse;margin:1rem 0;">
+  <tr style="background:var(--accent);color:white;"><th style="padding:0.4rem;text-align:left;">Metric</th><th style="padding:0.4rem;text-align:left;">What It Measures</th></tr>
+  <tr><td><strong>ECE (Expected Calibration Error)</strong></td><td>Bin predictions by confidence, compute |accuracy - confidence| in each bin, weighted average. Lower is better. The standard calibration metric.</td></tr>
+  <tr><td><strong>Reliability diagram</strong></td><td>Plot accuracy vs. confidence. A perfectly calibrated model follows the diagonal y=x. Systematic deviations reveal overconfidence (below diagonal) or underconfidence (above).</td></tr>
+  <tr><td><strong>Temperature scaling</strong></td><td>Post-hoc fix: divide logits by a learned scalar T > 0 before softmax. T > 1 "softens" probabilities (reduces overconfidence). One parameter, optimized on a validation set. Simple and surprisingly effective — often all you need for calibration.</td></tr>
+</table>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "A radiologist asks: how sure is your model about this cancer diagnosis? How do you answer?"<br>
+<strong>A:</strong> Use a deep ensemble (5-10 models with different initializations). Report the mean predicted probability and the standard deviation across the ensemble. High agreement (low variance) → model is confident in its training region. High disagreement → the input is near a decision boundary or outside the training distribution — flag for human review. MC Dropout is simpler but less reliable for high-stakes decisions. Conformal prediction can additionally give a prediction set with a guaranteed coverage rate (e.g., "the true diagnosis is in this set with 95% probability").</p>
+<p><strong>Q:</strong> "Why are modern neural networks badly calibrated?"<br>
+<strong>A:</strong> Several factors: (1) Overparameterization — large models memorize training data, achieving near-zero training loss, which inflates confidence on all predictions; (2) BatchNorm sharpens decision boundaries, making softmax probabilities more extreme; (3) Training with cross-entropy on one-hot targets pushes probabilities toward 1.0 for the correct class regardless of inherent uncertainty. The result: high accuracy but overconfident wrong predictions. Temperature scaling with a validation set typically fixes this with a single parameter.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What's the difference between aleatoric and epistemic uncertainty?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="same" onclick="checkUQ('same')"> They're the same thing</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="types" onclick="checkUQ('types')"> Aleatoric = irreducible noise in the data (blurry photo). Epistemic = uncertainty from limited knowledge (unseen examples) — reducible with more data or a better model. Both matter, but they require different modeling approaches.</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="opposite" onclick="checkUQ('opposite')"> Aleatoric is model uncertainty, epistemic is data noise</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="bayesian" onclick="checkUQ('bayesian')"> Both are captured by Bayesian methods only</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1506.02142">Dropout as a Bayesian Approximation (Gal & Ghahramani, 2016)</a> — MC Dropout</li>
+  <li><a href="https://arxiv.org/abs/1612.01474">Simple and Scalable Predictive Uncertainty Estimation (Lakshminarayanan et al., 2017)</a> — deep ensembles</li>
+  <li><a href="https://arxiv.org/abs/1706.04599">On Calibration of Modern Neural Networks (Guo et al., 2017)</a> — temperature scaling</li>
+</ul>
+
+<div class="footer">
+  <p>Topic complete.</p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="12-neural-architecture-search.html">Previous: Neural Architecture Search</a></p>
+</div>
+<script>
+function checkUQ(v){const fb=document.getElementById('q1-fb');if(v==='types'){fb.className='quiz-feedback correct';fb.textContent='Correct! Aleatoric uncertainty is inherent randomness — think of a blurry image where even a perfect model can\'t be sure. Epistemic uncertainty is model ignorance — think of an out-of-distribution input the model hasn\'t seen. Epistemic uncertainty decreases with more data; aleatoric does not. They\'re modeled differently: aleatoric via output variance, epistemic via weight distributions (ensembles, MC Dropout, Bayesian methods).';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. Aleatoric = noise in the data you can\'t reduce (aleator = dice in Latin — randomness). Epistemic = what you don\'t know but could learn (episteme = knowledge). A blurry cat photo has high aleatoric uncertainty. A model seeing a new animal species has high epistemic uncertainty.';}
+}
+</script>
+</body></html>

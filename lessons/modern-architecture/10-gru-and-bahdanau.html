@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modern Architecture 10: GRU</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>GRU &amp; Bahdanau Attention</h1>
+<p><strong>Modern Architecture 10</strong> — The LSTM's simpler cousin and the attention mechanism that previewed everything.</p>
+<div class="note"><strong>You'll get:</strong> GRU architecture (2 gates vs LSTM's 3), when GRU beats LSTM, Bahdanau attention as the first "focus on relevant parts" mechanism, and how it bridges RNNs to transformers.</div>
+
+<h2>GRU: The Simplified LSTM</h2>
+<p>GRU (Gated Recurrent Unit, Cho et al. 2014) is like an LSTM with fewer parts. Two gates instead of three, no separate cell state — the hidden state itself carries long-term memory.</p>
+
+<h2>GRU Architecture</h2>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Gate</th><th style="padding:0.4rem; text-align:left;">Formula</th><th style="padding:0.4rem; text-align:left;">What it does</th></tr>
+  <tr><td><strong>Reset gate r</strong></td><td>r&#8345; = &sigma;(W&#8346; · [h&#8345;&#8335;&#8321;, x&#8345;])</td><td>Controls how much past to <em>forget</em> when computing candidate. r close to 0 = ignore past, treat like first token.</td></tr>
+  <tr><td><strong>Update gate z</strong></td><td>z&#8345; = &sigma;(W&#8349; · [h&#8345;&#8335;&#8321;, x&#8345;])</td><td>Controls how much past to <em>keep</em> vs new input. z close to 1 = copy previous state. z close to 0 = use new candidate.</td></tr>
+  <tr><td><strong>Candidate h&#771;</strong></td><td>h&#771;&#8345; = tanh(W · [r&#8345; ⊙ h&#8345;&#8335;&#8321;, x&#8345;])</td><td>Proposed new state using reset-filtered past.</td></tr>
+  <tr><td><strong>Final state</strong></td><td>h&#8345; = z&#8345; ⊙ h&#8345;&#8335;&#8321; + (1-z&#8345;) ⊙ h&#771;&#8345;</td><td>Interpolate between old state and candidate. Single equation does what LSTM's forget+input gates do together.</td></tr>
+</table>
+
+<div class="formula-box">GRU uses <strong>2 gates</strong> (reset, update) with <strong>1 state</strong> (hidden).<br>LSTM uses <strong>3 gates</strong> (forget, input, output) with <strong>2 states</strong> (hidden + cell).</div>
+
+<h2>GRU vs LSTM: When to Use Which</h2>
+<table style="width:100%; border-collapse:collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Property</th><th style="padding:0.4rem; text-align:left;">GRU</th><th style="padding:0.4rem; text-align:left;">LSTM</th></tr>
+  <tr><td>Parameters</td><td>Fewer (simpler, faster)</td><td>More (more capacity)</td></tr>
+  <tr><td>Small data</td><td>Often better (less overfitting)</td><td>Can overfit with small data</td></tr>
+  <tr><td>Large data</td><td>Competitive with LSTM</td><td>Usually slightly better</td></tr>
+  <tr><td>Long sequences</td><td>Good, but LSTM cell state may help for very long</td><td>Better for very long dependencies (in practice, both fail past ~200 tokens)</td></tr>
+  <tr><td>Default choice</td><td>Try first — simpler, faster, often equal</td><td>Switch if GRU underperforms</td></tr>
+</table>
+
+<h2>Bahdanau Attention: The Bridge to Transformers</h2>
+<p>Bahdanau et al. (2015) introduced attention for neural machine translation. The problem: an encoder-decoder RNN compresses an entire source sentence into one fixed-length vector. Long sentences lose information.</p>
+<p><strong>The insight:</strong> When generating each target word, the decoder should "look back" at all source hidden states and <strong>focus on the relevant ones</strong> — not just the final state.</p>
+<div class="formula-box">e&#8345;&#7523; = score(s&#8345;&#8335;&#8321;, h&#7523;) = v&#7488; · tanh(W&#8321;·s&#8345;&#8335;&#8321; + W&#8322;·h&#7523;)<br>&alpha;&#8345;&#7523; = softmax(e&#8345;&#7523;) — attention weights<br>c&#8345; = &Sigma; &alpha;&#8345;&#7523; · h&#7523; — context vector</div>
+<p><strong>How it works:</strong></p>
+<ol>
+  <li>Encoder RNN produces a hidden state h&#7523; for each source word j.</li>
+  <li>At each decoder step t, compute an alignment score between decoder state s&#8345;&#8335;&#8321; and every encoder state h&#7523;.</li>
+  <li>Softmax the scores → attention weights &alpha; (how much to focus on each source word).</li>
+  <li>Weighted sum of encoder states = context vector c&#8345;.</li>
+  <li>Decoder uses c&#8345; + its own state to generate the next word.</li>
+</ol>
+<p><strong>This was the conceptual breakthrough.</strong> The transformer's self-attention is Bahdanau attention applied within the same sequence, using dot-product instead of additive scoring, and computed for all positions simultaneously (no sequential bottleneck).</p>
+
+<h2>Why Bahdanau Still Matters</h2>
+<p>Bahdanau attention lives on as <strong>cross-attention</strong> in transformers: encoder-decoder models (original transformer, T5) and multimodal models (CLIP text attending to image patches). The pattern — query attends to key-value pairs — started here.</p>
+
+<h2>Drawbacks</h2>
+<ul>
+  <li><strong>Still sequential:</strong> Decoder produces one token at a time, attending to encoder states. Can't parallelize across timesteps.</li>
+  <li><strong>O(T&#8345;·T&#8347;):</strong> Attention between every decoder step and every encoder position — quadratic in sequence length.</li>
+  <li><strong>Encoder bottleneck partially solved but not fully:</strong> The attention mechanism helps, but the encoder RNN still processes sequentially.</li>
+</ul>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "What's the difference between GRU and LSTM?"<br>
+<strong>A:</strong> GRU has 2 gates (reset, update) and one state (hidden). LSTM has 3 gates (forget, input, output) and two states (hidden + cell). GRU is simpler and often equally effective. LSTM's separate cell state may help for very long sequences but costs more parameters.</p>
+<p><strong>Q:</strong> "How does Bahdanau attention differ from transformer self-attention?"<br>
+<strong>A:</strong> Bahdanau uses additive scoring (v·tanh(W&#8321;s + W&#8322;h)), is between two different sequences (encoder→decoder), and is sequential (step by step). Transformers use dot-product scoring (QK&#7488;/√d), can be self-attention (within one sequence), and are parallelized across all positions.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What does the GRU update gate (z) control?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="a" onclick="checkG()"> How much to reset the past</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="b" onclick="checkG()"> How much past to keep vs how much new to accept</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="c" onclick="checkG()"> How much output to produce</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="d" onclick="checkG()"> The learning rate</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1406.1078">Cho et al. (2014): GRU paper</a></li>
+  <li><a href="https://arxiv.org/abs/1409.0473">Bahdanau et al. (2015): Neural Machine Translation by Jointly Learning to Align and Translate</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="11-contrastive-learning.html">Contrastive &amp; Self-Supervised Learning</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="09-beyond-transformers.html">Previous: Beyond Transformers</a></p>
+</div>
+
+<script>
+function checkG() {
+  const fb = document.getElementById('q1-fb');
+  const v = document.querySelector('input[name="q1"]:checked').value;
+  if (v === 'b') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! The update gate interpolates between old state and new candidate: h&#8345; = z·h&#8345;&#8335;&#8321; + (1-z)·h&#771;&#8345;. z close to 1 copies the past; z close to 0 replaces with new information.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. The update gate z controls the balance between keeping old state and accepting new information. The reset gate r controls how much past to forget when creating the candidate.'; }
+}
+</script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AI Foundations — Full Curriculum (96 Lessons)</title>
+<title>AI Foundations — Full Curriculum (~150 Lessons)</title>
 <link rel="stylesheet" href="../assets/lesson.css">
 <style>
   .topic-card { margin:1.5rem 0; padding:1rem; background:white; border:1px solid var(--border); border-radius:8px; }
@@ -19,15 +19,16 @@
   .tag-sys { background:#fef3c7; color:var(--orange); }
   .tag-capstone { background:#ede9fe; color:#7c3aed; }
   .tag-new { background:#fce7f3; color:#be185d; }
+  .tag-specialized { background:#fed7aa; color:#9a3412; }
   .flow-arrow { text-align:center; margin:0.5rem 0; color:var(--muted); font-size:0.85rem; }
 </style>
 </head>
 <body>
 
 <h1>AI & ML Engineering — Full Curriculum</h1>
-<p><strong>95 lessons</strong> across 16 topic areas — from neural network fundamentals to AI safety and mechanistic interpretability. Each lesson is beginner-friendly with interview-focused content.</p>
+<p><strong>~150 lessons</strong> across 24 topic areas — from neural network fundamentals to AI safety, computer vision, GNNs, and mechanistic interpretability. Each lesson is beginner-friendly with interview-focused content.</p>
 
-<div class="flow-arrow">Foundations → Classic ML → Architecture → LLMs → Frameworks → Agents & Prod → Cloud/MLOps → Sys Design → Optimization → Mechanistic Interpretability → Safety & Alignment → Capstone</div>
+<div class="flow-arrow">Foundations → Classic ML → Modern Architecture → LLMs → Computer Vision → Specialized DL → Frameworks → Agents → Cloud/MLOps → Sys Design → Optimization → Interpretability → Safety → Capstone</div>
 
 <div class="topic-card">
 <h2>1. Foundations — Neural Networks <span class="tag tag-core">7 lessons</span></h2>
@@ -43,179 +44,276 @@
 </div>
 
 <div class="topic-card">
-<h2>2. Classic Machine Learning <span class="tag tag-new">7 lessons</span></h2>
+<h2>2. Classic Machine Learning <span class="tag tag-new">14 lessons</span></h2>
 <ul>
   <li><a href="classic-ml/01-intro-to-ml.html"><span class="title">2.1 Intro to ML</span> <span class="tag tag-new">new</span></a></li>
   <li><a href="classic-ml/02-regression.html"><span class="title">2.2 Regression (Linear, Logistic)</span> <span class="tag tag-new">new</span></a></li>
   <li><a href="classic-ml/03-tree-methods.html"><span class="title">2.3 Tree Methods (RF, XGBoost)</span> <span class="tag tag-new">new</span></a></li>
   <li><a href="classic-ml/04-svm-and-knn.html"><span class="title">2.4 SVM &amp; k-NN</span> <span class="tag tag-new">new</span></a></li>
   <li><a href="classic-ml/05-clustering.html"><span class="title">2.5 Clustering (K-Means, DBSCAN)</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="classic-ml/06-dimensionality-reduction.html"><span class="title">2.6 Dimensionality Reduction (PCA, t-SNE)</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="classic-ml/06-dimensionality-reduction.html"><span class="title">2.6 Dimensionality Reduction</span> <span class="tag tag-new">new</span></a></li>
   <li><a href="classic-ml/07-ml-evaluation.html"><span class="title">2.7 ML Evaluation &amp; Cross-Validation</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="classic-ml/08-naive-bayes.html"><span class="title">2.8 Naive Bayes</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="classic-ml/09-regularization.html"><span class="title">2.9 Regularization (Ridge, LASSO, Elastic Net)</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="classic-ml/10-gaussian-mixture-models.html"><span class="title">2.10 Gaussian Mixture Models</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="classic-ml/11-hidden-markov-models.html"><span class="title">2.11 Hidden Markov Models</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="classic-ml/12-adaboost.html"><span class="title">2.12 AdaBoost</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="classic-ml/13-ensemble-methods.html"><span class="title">2.13 Ensemble: Stacking &amp; Blending</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="classic-ml/14-apriori.html"><span class="title">2.14 Apriori &amp; Association Rules</span> <span class="tag tag-specialized">added</span></a></li>
 </ul>
 </div>
 
 <div class="topic-card">
-<h2>3. Modern Architecture — Transformers & Beyond <span class="tag tag-core">9 lessons</span></h2>
+<h2>3. Modern Architecture — Transformers & Beyond <span class="tag tag-core">14 lessons</span></h2>
 <ul>
   <li><a href="modern-architecture/01-representing-meaning.html"><span class="title">3.1 Embeddings</span> <span class="tag tag-core">core</span></a></li>
-  <li><a href="modern-architecture/02-why-we-needed-the-transformer.html"><span class="title">3.2 Why the Transformer?</span> <span class="tag tag-core">core</span></a></li>
+  <li><a href="modern-architecture/02-why-we-needed-the-transformer.html"><span class="title">3.2 RNNs, LSTMs &amp; Why the Transformer?</span> <span class="tag tag-core">core</span></a></li>
   <li><a href="modern-architecture/03-the-transformer.html"><span class="title">3.3 The Transformer (Attention, QKV)</span> <span class="tag tag-core">core</span></a></li>
   <li><a href="modern-architecture/04-kv-cache-and-inference.html"><span class="title">3.4 KV-Cache &amp; Inference</span> <span class="tag tag-deeper">deeper</span></a></li>
   <li><a href="modern-architecture/05-positional-encoding.html"><span class="title">3.5 Positional Encoding (RoPE)</span> <span class="tag tag-deeper">deeper</span></a></li>
   <li><a href="modern-architecture/06-mixture-of-experts.html"><span class="title">3.6 Mixture of Experts</span> <span class="tag tag-deeper">deeper</span></a></li>
   <li><a href="modern-architecture/07-attention-variants.html"><span class="title">3.7 Attention Variants (GQA, Flash)</span> <span class="tag tag-deeper">deeper</span></a></li>
   <li><a href="modern-architecture/08-gpu-infrastructure.html"><span class="title">3.8 GPU Infrastructure</span> <span class="tag tag-deeper">deeper</span></a></li>
-  <li><a href="modern-architecture/09-beyond-transformers.html"><span class="title">3.9 Mamba, SSMs &amp; Beyond</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="modern-architecture/09-beyond-transformers.html"><span class="title">3.9 Mamba, SSMs &amp; Beyond</span> <span class="tag tag-deeper">deeper</span></a></li>
+  <li><a href="modern-architecture/10-gru-and-bahdanau.html"><span class="title">3.10 GRU &amp; Bahdanau Attention</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="modern-architecture/11-contrastive-learning.html"><span class="title">3.11 Contrastive Learning (SimCLR, MoCo)</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="modern-architecture/12-ssm-family-deepening.html"><span class="title">3.12 SSM Family (H3, Hyena, xLSTM)</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="modern-architecture/13-attention-deepening.html"><span class="title">3.13 Attention Deepening (MLA, Ring)</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="modern-architecture/14-few-shot-and-meta-learning.html"><span class="title">3.14 Few-Shot &amp; Meta Learning</span> <span class="tag tag-specialized">added</span></a></li>
 </ul>
 </div>
 
 <div class="topic-card">
-<h2>4. LLMs — Training &amp; Usage <span class="tag tag-core">7 lessons</span></h2>
+<h2>4. LLMs — Training, Usage &amp; Alignment <span class="tag tag-core">13 lessons</span></h2>
 <ul>
   <li><a href="llms/01-how-llms-are-built.html"><span class="title">4.1 How LLMs Are Built</span> <span class="tag tag-core">core</span></a></li>
-  <li><a href="llms/02-using-llms.html"><span class="title">4.2 Using LLMs</span> <span class="tag tag-core">core</span></a></li>
+  <li><a href="llms/02-using-llms.html"><span class="title">4.2 Using LLMs (Prompts, Params)</span> <span class="tag tag-core">core</span></a></li>
   <li><a href="llms/03-rag.html"><span class="title">4.3 RAG</span> <span class="tag tag-core">core</span></a></li>
-  <li><a href="llms/04-lora-fine-tuning.html"><span class="title">4.4 LoRA &amp; QLoRA</span> <span class="tag tag-deeper">deeper</span></a></li>
+  <li><a href="llms/04-lora-fine-tuning.html"><span class="title">4.4 LoRA &amp; QLoRA Fine-Tuning</span> <span class="tag tag-deeper">deeper</span></a></li>
   <li><a href="llms/05-prompt-injection-and-security.html"><span class="title">4.5 Prompt Injection &amp; Security</span> <span class="tag tag-deeper">deeper</span></a></li>
   <li><a href="llms/06-structured-output.html"><span class="title">4.6 Structured Output</span> <span class="tag tag-deeper">deeper</span></a></li>
   <li><a href="llms/07-rlhf-dpo-alignment.html"><span class="title">4.7 RLHF, DPO &amp; Alignment</span> <span class="tag tag-deeper">deeper</span></a></li>
+  <li><a href="llms/08-bert-encoder-models.html"><span class="title">4.8 BERT &amp; Encoder Models Deep Dive</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="llms/09-gpt-variants-deep-dive.html"><span class="title">4.9 GPT Variants Deep Dive</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="llms/10-advanced-prompting.html"><span class="title">4.10 Advanced Prompting (CoT, ToT)</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="llms/11-llm-evaluation.html"><span class="title">4.11 LLM Evaluation Benchmarks</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="llms/12-data-pipeline-tokenizer.html"><span class="title">4.12 Data Pipeline &amp; Tokenizers</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="llms/13-constitutional-ai.html"><span class="title">4.13 Constitutional AI &amp; RLAIF</span> <span class="tag tag-specialized">added</span></a></li>
 </ul>
 </div>
 
 <div class="topic-card">
-<h2>5. Frameworks &amp; SDKs <span class="tag tag-new">8 lessons</span></h2>
+<h2>5. Computer Vision <span class="tag tag-specialized">7 lessons</span></h2>
 <ul>
-  <li><a href="frameworks/01-agent-sdks-overview.html"><span class="title">5.1 Agent SDKs Overview</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="frameworks/02-langchain-deep-dive.html"><span class="title">5.2 LangChain Deep Dive</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="frameworks/03-langgraph-and-graph-agents.html"><span class="title">5.3 LangGraph &amp; Graph Agents</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="frameworks/04-llamaindex.html"><span class="title">5.4 LlamaIndex</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="frameworks/05-dspy.html"><span class="title">5.5 DSPy — Programmatic Prompting</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="frameworks/06-huggingface-ecosystem.html"><span class="title">5.6 HuggingFace Ecosystem</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="frameworks/07-pytorch-internals.html"><span class="title">5.7 PyTorch Internals</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="frameworks/08-vllm-and-serving.html"><span class="title">5.8 vLLM &amp; LLM Serving</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="computer-vision/01-cnn-architectures.html"><span class="title">5.1 CNN Architectures (LeNet → ResNet)</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="computer-vision/02-efficient-cnns.html"><span class="title">5.2 Efficient CNNs (MobileNet, EfficientNet)</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="computer-vision/03-object-detection.html"><span class="title">5.3 Object Detection (R-CNN, YOLO, SSD)</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="computer-vision/04-segmentation.html"><span class="title">5.4 Segmentation (U-Net, SAM)</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="computer-vision/05-gans.html"><span class="title">5.5 GANs &amp; DCGANs</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="computer-vision/06-vision-transformer.html"><span class="title">5.6 Vision Transformer (ViT)</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="computer-vision/07-self-supervised-vision.html"><span class="title">5.7 Self-Supervised Vision (MAE, DINO)</span> <span class="tag tag-specialized">added</span></a></li>
 </ul>
 </div>
 
 <div class="topic-card">
-<h2>6. Agents &amp; Production <span class="tag tag-core">5 lessons</span></h2>
+<h2>6. Audio &amp; Speech <span class="tag tag-specialized">2 lessons</span></h2>
 <ul>
-  <li><a href="agents-production/01-agents.html"><span class="title">6.1 Agents (ReAct, Tool Calling)</span> <span class="tag tag-core">core</span></a></li>
-  <li><a href="agents-production/02-evaluation.html"><span class="title">6.2 Evaluation &amp; Benchmarks</span> <span class="tag tag-core">core</span></a></li>
-  <li><a href="agents-production/03-system-design-for-ai.html"><span class="title">6.3 System Design for AI</span> <span class="tag tag-core">core</span></a></li>
-  <li><a href="agents-production/04-advanced-agent-patterns.html"><span class="title">6.4 Advanced Agent Patterns</span> <span class="tag tag-deeper">deeper</span></a></li>
-  <li><a href="agents-production/05-llm-observability.html"><span class="title">6.5 LLM Observability</span> <span class="tag tag-deeper">deeper</span></a></li>
+  <li><a href="audio-speech/01-audio-speech.html"><span class="title">6.1 Audio ML &amp; Speech Recognition</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="audio-speech/02-audio-generation.html"><span class="title">6.2 Audio Generation (WaveNet, MusicGen)</span> <span class="tag tag-specialized">added</span></a></li>
 </ul>
 </div>
 
 <div class="topic-card">
-<h2>7. Cloud &amp; MLOps <span class="tag tag-new">8 lessons</span></h2>
+<h2>7. Graph Neural Networks <span class="tag tag-specialized">3 lessons</span></h2>
 <ul>
-  <li><a href="cloud-mlops/01-cloud-platforms-overview.html"><span class="title">7.1 Cloud Platforms Overview</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="cloud-mlops/02-ml-pipelines.html"><span class="title">7.2 ML Pipelines &amp; Feature Stores</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="cloud-mlops/03-model-deployment.html"><span class="title">7.3 Model Deployment Patterns</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="cloud-mlops/04-ml-monitoring.html"><span class="title">7.4 ML Monitoring (Drift Detection)</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="cloud-mlops/05-docker-and-k8s-for-ml.html"><span class="title">7.5 Docker &amp; K8s for ML</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="cloud-mlops/06-experiment-tracking.html"><span class="title">7.6 Experiment Tracking</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="cloud-mlops/07-cicd-for-ml.html"><span class="title">7.7 CI/CD for ML</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="cloud-mlops/08-distributed-training.html"><span class="title">7.8 Distributed Training</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="graph-neural-networks/01-gnn-fundamentals.html"><span class="title">7.1 GNN Fundamentals &amp; Message Passing</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="graph-neural-networks/02-gnn-variants.html"><span class="title">7.2 GNN Variants (GCN, GAT, GraphSAGE)</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="graph-neural-networks/03-gnn-applications.html"><span class="title">7.3 GNN Applications</span> <span class="tag tag-specialized">added</span></a></li>
 </ul>
 </div>
 
 <div class="topic-card">
-<h2>8. System Design for AI <span class="tag tag-sys">5 lessons</span></h2>
+<h2>8. Recommendation Systems <span class="tag tag-specialized">2 lessons</span></h2>
 <ul>
-  <li><a href="system-design/01-intro-to-system-design.html"><span class="title">8.1 Intro to System Design</span> <span class="tag tag-sys">sys-design</span></a></li>
-  <li><a href="system-design/02-hld-for-ai-applications.html"><span class="title">8.2 HLD for AI Applications</span> <span class="tag tag-sys">sys-design</span></a></li>
-  <li><a href="system-design/03-ai-infrastructure-deep-dive.html"><span class="title">8.3 AI Infrastructure</span> <span class="tag tag-sys">sys-design</span></a></li>
-  <li><a href="system-design/04-designing-data-pipelines.html"><span class="title">8.4 Data Pipelines</span> <span class="tag tag-sys">sys-design</span></a></li>
-  <li><a href="system-design/05-interview-system-design-guide.html"><span class="title">8.5 Interview Guide</span> <span class="tag tag-sys">sys-design</span></a></li>
+  <li><a href="recommendation-systems/01-recommendation-systems.html"><span class="title">8.1 Collaborative Filtering &amp; Matrix Factorization</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="recommendation-systems/02-neural-recommendation.html"><span class="title">8.2 Neural Recommendation (NCF, Two-Tower)</span> <span class="tag tag-specialized">added</span></a></li>
 </ul>
 </div>
 
 <div class="topic-card">
-<h2>9. Model Optimization <span class="tag tag-new">4 lessons</span></h2>
+<h2>9. Time Series <span class="tag tag-specialized">3 lessons</span></h2>
 <ul>
-  <li><a href="model-optimization/01-quantization.html"><span class="title">9.1 Quantization (GPTQ, AWQ, GGUF)</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="model-optimization/02-distillation.html"><span class="title">9.2 Knowledge Distillation</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="model-optimization/03-pruning-and-sparsity.html"><span class="title">9.3 Pruning &amp; Sparsity</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="model-optimization/04-inference-optimization.html"><span class="title">9.4 Inference Optimization</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="time-series/01-time-series-fundamentals.html"><span class="title">9.1 Time Series Fundamentals</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="time-series/02-arima-prophet.html"><span class="title">9.2 ARIMA, SARIMA &amp; Prophet</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="time-series/03-deep-learning-time-series.html"><span class="title">9.3 DL for Time Series</span> <span class="tag tag-specialized">added</span></a></li>
 </ul>
 </div>
 
 <div class="topic-card">
-<h2>9b. Software Engineering for ML <span class="tag tag-new">7 lessons</span></h2>
+<h2>10. Feature Engineering &amp; Data Prep <span class="tag tag-specialized">2 lessons</span></h2>
 <ul>
-  <li><a href="software-engineering/01-api-design-rest-grpc.html"><span class="title">9b.1 API Design (REST, gRPC)</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="software-engineering/02-system-design-general.html"><span class="title">9b.2 System Design</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="software-engineering/03-testing-strategies-for-ml.html"><span class="title">9b.3 Testing for ML</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="software-engineering/04-design-patterns-for-ai.html"><span class="title">9b.4 Design Patterns for AI</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="software-engineering/05-writing-design-docs.html"><span class="title">9b.5 Writing Design Docs</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="software-engineering/06-code-review-and-engineering-excellence.html"><span class="title">9b.6 Code Review &amp; Excellence</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="software-engineering/07-fastapi-for-ml.html"><span class="title">9b.7 FastAPI for ML</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="feature-engineering/01-feature-engineering.html"><span class="title">10.1 Feature Engineering</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="feature-engineering/02-imbalanced-data.html"><span class="title">10.2 Imbalanced Data &amp; Anomaly Detection</span> <span class="tag tag-specialized">added</span></a></li>
 </ul>
 </div>
 
 <div class="topic-card">
-<h2>9c. Data Engineering <span class="tag tag-new">6 lessons</span></h2>
+<h2>11. ML Fairness &amp; Ethics <span class="tag tag-specialized">1 lesson</span></h2>
 <ul>
-  <li><a href="data-engineering/01-sql-for-data-science.html"><span class="title">9c.1 SQL for Data Science</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="data-engineering/02-spark-and-pyspark.html"><span class="title">9c.2 Spark &amp; PySpark</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="data-engineering/03-kafka-and-streaming.html"><span class="title">9c.3 Kafka &amp; Streaming</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="data-engineering/04-airflow-and-orchestration.html"><span class="title">9c.4 Airflow &amp; Orchestration</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="data-engineering/05-data-warehousing-and-lakehouses.html"><span class="title">9c.5 Warehousing &amp; Lakehouses</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="data-engineering/06-data-quality-and-lineage.html"><span class="title">9c.6 Data Quality &amp; Lineage</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="ml-fairness/01-ml-fairness.html"><span class="title">11.1 ML Fairness &amp; Bias Detection</span> <span class="tag tag-specialized">added</span></a></li>
 </ul>
 </div>
 
 <div class="topic-card">
-<h2>9d. Statistics &amp; Experimentation <span class="tag tag-new">6 lessons</span></h2>
+<h2>12. Frameworks &amp; SDKs <span class="tag tag-new">8 lessons</span></h2>
 <ul>
-  <li><a href="statistics-experimentation/01-hypothesis-testing.html"><span class="title">9d.1 Hypothesis Testing</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="statistics-experimentation/02-ab-testing.html"><span class="title">9d.2 A/B Testing for ML</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="statistics-experimentation/03-confidence-intervals.html"><span class="title">9d.3 Confidence Intervals</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="statistics-experimentation/04-bayesian-inference.html"><span class="title">9d.4 Bayesian Inference</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="statistics-experimentation/05-experimental-design.html"><span class="title">9d.5 Experimental Design</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="statistics-experimentation/06-causal-inference.html"><span class="title">9d.6 Causal Inference</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="frameworks/01-agent-sdks-overview.html"><span class="title">12.1 Agent SDKs Overview</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="frameworks/02-langchain-deep-dive.html"><span class="title">12.2 LangChain Deep Dive</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="frameworks/03-langgraph-and-graph-agents.html"><span class="title">12.3 LangGraph &amp; Graph Agents</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="frameworks/04-llamaindex.html"><span class="title">12.4 LlamaIndex</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="frameworks/05-dspy.html"><span class="title">12.5 DSPy — Programmatic Prompting</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="frameworks/06-huggingface-ecosystem.html"><span class="title">12.6 HuggingFace Ecosystem</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="frameworks/07-pytorch-internals.html"><span class="title">12.7 PyTorch Internals</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="frameworks/08-vllm-and-serving.html"><span class="title">12.8 vLLM &amp; LLM Serving</span> <span class="tag tag-new">new</span></a></li>
 </ul>
 </div>
 
 <div class="topic-card">
-<h2>9e. Advanced Deep Learning <span class="tag tag-new">4 lessons</span></h2>
+<h2>13. Agents &amp; Production <span class="tag tag-core">5 lessons</span></h2>
 <ul>
-  <li><a href="advanced-dl/01-reinforcement-learning.html"><span class="title">9e.1 Reinforcement Learning</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="advanced-dl/02-model-explainability.html"><span class="title">9e.2 Model Explainability</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="advanced-dl/03-diffusion-models.html"><span class="title">9e.3 Diffusion Models</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="advanced-dl/04-multi-modal-models.html"><span class="title">9e.4 Multi-Modal Models</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="agents-production/01-agents.html"><span class="title">13.1 Agents (ReAct, Tool Calling)</span> <span class="tag tag-core">core</span></a></li>
+  <li><a href="agents-production/02-evaluation.html"><span class="title">13.2 Evaluation &amp; Benchmarks</span> <span class="tag tag-core">core</span></a></li>
+  <li><a href="agents-production/03-system-design-for-ai.html"><span class="title">13.3 System Design for AI</span> <span class="tag tag-core">core</span></a></li>
+  <li><a href="agents-production/04-advanced-agent-patterns.html"><span class="title">13.4 Advanced Agent Patterns</span> <span class="tag tag-deeper">deeper</span></a></li>
+  <li><a href="agents-production/05-llm-observability.html"><span class="title">13.5 LLM Observability</span> <span class="tag tag-deeper">deeper</span></a></li>
 </ul>
 </div>
 
 <div class="topic-card">
-<h2>10. Mechanistic Interpretability <span class="tag tag-new">4 lessons</span></h2>
+<h2>14. Cloud &amp; MLOps <span class="tag tag-new">8 lessons</span></h2>
 <ul>
-  <li><a href="mechanistic-interpretability/01-superposition-and-features.html"><span class="title">10.1 Superposition &amp; Features</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="mechanistic-interpretability/02-sparse-autoencoders.html"><span class="title">10.2 Sparse Autoencoders</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="mechanistic-interpretability/03-activation-patching.html"><span class="title">10.3 Activation Patching &amp; Causal Tracing</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="mechanistic-interpretability/04-grokking-and-emergence.html"><span class="title">10.4 Grokking &amp; Emergent Abilities</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="cloud-mlops/01-cloud-platforms-overview.html"><span class="title">14.1 Cloud Platforms Overview</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="cloud-mlops/02-ml-pipelines.html"><span class="title">14.2 ML Pipelines &amp; Feature Stores</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="cloud-mlops/03-model-deployment.html"><span class="title">14.3 Model Deployment Patterns</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="cloud-mlops/04-ml-monitoring.html"><span class="title">14.4 ML Monitoring (Drift Detection)</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="cloud-mlops/05-docker-and-k8s-for-ml.html"><span class="title">14.5 Docker &amp; K8s for ML</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="cloud-mlops/06-experiment-tracking.html"><span class="title">14.6 Experiment Tracking</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="cloud-mlops/07-cicd-for-ml.html"><span class="title">14.7 CI/CD for ML</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="cloud-mlops/08-distributed-training.html"><span class="title">14.8 Distributed Training</span> <span class="tag tag-new">new</span></a></li>
 </ul>
 </div>
 
 <div class="topic-card">
-<h2>11. AI Safety &amp; Alignment <span class="tag tag-new">2 lessons</span></h2>
+<h2>15. System Design for AI <span class="tag tag-sys">5 lessons</span></h2>
 <ul>
-  <li><a href="safety-alignment/01-reward-hacking.html"><span class="title">11.1 Reward Hacking &amp; Goal Misgeneralization</span> <span class="tag tag-new">new</span></a></li>
-  <li><a href="safety-alignment/02-mesa-optimization.html"><span class="title">11.2 Mesa-Optimization &amp; Deceptive Alignment</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="system-design/01-intro-to-system-design.html"><span class="title">15.1 Intro to System Design</span> <span class="tag tag-sys">sys-design</span></a></li>
+  <li><a href="system-design/02-hld-for-ai-applications.html"><span class="title">15.2 HLD for AI Applications</span> <span class="tag tag-sys">sys-design</span></a></li>
+  <li><a href="system-design/03-ai-infrastructure-deep-dive.html"><span class="title">15.3 AI Infrastructure</span> <span class="tag tag-sys">sys-design</span></a></li>
+  <li><a href="system-design/04-designing-data-pipelines.html"><span class="title">15.4 Data Pipelines</span> <span class="tag tag-sys">sys-design</span></a></li>
+  <li><a href="system-design/05-interview-system-design-guide.html"><span class="title">15.5 Interview Guide</span> <span class="tag tag-sys">sys-design</span></a></li>
 </ul>
 </div>
 
 <div class="topic-card">
-<h2>12. Capstone — Multi-Topic <span class="tag tag-capstone">5 lessons</span></h2>
+<h2>16. Model Optimization <span class="tag tag-new">8 lessons</span></h2>
 <ul>
-  <li><a href="capstone/01-building-a-rag-pipeline.html"><span class="title">12.1 Production RAG Pipeline</span> <span class="tag tag-capstone">capstone</span></a></li>
-  <li><a href="capstone/02-building-an-agent-platform.html"><span class="title">12.2 Agent Platform</span> <span class="tag tag-capstone">capstone</span></a></li>
-  <li><a href="capstone/03-ai-interview-masterclass.html"><span class="title">12.3 AI Interview Masterclass</span> <span class="tag tag-capstone">capstone</span></a></li>
-  <li><a href="capstone/04-behavioral-interviews.html"><span class="title">12.4 Behavioral Interviews</span> <span class="tag tag-capstone">capstone</span></a></li>
-  <li><a href="capstone/05-ml-coding-and-interview-math.html"><span class="title">12.5 ML Coding &amp; Interview Math</span> <span class="tag tag-capstone">capstone</span></a></li>
+  <li><a href="model-optimization/01-quantization.html"><span class="title">16.1 Quantization (GPTQ, AWQ, GGUF)</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="model-optimization/02-distillation.html"><span class="title">16.2 Knowledge Distillation</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="model-optimization/03-pruning-and-sparsity.html"><span class="title">16.3 Pruning &amp; Sparsity</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="model-optimization/04-inference-optimization.html"><span class="title">16.4 Inference Optimization</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="model-optimization/05-smoothquant-spqr.html"><span class="title">16.5 SmoothQuant, SpQR &amp; Advanced Quant</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="model-optimization/06-lora-variants.html"><span class="title">16.6 LoRA Variants (DoRA, VeRA, IA3)</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="model-optimization/07-prefix-caching.html"><span class="title">16.7 Prefix Caching &amp; Serving</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="model-optimization/08-edge-deployment.html"><span class="title">16.8 Edge Deployment (ONNX, TFLite)</span> <span class="tag tag-specialized">added</span></a></li>
+</ul>
+</div>
+
+<div class="topic-card">
+<h2>17. Software Engineering for ML <span class="tag tag-new">7 lessons</span></h2>
+<ul>
+  <li><a href="software-engineering/01-api-design-rest-grpc.html"><span class="title">17.1 API Design (REST, gRPC)</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="software-engineering/02-system-design-general.html"><span class="title">17.2 System Design</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="software-engineering/03-testing-strategies-for-ml.html"><span class="title">17.3 Testing for ML</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="software-engineering/04-design-patterns-for-ai.html"><span class="title">17.4 Design Patterns for AI</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="software-engineering/05-writing-design-docs.html"><span class="title">17.5 Writing Design Docs</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="software-engineering/06-code-review-and-engineering-excellence.html"><span class="title">17.6 Code Review &amp; Excellence</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="software-engineering/07-fastapi-for-ml.html"><span class="title">17.7 FastAPI for ML</span> <span class="tag tag-new">new</span></a></li>
+</ul>
+</div>
+
+<div class="topic-card">
+<h2>18. Data Engineering <span class="tag tag-new">6 lessons</span></h2>
+<ul>
+  <li><a href="data-engineering/01-sql-for-data-science.html"><span class="title">18.1 SQL for Data Science</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="data-engineering/02-spark-and-pyspark.html"><span class="title">18.2 Spark &amp; PySpark</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="data-engineering/03-kafka-and-streaming.html"><span class="title">18.3 Kafka &amp; Streaming</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="data-engineering/04-airflow-and-orchestration.html"><span class="title">18.4 Airflow &amp; Orchestration</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="data-engineering/05-data-warehousing-and-lakehouses.html"><span class="title">18.5 Warehousing &amp; Lakehouses</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="data-engineering/06-data-quality-and-lineage.html"><span class="title">18.6 Data Quality &amp; Lineage</span> <span class="tag tag-new">new</span></a></li>
+</ul>
+</div>
+
+<div class="topic-card">
+<h2>19. Statistics &amp; Experimentation <span class="tag tag-new">6 lessons</span></h2>
+<ul>
+  <li><a href="statistics-experimentation/01-hypothesis-testing.html"><span class="title">19.1 Hypothesis Testing</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="statistics-experimentation/02-ab-testing.html"><span class="title">19.2 A/B Testing for ML</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="statistics-experimentation/03-confidence-intervals.html"><span class="title">19.3 Confidence Intervals</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="statistics-experimentation/04-bayesian-inference.html"><span class="title">19.4 Bayesian Inference</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="statistics-experimentation/05-experimental-design.html"><span class="title">19.5 Experimental Design</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="statistics-experimentation/06-causal-inference.html"><span class="title">19.6 Causal Inference</span> <span class="tag tag-new">new</span></a></li>
+</ul>
+</div>
+
+<div class="topic-card">
+<h2>20. Advanced Deep Learning <span class="tag tag-new">13 lessons</span></h2>
+<ul>
+  <li><a href="advanced-dl/01-reinforcement-learning.html"><span class="title">20.1 Reinforcement Learning Fundamentals</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="advanced-dl/02-model-explainability.html"><span class="title">20.2 Model Explainability</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="advanced-dl/03-diffusion-models.html"><span class="title">20.3 Diffusion Models</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="advanced-dl/04-multi-modal-models.html"><span class="title">20.4 Multi-Modal Models</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="advanced-dl/05-deep-rl.html"><span class="title">20.5 Deep RL (DQN, A2C, SAC, PPO)</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="advanced-dl/06-variational-autoencoders.html"><span class="title">20.6 Variational Autoencoders</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="advanced-dl/07-autoencoders.html"><span class="title">20.7 Autoencoders &amp; Dimensionality</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="advanced-dl/08-loss-functions.html"><span class="title">20.8 Loss Functions Deep Dive</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="advanced-dl/09-optimizer-variants.html"><span class="title">20.9 Optimizer Variants &amp; LR Schedules</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="advanced-dl/10-normalizing-flows.html"><span class="title">20.10 Normalizing Flows</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="advanced-dl/11-deep-belief-networks.html"><span class="title">20.11 Deep Belief Networks</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="advanced-dl/12-neural-architecture-search.html"><span class="title">20.12 Neural Architecture Search</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="advanced-dl/13-uncertainty-quantification.html"><span class="title">20.13 Uncertainty Quantification</span> <span class="tag tag-specialized">added</span></a></li>
+</ul>
+</div>
+
+<div class="topic-card">
+<h2>21. Mechanistic Interpretability <span class="tag tag-new">6 lessons</span></h2>
+<ul>
+  <li><a href="mechanistic-interpretability/01-superposition-and-features.html"><span class="title">21.1 Superposition &amp; Features</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="mechanistic-interpretability/02-sparse-autoencoders.html"><span class="title">21.2 Sparse Autoencoders</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="mechanistic-interpretability/03-activation-patching.html"><span class="title">21.3 Activation Patching &amp; Causal Tracing</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="mechanistic-interpretability/04-grokking-and-emergence.html"><span class="title">21.4 Grokking &amp; Emergent Abilities</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="mechanistic-interpretability/05-advanced-saes.html"><span class="title">21.5 Advanced SAEs (JumpReLU, Gated, TopK)</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="mechanistic-interpretability/06-ioi-circuit.html"><span class="title">21.6 IOI Circuit &amp; Causal Methods</span> <span class="tag tag-specialized">added</span></a></li>
+</ul>
+</div>
+
+<div class="topic-card">
+<h2>22. AI Safety &amp; Alignment <span class="tag tag-new">4 lessons</span></h2>
+<ul>
+  <li><a href="safety-alignment/01-reward-hacking.html"><span class="title">22.1 Reward Hacking &amp; Goal Misgeneralization</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="safety-alignment/02-mesa-optimization.html"><span class="title">22.2 Mesa-Optimization &amp; Deceptive Alignment</span> <span class="tag tag-new">new</span></a></li>
+  <li><a href="safety-alignment/03-gcg-attacks.html"><span class="title">22.3 Adversarial Attacks on LLMs</span> <span class="tag tag-specialized">added</span></a></li>
+  <li><a href="safety-alignment/04-safety-techniques.html"><span class="title">22.4 Safety Techniques Deepening</span> <span class="tag tag-specialized">added</span></a></li>
+</ul>
+</div>
+
+<div class="topic-card">
+<h2>23. Capstone — Multi-Topic <span class="tag tag-capstone">5 lessons</span></h2>
+<ul>
+  <li><a href="capstone/01-building-a-rag-pipeline.html"><span class="title">23.1 Production RAG Pipeline</span> <span class="tag tag-capstone">capstone</span></a></li>
+  <li><a href="capstone/02-building-an-agent-platform.html"><span class="title">23.2 Agent Platform</span> <span class="tag tag-capstone">capstone</span></a></li>
+  <li><a href="capstone/03-ai-interview-masterclass.html"><span class="title">23.3 AI Interview Masterclass</span> <span class="tag tag-capstone">capstone</span></a></li>
+  <li><a href="capstone/04-behavioral-interviews.html"><span class="title">23.4 Behavioral Interviews</span> <span class="tag tag-capstone">capstone</span></a></li>
+  <li><a href="capstone/05-ml-coding-and-interview-math.html"><span class="title">23.5 ML Coding &amp; Interview Math</span> <span class="tag tag-capstone">capstone</span></a></li>
 </ul>
 </div>
 
@@ -231,12 +329,17 @@
 <span class="tag tag-core">core</span> = foundational ·
 <span class="tag tag-deeper">deeper</span> = optional deep dive ·
 <span class="tag tag-new">new</span> = recently added ·
+<span class="tag tag-specialized">added</span> = newly added (this update) ·
 <span class="tag tag-sys">sys-design</span> = system design ·
 <span class="tag tag-capstone">capstone</span> = multi-topic application
 </div>
 
 <div class="note">
-<strong>Interview prep:</strong> Every lesson has an <strong>Interview Corner</strong>. For comprehensive practice, see <a href="capstone/03-ai-interview-masterclass.html">12.3 Interview Masterclass</a> and <a href="system-design/05-interview-system-design-guide.html">8.5 System Design Guide</a>.
+<strong>Interview prep:</strong> Every lesson has an <strong>Interview Corner</strong>. For comprehensive practice, see <a href="capstone/03-ai-interview-masterclass.html">23.3 Interview Masterclass</a> and <a href="system-design/05-interview-system-design-guide.html">15.5 System Design Guide</a>.
+</div>
+
+<div class="note">
+<strong>New in this update (~55 lessons added):</strong> Computer Vision (7), Audio & Speech (2), Graph Neural Networks (3), Recommendation Systems (2), Time Series (3), Feature Engineering (2), ML Fairness (1), + expansions to Classic ML (+7), Modern Architecture (+5), LLMs (+6), Advanced DL (+9), Model Optimization (+4), Safety (+2), Mechanistic Interpretability (+2).
 </div>
 
 <div class="footer">

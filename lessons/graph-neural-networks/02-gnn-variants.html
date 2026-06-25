@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GNN 2: GNN Variants</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .quiz-option { display:block; margin:0.3rem 0; padding:0.5rem; background:var(--code-bg); border-radius:4px; cursor:pointer; border:2px solid transparent; }
+  .quiz-option:hover { border-color:var(--accent); }
+  .quiz-option input { margin-right:0.5rem; }
+  .quiz-feedback { margin:0.5rem 0; padding:0.5rem; border-radius:4px; display:none; }
+  .quiz-feedback.correct { background:#d1fae5; color:var(--green); display:block; }
+  .quiz-feedback.wrong { background:#fee2e2; color:var(--red); display:block; }
+  .formula-box { font-family:'IBM Plex Mono',monospace; background:var(--code-bg); padding:0.8rem 1rem; border-radius:6px; margin:1rem 0; text-align:center; font-size:0.95rem; }
+</style>
+</head>
+<body>
+<h1>GNN Variants</h1>
+<p><strong>GNN 2</strong> — GraphSAGE, GAT, GIN, and how to choose the right GNN for your graph.</p>
+<div class="note"><strong>You'll get:</strong> The key architectural differences between major GNN variants — when each shines, their limitations, and the over-smoothing problem that constrains all of them.</div>
+
+<h2>GraphSAGE (Hamilton et al., 2017)</h2>
+<p><strong>Problem GCN can't solve:</strong> Transductive GCN needs the full graph at training time. Can't generalize to unseen nodes (e.g., new users on a platform, new molecules). Also: full-batch training on large graphs is memory-prohibitive.</p>
+<p><strong>Solution:</strong> GraphSAGE trains a set of <strong>aggregator functions</strong> (mean, LSTM, pooling) on <strong>sampled neighborhoods</strong>. At each layer, instead of using all neighbors, it randomly samples a fixed-size set (e.g., 25 neighbors). This makes it inductive (no full adjacency needed) and scalable (fixed computation per node).</p>
+<div class="formula-box">h<sub>v</sub><sup>(l+1)</sup> = σ(W<sup>(l)</sup> · CONCAT(h<sub>v</sub><sup>(l)</sup>, AGG({h<sub>u</sub><sup>(l)</sup> : u ∈ SAMPLE(N(v), k)})))</div>
+<p>GraphSAGE decouples training from graph size — works on billion-node graphs with mini-batch training.</p>
+
+<h2>GAT: Graph Attention Networks (Veličković et al., 2018)</h2>
+<p><strong>Problem with GCN:</strong> All neighbors are weighted equally (averaging). In reality, some neighbors are more important — in a citation network, a paper citing yours from a different field is less relevant than one from the same field.</p>
+<p><strong>Solution:</strong> GAT learns <strong>attention weights</strong> α<sub>vu</sub> for each neighbor edge:</p>
+<div class="formula-box">α<sub>vu</sub> = softmax(LeakyReLU(a<sup>T</sup>[Wh<sub>v</sub> || Wh<sub>u</sub>]))</div>
+<p>The attention mechanism is a single-layer neural network computing how much node v should "listen" to node u. Multi-head attention (8 heads, averaged) stabilizes training. GAT is inductive, handles variable-sized neighborhoods, and gives <strong>interpretable attention weights</strong> you can visualize.</p>
+<p>GATv2 (Brody et al., 2022) fixes a subtle limitation: in standard GAT, attention is static with respect to the query node's features (it's essentially a ranking of neighbors). GATv2 makes it <strong>dynamic attention</strong> — attention depends on both query and key, making it strictly more expressive.</p>
+
+<h2>GIN: Graph Isomorphism Network (Xu et al., 2019)</h2>
+<p><strong>Key question:</strong> How <em>powerful</em> can a GNN be? The Weisfeiler-Lehman (WL) test is the classic algorithm for testing graph isomorphism (are two graphs structurally identical?). Xu et al. proved that GNNs are at most as powerful as the WL test — and that <strong>sum aggregation</strong>, with proper architecture, achieves WL-equivalent power.</p>
+<div class="formula-box">h<sub>v</sub><sup>(l+1)</sup> = MLP((1 + ε) · h<sub>v</sub><sup>(l)</sup> + Σ<sub>u∈N(v)</sub> h<sub>u</sub><sup>(l)</sup>)</div>
+<p>Key: <strong>sum</strong> is injective (different multisets → different outputs), while <strong>mean</strong> and <strong>max</strong> are not. Mean can't distinguish "2 nodes + 2 nodes" from "2 nodes + 4 nodes" after normalization. Max loses multiplicity. The MLP (vs single-layer transform) is essential for universality.</p>
+
+<h2>Gated Graph Neural Networks</h2>
+<p>Incorporate <strong>GRU-style gating</strong> into message passing. Instead of a simple weighted sum, a gated update cell learns what to keep and what to forget, allowing deeper architectures without over-smoothing. Particularly useful for tasks that need long-range dependencies (program graphs, logical reasoning on graphs).</p>
+
+<h2>The Over-Smoothing Problem</h2>
+<p>Stack more than 2–4 layers in GCN and all node embeddings converge to the same vector — proportional to the graph's principal eigenvector. Why? Repeated averaging (spectral convolution is low-pass filtering) makes neighborhood representations indistinguishable. This is the <strong>Laplacian smoothing</strong> effect, and it fundamentally limits GNN depth.</p>
+<p>Solutions: (1) Skip/residual connections (GCNII uses initial residual + identity mapping). (2) DropEdge — randomly drop edges during training to slow down smoothing. (3) PairNorm — normalize after each layer to keep total embedding variance high. (4) GraphNorm. In practice, most production GNNs use 2–4 layers.</p>
+
+<h2>When to Use Each Variant</h2>
+<table style="width:100%; border-collapse: collapse; margin:1rem 0;">
+  <tr style="background:var(--accent); color:white;"><th style="padding:0.4rem; text-align:left;">Scenario</th><th style="padding:0.4rem; text-align:left;">Best GNN</th></tr>
+  <tr><td>Small graph, full graph known, no new nodes expected</td><td>GCN (simplest)</td></tr>
+  <tr><td>Large graphs, inductive, sampled neighbors</td><td>GraphSAGE</td></tr>
+  <tr><td>Heterogeneous neighbor importance, interpretability needed</td><td>GAT / GATv2</td></tr>
+  <tr><td>Graph classification, maximum expressiveness needed</td><td>GIN (sum aggregation + MLP)</td></tr>
+</table>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why is sum aggregation more powerful than mean or max in GNNs?"<br>
+<strong>A:</strong> Sum is injective — it uniquely represents the multiset of neighbor features. Mean loses multiplicity (cannot distinguish 3 neighbors of value 2 from 1 neighbor of value 6). Max only captures the maximum feature per dimension, ignoring distribution and counts. The WL isomorphism test requires injectivity, so sum-aggregating GNNs (GIN) can distinguish any graphs the WL test can distinguish. Mean and max GNNs provably fail on certain graph pairs.</p>
+<p><strong>Q:</strong> "When would you use GAT over GraphSAGE?"<br>
+<strong>A:</strong> When neighbor importance varies significantly — e.g., in a protein interaction network, some interactions are functional while others are incidental. Attention learns to down-weight noisy or irrelevant edges. GAT also gives interpretable attention scores you can inspect. Use GraphSAGE when neighbor sampling is the priority (very large graphs where computing attention over all neighbors is too expensive) or when all neighbors are roughly equally informative.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What is the root cause of over-smoothing in deep GCNs?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="gradient" onclick="checkGNN2('gradient')"> Vanishing gradients due to deep stacked layers</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="smoothing" onclick="checkGNN2('smoothing')"> Repeated neighborhood averaging acts as a low-pass filter — node embeddings converge to a shared value after multiple rounds of Laplacian smoothing</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="overfit" onclick="checkGNN2('overfit')"> Overfitting to training nodes due to too many parameters</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="memory" onclick="checkGNN2('memory')"> Memory overflow from storing feature maps for every layer</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/1710.10903">GAT Paper (Veličković et al., 2018)</a></li>
+  <li><a href="https://arxiv.org/abs/1810.00826">GIN Paper — How Powerful Are GNNs? (Xu et al., 2019)</a></li>
+  <li><a href="https://arxiv.org/abs/1706.02216">GraphSAGE Paper (Hamilton et al., 2017)</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="03-gnn-applications.html">GNN Applications</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="01-gnn-fundamentals.html">Previous: GNN Fundamentals</a></p>
+</div>
+
+<script>
+function checkGNN2(v) {
+  const fb = document.getElementById('q1-fb');
+  if (v === 'smoothing') { fb.className = 'quiz-feedback correct'; fb.textContent = 'Correct! Each GCN layer applies a low-pass graph filter. After stacking 3–4 layers, all node embeddings are dominated by the graph\'s principal eigenvector, making them indistinguishable.'; }
+  else { fb.className = 'quiz-feedback wrong'; fb.textContent = 'Not quite. Over-smoothing is a structural issue: repeated aggregation averages neighbor features, and after enough rounds, every node converges to the same representation. It\'s not about gradients or overfitting — it\'s about the smoothing property of graph convolution itself.'; }
+}
+</script>
+</body>
+</html>

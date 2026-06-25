@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>LLMs 9: GPT Variants Deep Dive</title><link rel="stylesheet" href="../../assets/lesson.css">
+<style>.quiz-option{display:block;margin:0.3rem 0;padding:0.5rem;background:var(--code-bg);border-radius:4px;cursor:pointer;border:2px solid transparent;}.quiz-option:hover{border-color:var(--accent);}.quiz-option input{margin-right:0.5rem;}.quiz-feedback{margin:0.5rem 0;padding:0.5rem;border-radius:4px;display:none;}.quiz-feedback.correct{background:#d1fae5;color:var(--green);display:block;}.quiz-feedback.wrong{background:#fee2e2;color:var(--red);display:block;}.formula-box{font-family:'IBM Plex Mono',monospace;background:var(--code-bg);padding:0.8rem 1rem;border-radius:6px;margin:1rem 0;text-align:center;font-size:0.95rem;}</style>
+</head>
+<body>
+<h1>GPT Variants: From GPT-1 to GPT-4</h1>
+<p><strong>LLMs 9</strong> — How the GPT family evolved from a 117M-parameter curiosity to the models that reshaped the world, while the core architecture stayed nearly identical.</p>
+<div class="note"><strong>Why this matters:</strong> The GPT lineage is the best case study of "scale + data quality beats architectural innovation." Understanding each generation reveals why.</div>
+
+<h2>GPT-1 (2018): The Recipe</h2>
+<p>117M parameters. The key contribution was the training recipe: <strong>unsupervised pre-training</strong> on a large text corpus (BooksCorpus) followed by <strong>supervised fine-tuning</strong> on task-specific datasets. This two-stage approach — pre-train on raw text, fine-tune on labeled data — became the standard for everything that followed.</p>
+
+<h2>GPT-2 (2019): Zero-Shot Transfer</h2>
+<p>1.5B parameters. The "too dangerous to release" model. Key insight: if you make the model big enough and train it on enough diverse web text, it can perform tasks <strong>zero-shot</strong> — just by reading the task description in the prompt, with no fine-tuning at all. This was the first demonstration that language modeling alone, at sufficient scale, implicitly learns multiple tasks.</p>
+
+<h2>GPT-3 (2020): In-Context Learning</h2>
+<p>175B parameters. The landmark: <strong>in-context learning</strong> emerged purely from scale. No gradient updates needed — just a few examples in the prompt. The model could translate, do arithmetic, write code, and answer questions by pattern-matching from provided examples. This was the proof that scale alone creates qualitatively new behaviors.</p>
+
+<div class="formula-box">
+GPT-1 (117M): pre-train + fine-tune → one model per task<br>
+GPT-2 (1.5B): pre-train → prompt with task description (zero-shot)<br>
+GPT-3 (175B): pre-train → prompt with few examples (in-context learning)<br>
+GPT-4: pre-train (MoE) → multimodal input → text output
+</div>
+
+<h2>GPT-4: Multimodal &amp; MoE</h2>
+<p>While details are undisclosed, GPT-4 is widely believed to use a Mixture of Experts architecture, accept multimodal input (images + text), and output text. The transition from "text in, text out" to "anything in, text out" marks the next phase: models that ground language in visual reality. The architecture barely changed — it's still a decoder-only autoregressive transformer.</p>
+
+<h2>Scaling Laws: The Power Law of Performance</h2>
+<p>Kaplan et al. (2020) established that language model loss follows a predictable power law: L(C) ∝ C^(-α), where C is compute and α ≈ 0.05-0.1. Each doubling of compute reduces loss by a predictable amount. The critical finding: larger models are more sample-efficient — a 10x larger model requires only ~5x more data to reach the same loss. This means scale isn't just about capability ceilings; it's about <em>efficiency</em>. The Chinchilla paper later refined this, showing many models were overtrained relative to their size.</p>
+
+<h2>Why the Architecture Barely Changed</h2>
+<p>The decoder-only autoregressive LM objective is remarkably robust. Power laws (Kaplan et al., 2020) showed that loss scales predictably with compute, data, and parameters. The recipe: more data, more parameters, more compute → better performance. Architecture tweaks (sparse attention, different activations) give marginal gains; scaling gives order-of-magnitude gains.</p>
+
+<h2>GPT-3.5 and InstructGPT: The Missing Links</h2>
+<p>Between GPT-3 and GPT-4, InstructGPT (2022) was the breakthrough that made LLMs usable. GPT-3 was a powerful text predictor but a terrible assistant — it would complete prompts rather than answer questions. InstructGPT applied RLHF to align GPT-3 with instruction-following behavior, creating the model that powered the first ChatGPT. GPT-3.5 was a series of iterative improvements: better instruction data, code training (Codex), and chat-specific fine-tuning. These intermediate steps proved that alignment, not just scale, was the missing ingredient for a useful product.</p>
+
+<h2>The Training Data Revolution</h2>
+<p>GPT-1 was trained on BooksCorpus (5 GB). GPT-2 used WebText (40 GB of high-quality Reddit-linked pages). GPT-3 trained on CommonCrawl filtered to 570 GB. Each generation expanded data by roughly an order of magnitude. But the real innovation wasn't just volume — it was <strong>data curation</strong>. GPT-3's data pipeline: download raw CommonCrawl → filter using a classifier trained to distinguish high-quality pages (like Wikipedia) from low-quality ones → fuzzy dedup → train. This filtering step was critical — raw CommonCrawl is mostly garbage, and training on unfiltered data produces terrible models regardless of scale. The lesson: data quality unlocks scale. Raw volume without curation is just noise.</p>
+
+<h2>Codex and the Code Training Revolution</h2>
+<p>OpenAI's Codex (2021) was a GPT-3 fine-tuned on 159 GB of Python code from GitHub. The key discovery: training on code dramatically improved reasoning capabilities, even on non-code tasks. This was unexpected — why would learning to generate Python improve logical reasoning? The hypothesis: code is structured, precise, and requires compositional reasoning. Training on code teaches the model to think in structured, verifiable steps — exactly the skill needed for chain-of-thought reasoning. This insight led to the "code training for all LLMs" approach: GPT-4, Claude, Gemini, and Llama all include significant code data in their training mixtures (typically 15-30%), not for code generation capability but for the reasoning it imparts.</p>
+
+<h2>System Prompts and the Instruction Hierarchy</h2>
+<p>GPT-4 introduced the concept of an <strong>instruction hierarchy</strong>: system prompts (from the developer) have higher priority than user prompts (from the end user), which have higher priority than data in context (from documents the model reads). This prevents users from overriding system-level safety instructions via prompt injection. The model is trained to distinguish: "The developer said to do X, the user said to do Y, and the document says Z — follow the developer's instructions because they have the highest authority." This hierarchy is not a natural consequence of pretraining — it's a learned behavior from careful instruction-tuning data that includes conflict scenarios where the model must choose which instruction to follow. The instruction hierarchy is one of the unsung architectural innovations of GPT-4, as important as the MoE structure for real-world safety and reliability.</p>
+
+<h2>Temperature, Sampling, and Why It Matters</h2>
+<p>A practical detail that separates GPT-3 (raw) from ChatGPT (polished): sampling parameters. GPT-3 used nucleus sampling (top-p = 0.9) with modest temperature. ChatGPT uses lower temperature (0.7) for more focused, consistent outputs. These aren't just implementation details — they profoundly affect perceived capability. Lower temperature makes outputs more coherent and less creative, which is exactly what you want from an assistant. Higher temperature produces more diverse, surprising outputs — better for brainstorming but worse for factual accuracy. The model architecture didn't change between GPT-3 and ChatGPT; the instruction tuning and sampling strategy did. When evaluating any model, always ask about the sampling parameters — a model at temperature 0.0 can appear dramatically more capable than the same model at temperature 1.0, simply because wrong answers aren't getting unlucky sample draws.</p>
+
+<h2>Post-Training: The Hidden Revolution</h2>
+<p>GPT-3 was a raw pretrained model — give it a prompt and it completes it. GPT-4's magic isn't just in the pretraining; it's in the post-training pipeline that turned a text predictor into a useful assistant. This pipeline includes: supervised fine-tuning on high-quality instruction-following data, RLHF to align with human preferences, red-teaming to identify failure modes, and iterative refinement based on user feedback. No single step in this pipeline is revolutionary; the revolution is the <strong>systematic engineering of post-training</strong> as a first-class component of model development. GPT-4's post-training likely cost more than GPT-3's pre-training — a complete inversion of the old paradigm where pre-training was 99% of the work. The lesson for practitioners: building a great model is 50% pre-training, 50% post-training. Skimping on either produces a model that's either dumb (bad pre-training) or unusable (bad post-training).</p>
+
+<h2>Interview Corner</h2>
+<p><strong>Q:</strong> "Why is decoder-only the dominant architecture for LLMs, not encoder-decoder?"<br>
+<strong>A:</strong> Decoder-only models unify all tasks into a single autoregressive format — everything is next-token prediction. Encoder-decoder requires separate encoding and decoding steps, which complicates the training objective and prompt format. At scale, the simplicity of decoder-only wins: one objective, one architecture, one training pipeline.</p>
+<p><strong>Q:</strong> "What did GPT-3 prove that GPT-2 didn't?"<br>
+<strong>A:</strong> GPT-2 showed that zero-shot transfer is possible at scale. GPT-3 showed that <em>in-context learning</em> — adapting to new tasks from just a few examples in the prompt with no weight updates — emerges at sufficient scale. This was qualitatively new: the model doesn't just predict text, it can <em>follow patterns</em> provided in context.</p>
+
+<h2>Quiz</h2>
+<form class="quiz" onsubmit="return false;">
+  <div class="quiz-question">What was the key new capability that emerged in GPT-3 that GPT-2 did not demonstrate?</div>
+  <div class="quiz-feedback" id="q1-fb"></div>
+  <label class="quiz-option"><input type="radio" name="q1" value="text" onclick="checkGPT('text')"> Better text generation quality</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="icl" onclick="checkGPT('icl')"> In-context learning — the ability to perform new tasks from just a few examples in the prompt with no fine-tuning</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="code" onclick="checkGPT('code')"> Code generation</label>
+  <label class="quiz-option"><input type="radio" name="q1" value="multimodal" onclick="checkGPT('multimodal')"> Multimodal input processing</label>
+</form>
+
+<h2>Further Reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2005.14165">GPT-3 Paper — "Language Models are Few-Shot Learners"</a></li>
+  <li><a href="https://arxiv.org/abs/2001.08361">Scaling Laws for Neural Language Models (Kaplan et al.)</a></li>
+  <li><a href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf">GPT-2 Paper</a></li>
+</ul>
+
+<div class="footer">
+  <p>Next: <a href="10-advanced-prompting.html">Advanced Prompting Techniques</a></p>
+  <p><a href="../../reference/glossary.html">Glossary</a> · <a href="08-bert-encoder-models.html">Previous: BERT &amp; Encoder Models</a></p>
+</div>
+<script>
+function checkGPT(v){const fb=document.getElementById('q1-fb');if(v==='icl'){fb.className='quiz-feedback correct';fb.textContent='Correct! GPT-3 demonstrated that in-context learning — performing new tasks from just a handful of examples in the prompt, with zero gradient updates — emerges purely from scale. GPT-2 showed zero-shot transfer (task description only), but in-context few-shot learning was GPT-3\'s breakthrough.';}else{fb.className='quiz-feedback wrong';fb.textContent='Not quite. GPT-3\'s defining new capability was in-context learning: adapting to new tasks from few examples in the prompt, with no fine-tuning. This was emergent from scale — smaller models including GPT-2 couldn\'t do it reliably.';}
+}
+</script>
+</body></html>
