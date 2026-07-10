@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Autoscaling</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Autoscaling</h1>
+<p>Automatically adjusting infrastructure capacity based on real-time demand to maintain performance while minimizing cost.</p>
+
+<div class="section">
+<h2>Horizontal Pod Autoscaler (HPA)</h2>
+<p>Scales the number of Pod replicas based on observed metrics. The most common autoscaling method in Kubernetes.</p>
+
+<p><strong>Algorithm:</strong></p>
+<pre><code>desiredReplicas = ceil(currentReplicas × (currentMetricValue / desiredMetricValue))</code></pre>
+
+<p><strong>HPA YAML Example (CPU + custom metrics):</strong></p>
+<pre><code>apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: web-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: web
+  minReplicas: 2
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Pods
+      pods:
+        metric:
+          name: requests_per_second
+        target:
+          type: AverageValue
+          averageValue: "1000"</code></pre>
+</div>
+
+<div class="section">
+<h2>Vertical Pod Autoscaler (VPA)</h2>
+<p>Adjusts Pod resource requests/limits (CPU/memory) without changing replica count.</p>
+<table>
+<tr><th>Mode</th><th>Behavior</th></tr>
+<tr><td><code>auto</code></td><td>Update resource requests + restart Pod</td></tr>
+<tr><td><code>initial</code></td><td>Only set on first deployment</td></tr>
+<tr><td><code>off</code></td><td>Dry run — recommend changes without applying</td></tr>
+</table>
+<p>VPA is useful for stateful workloads that can't be replicated (e.g., databases), but requires Pod restart to apply changes.</p>
+</div>
+
+<div class="section">
+<h2>Cluster Autoscaler</h2>
+<p>Adds or removes worker nodes based on pending Pods. Integrates with cloud provider auto-scaling groups (AWS ASG, GCP MIG, Azure VMSS). If a Pod can't be scheduled due to insufficient node capacity, Cluster Autoscaler provisions a new node.</p>
+</div>
+
+<div class="section">
+<h2>How They Work Together</h2>
+<ol>
+<li><strong>HPA</strong> scales Pods based on load metrics</li>
+<li>New Pods may not fit on existing nodes (becomes <strong>pending</strong>)</li>
+<li><strong>Cluster Autoscaler</strong> detects pending Pods and provisions new nodes</li>
+<li>Nodes join the cluster, pending Pods are scheduled</li>
+<li>When load drops, HPA scales down Pods, CA removes empty nodes</li>
+</ol>
+</div>
+
+<div class="section">
+<h2>Thrashing Prevention</h2>
+<p>Cooldown periods prevent rapid scaling up/down (default: 3-5 min after scale-down, no wait for scale-up). HPA also has a stabilization window that looks at historical metrics to smooth decisions.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="horizontal-scaling.html">Horizontal Scaling</a> — design principles</li>
+<li><a href="kubernetes.html">Kubernetes</a> — platform</li>
+</ul>
+</div>
+</body>
+</html>

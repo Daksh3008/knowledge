@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Caching Strategies</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Caching Strategies</h1>
+<p>Caching is a foundational technique for improving system performance by storing copies of frequently accessed data in a fast, low-latency storage layer. Choosing the right strategy determines how fresh your data is and how efficiently your system handles load.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Caching sits between an application and its primary data store (database, API, filesystem). It trades a small amount of staleness risk for massive latency and throughput improvements. The core idea: check a fast store first; if the data isn't there (a <em>cache miss</em>), fetch from the source, populate the cache, and return. If it is there (a <em>cache hit</em>), return immediately — no I/O to the backing store.</p>
+<p>Each strategy below balances three concerns: <strong>read performance</strong>, <strong>write performance</strong>, and <strong>consistency</strong>.</p>
+</div>
+
+<div class="section">
+<h2>Key Strategies</h2>
+
+<h3>1. Cache-Aside (Lazy Loading)</h3>
+<p>The application is responsible for both reading from and writing to the cache. On a read request, the app checks the cache first. On a miss, it loads data from the database, stores it in the cache, then returns it. On writes, the app typically updates the database and invalidates the cache entry (or updates it).</p>
+<pre><code>function getUser(id):
+    data = cache.get("user:" + id)
+    if data is None:
+        data = db.loadUser(id)
+        cache.set("user:" + id, data, ttl=3600)
+    return data
+
+function updateUser(id, newData):
+    db.updateUser(id, newData)
+    cache.del("user:" + id)  # invalidate, don't update
+</code></pre>
+<p><strong>Pros:</strong> Simple, flexible, cache only contains data users actually request. The app controls TTL and eviction policy. <strong>Cons:</strong> Three round-trips on a cache miss (check, load, populate). Cache miss can cascade under high load (thundering herd).</p>
+
+<h3>2. Read-Through</h3>
+<p>The cache layer itself handles database loading. The app talks only to the cache. When the cache misses, the caching provider (e.g., Redis, Memcached with a plugin, or a library like EHCache) automatically loads from the database and populates the cache. The app never directly calls the DB.</p>
+<pre><code># app only talks to cache
+data = cache.get("user:" + id)
+# cache internally: miss → db.loadUser(id) → store → return
+</code></pre>
+<p><strong>Pros:</strong> Cleaner separation of concerns. The cache library can implement strategies like "read ahead" or "refresh ahead" internally. <strong>Cons:</strong> Less control over loading logic. Cache layer complexity increases. Thundering herd still possible unless the cache supports "lock on miss" (only one request loads the data, others wait).</p>
+
+<h3>3. Write-Through</h3>
+<p>Every write goes to both the cache and the database synchronously. The application writes data to the cache, and the cache immediately writes it to the database. This keeps the cache always consistent with the database — no stale data.</p>
+<pre><code>function writeThrough(data):
+    db.write(data)           # synchronous DB write
+    cache.set(data.key, data)  # synchronous cache update
+</code></pre>
+<p><strong>Pros:</strong> Cache is always fresh. No stale reads. Simple consistency model. <strong>Cons:</strong> Higher write latency (must wait for both cache and DB). No write optimization batching. Write amplification: every write hits two systems.</p>
+
+<h3>4. Write-Behind (Write-Back)</h3>
+<p>Writes go to the cache immediately, then are asynchronously batched and written to the database. The app returns to the client as soon as the cache confirms the write. A background process drains buffered writes to the DB.</p>
+<pre><code>function writeBehind(data):
+    cache.set(data.key, data)
+    buffer.add(data)           # queued for batch DB write
+    return "OK"                # fast response to client
+
+# background worker:
+while True:
+    batch = buffer.drain()
+    db.batchWrite(batch)
+</code></pre>
+<p><strong>Pros:</strong> Extremely low write latency. Can batch DB writes (reduces I/O). Handles write spikes gracefully. <strong>Cons:</strong> Data loss risk if cache fails before DB write. More complex (need durable buffer, monitoring, retries). Eventual consistency only.</p>
+
+<h3>5. Refresh-Ahead</h3>
+<p>The cache proactively refreshes expiring entries before they go stale. If a cached entry is accessed and is within a configurable "refresh window" before its TTL expires, the cache asynchronously reloads the data from the source. Future reads get fresh data without waiting for a cache miss.</p>
+<pre><code># pseudo: Redis with read-through plugin configured
+cache.set("hot_item:42", data, ttl=300, refresh_window=60)
+# when accessed at ttl=250 (within 60s window), cache schedules async reload
+</code></pre>
+<p><strong>Pros:</strong> Eliminates cache misses for hot keys. Consistent low latency even for frequently-changing data. <strong>Cons:</strong> Can waste resources refreshing data that's rarely read. Requires a smart cache provider (not all support it).</p>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+<li><strong>Set appropriate TTLs.</strong> Too short defeats caching. Too long risks serving stale data. Base on your data's tolerance for staleness.</li>
+<li><strong>Avoid "cache every read" syndrome.</strong> Only cache data that's expensive to compute and frequently accessed.</li>
+<li><strong>Use lazy + write-invalidate as your default.</strong> It's the most straightforward pattern. Add read-through or write-behind only when profiling shows a need.</li>
+<li><strong>Monitor hit ratio.</strong> A drop in cache hit ratio signals a configuration problem or a change in access patterns.</li>
+<li><strong>Handle thundering herds.</strong> Use "lock on miss" (mutex around cache population) or refresh-ahead for hot keys.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<table>
+<tr><th>Strategy</th><th>Read Latency</th><th>Write Latency</th><th>Consistency</th><th>Complexity</th></tr>
+<tr><td>Cache-Aside</td><td>Low (hit), Medium (miss)</td><td>Low (invalidate)</td><td>Eventually consistent</td><td>Low</td></tr>
+<tr><td>Read-Through</td><td>Low (hit), Medium (miss)</td><td>—</td><td>Eventually consistent</td><td>Medium</td></tr>
+<tr><td>Write-Through</td><td>Low</td><td>High</td><td>Strong</td><td>Medium</td></tr>
+<tr><td>Write-Behind</td><td>Low</td><td>Very Low</td><td>Eventual</td><td>High</td></tr>
+<tr><td>Refresh-Ahead</td><td>Very Low</td><td>—</td><td>Eventual</td><td>High</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="cache-invalidation.html">Cache Invalidation</a></li>
+<li><a href="cdn.html">CDN</a></li>
+<li><a href="edge-caching.html">Edge Caching</a></li>
+</ul>
+</div>
+
+</body>
+</html>

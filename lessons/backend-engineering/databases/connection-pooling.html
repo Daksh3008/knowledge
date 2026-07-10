@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Connection Pooling</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Connection Pooling</h1>
+<p>Connection pooling is the practice of maintaining a cache of database connections that can be reused across requests, avoiding the overhead of establishing a new connection (TCP handshake, TLS negotiation, authentication, session setup) for every operation.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Opening a database connection is expensive — on a local network, it can take 10-50 ms; across regions, 100-500 ms. For a web application serving thousands of requests per second, opening a new connection per request would waste most of the time and overwhelm the database with connection overhead. A connection pool keeps a set of pre-established connections ready. When the application needs to query the database, it borrows a connection from the pool, uses it, and returns it. The connection is never actually closed — it stays alive for the next request.</p>
+</div>
+
+<div class="section">
+<h2>Pool Parameters</h2>
+
+<table>
+  <tr><th>Parameter</th><th>Description</th><th>Typical Value</th></tr>
+  <tr><td>min_size</td><td>Minimum number of connections kept open</td><td>2-10</td></tr>
+  <tr><td>max_size</td><td>Maximum connections the pool can open</td><td>10-100</td></tr>
+  <tr><td>connection_timeout</td><td>How long a request waits for a connection</td><td>5-30 seconds</td></tr>
+  <tr><td>idle_timeout</td><td>How long an idle connection stays open</td><td>10-60 minutes</td></tr>
+  <tr><td>max_lifetime</td><td>Maximum age of a connection before recycling</td><td>30-60 minutes</td></tr>
+</table>
+
+<pre>
+# Python (SQLAlchemy) pool config example:
+engine = create_engine(
+    "postgresql://user:pass@host/db",
+    pool_size=20,           # max_size
+    max_overflow=10,        # additional connections if pool exhausted
+    pool_timeout=30,        # seconds to wait for a connection
+    pool_recycle=1800,      # recycle connections after 30 min
+    pool_pre_ping=True,     # test connection before using
+)
+</pre>
+</div>
+
+<div class="section">
+<h2>Pool Sizing Formula</h2>
+<p>Freddie's formula: <code>pool_size = (core_count * 2) + disk_count</code>. This is a starting point, not a rule. The real bottleneck is rarely the pool size — it's the database's ability to process concurrent queries.</p>
+<ul>
+  <li><strong>Too many connections</strong> → increased context switching, memory pressure, lock contention. PostgreSQL spawns one OS process per connection; each unused connection still uses ~10 MB of shared memory.</li>
+  <li><strong>Too few connections</strong> → requests queue up waiting for a connection. Response time increases even though the database is idle.</li>
+  <li><strong>Rule of thumb:</strong> start with <code>max_connections = 2 * CPU_cores</code> and monitor. Increase if CPUs are underutilized and requests are queueing. Decrease if CPU is saturated and queries are slow.</li>
+</ul>
+
+<pre>
+# PostgreSQL: check current connection count
+SELECT count(*) FROM pg_stat_activity WHERE state = 'active';
+-- Check max_connections setting:
+SHOW max_connections;
+</pre>
+</div>
+
+<div class="section">
+<h2>Connection Poolers</h2>
+
+<h3>PgBouncer (PostgreSQL)</h3>
+<p>A lightweight, dedicated connection pooler that sits between the application and PostgreSQL. It supports three modes:</p>
+<ul>
+  <li><strong>Session pooling:</strong> connection is assigned to a client for the entire session. Works with all PostgreSQL features but uses more connections.</li>
+  <li><strong>Transaction pooling:</strong> connection is assigned per transaction then returned to the pool. Dramatically reduces connections needed — 1000 app connections can share 20 DB connections. Caveat: no <code>SET</code> statements, <code>LISTEN</code>/<code>NOTIFY</code>, prepared statements across transactions.</li>
+  <li><strong>Statement pooling:</strong> connection returned after each statement. Most restrictive but most efficient.</li>
+</ul>
+
+<pre>
+# pgbouncer.ini
+[databases]
+mydb = host=127.0.0.1 port=5432 dbname=mydb
+
+[pgbouncer]
+listen_addr = 0.0.0.0
+listen_port = 6432
+pool_mode = transaction
+default_pool_size = 25
+max_client_conn = 200
+</pre>
+
+<h3>HikariCP (Java)</h3>
+<p>The fastest Java connection pool, used by Spring Boot by default.</p>
+<pre>
+// application.properties
+spring.datasource.hikari.maximum-pool-size=20
+spring.datasource.hikari.minimum-idle=5
+spring.datasource.hikari.idle-timeout=300000
+spring.datasource.hikari.max-lifetime=1800000
+spring.datasource.hikari.connection-timeout=10000
+</pre>
+
+<h3>Prisma Pool (Node)</h3>
+<pre>
+// Prisma connection pool config
+const prisma = new PrismaClient({
+  datasources: {
+    db: {
+      url: "postgresql://user:pass@host:5432/db?connection_limit=20"
+    }
+  },
+  // Prisma manages its own pool internally
+});
+</pre>
+</div>
+
+<div class="section">
+<h2>Transaction Pooling Deep Dive</h2>
+<p>Transaction pooling is the most impactful optimization for web applications. Consider an app with 200 concurrent requests, each using a connection for 50 ms per transaction. With session pooling, you need 200 DB connections (or requests queue). With transaction pooling, those 200 requests share, say, 25 DB connections, because at any given moment only ~25 are actively executing a transaction. The rest are doing application work (processing templates, calling APIs) and don't need a DB connection.</p>
+<pre>
+-- With transaction pooling, avoid session-level features:
+SET session AUTHORIZATION 'user';  -- BAD: persists across transactions
+LISTEN channel;                    -- BAD: listens persist across connections
+PREPARE stmt AS SELECT 1;         -- BAD: prepared statements are per-connection
+</pre>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+  <li><strong>Always use a pool in production</strong> — never open/close connections per request.</li>
+  <li><strong>Set max_lifetime</strong> — recycle connections before network equipment (firewalls, load balancers) close idle TCP connections.</li>
+  <li><strong>Use pool_pre_ping</strong> or equivalent — check that the connection is alive before handing it out. Prevents serving stale connections after a database restart.</li>
+  <li><strong>Monitor pool usage</strong> — track pool wait times, active vs idle connections, and connection age. Alert when wait times exceed a threshold.</li>
+  <li><strong>Size conservatively</strong> — too many connections hurt more than too few. Start low and increase based on metrics.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+  <li><a href="read-replicas.html">Read Replicas</a></li>
+  <li><a href="query-optimization.html">Query Optimization</a></li>
+</ul>
+</div>
+</body>
+</html>

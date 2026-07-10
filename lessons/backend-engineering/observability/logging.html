@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Logging</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Logging</h1>
+<p>Logging records discrete events from a running system. Done right, logs are the richest source of debugging data. Done wrong, they're noise and a compliance risk.</p>
+
+<div class="section">
+<h2>Structured vs Unstructured Logging</h2>
+<p><strong>Structured logging</strong> (JSON format) is the standard. Every log entry has a consistent set of fields: timestamp, level, service, message, and any context. Parsable by machines, queryable, searchable.</p>
+<pre><code>// Good — structured JSON
+{"timestamp":"2024-06-01T12:00:00Z","level":"INFO",
+ "service":"auth","trace_id":"abc123",
+ "message":"User logged in","user_id":"u42"}
+
+// Bad — unstructured plain text
+2024-06-01 12:00:00 User u42 logged in</code></pre>
+<p>Unstructured text is human-readable but nearly useless at scale — you cannot reliably parse, filter, or aggregate it.</p>
+</div>
+
+<div class="section">
+<h2>Log Levels</h2>
+<table>
+<tr><th>Level</th><th>When to use</th></tr>
+<tr><td>DEBUG</td><td>Development only — verbose details for local debugging. Disabled in production.</td></tr>
+<tr><td>INFO</td><td>Normal operations — request start/complete, user signup, cron job success.</td></tr>
+<tr><td>WARN</td><td>Unexpected but handled — retry attempted, degraded mode, deprecated endpoint called.</td></tr>
+<tr><td>ERROR</td><td>Failure requiring attention — database connection lost, payment failure, unhandled exception.</td></tr>
+<tr><td>FATAL</td><td>The process will crash/terminate — unrecoverable state, must restart.</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Correlation IDs</h2>
+<p>A unique request ID (trace ID) is generated at the entry point (API gateway, ingress) and propagated across all downstream services via headers. Every log entry includes this ID, enabling you to reconstruct the full journey of a single request:</p>
+<pre><code>// Propagate trace ID in HTTP headers
+X-Trace-ID: abc123
+
+// Every service logs it
+{"trace_id":"abc123","service":"auth","message":"Token validated"}
+{"trace_id":"abc123","service":"payments","message":"Charge succeeded"}</code></pre>
+<p>Without correlation IDs, you have disconnected log entries across services and cannot trace a single request's path.</p>
+</div>
+
+<div class="section">
+<h2>Centralized Logging</h2>
+<p>Logs must be shipped off the local machine to a central store:</p>
+<ol>
+<li><strong>Ship:</strong> Agent collects logs (Fluentd, Logstash, vector, OpenTelemetry Collector). Lightweight, resilient to collection failures.</li>
+<li><strong>Store:</strong> Searchable database (Elasticsearch, Loki). Loki is optimised for logs — indexes labels, not the full text, making it cheaper at scale.</li>
+<li><strong>Visualize:</strong> Query and dashboard (Kibana, Grafana). Search by trace ID, level, service, time range.</li>
+</ol>
+</div>
+
+<div class="section">
+<h2>What NOT to Log</h2>
+<ul>
+<li><strong>PII:</strong> Passwords, SSN, credit card numbers, email addresses (hash them if needed for debugging).</li>
+<li><strong>Secrets:</strong> API keys, database passwords, auth tokens, private keys.</li>
+<li><strong>Large payloads:</strong> 10MB request bodies, binary files, Base64-encoded images. Log a reference (S3 key, file path) instead.</li>
+<li><strong>Stack traces on known errors:</strong> Log the error message and correlation ID, not the full stack trace for expected errors (invalid input, rate limiting).</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="observability.html">Observability</a></li>
+<li><a href="metrics.html">Metrics</a></li>
+<li><a href="distributed-tracing.html">Distributed Tracing</a></li>
+</ul>
+</div>
+</body>
+</html>

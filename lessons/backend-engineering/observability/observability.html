@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Observability</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Observability</h1>
+<p>Observability is the ability to understand a system's internal state from its external outputs — without shipping new code. It answers "what went wrong?" and "why is it slow?" in production.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Observability originated from control theory: a system is observable if you can infer its internal state from its outputs. Applied to software, it means your system exposes enough data (logs, metrics, traces) to debug any behaviour without re-deploying or adding instrumentation after the fact.</p>
+<p><strong>Monitoring vs Observability:</strong> Monitoring answers known-unknowns — you define what to watch (CPU, error rate) and alert when thresholds are breached. Observability answers unknown-unknowns — you explore production data to debug problems you didn't anticipate. Monitoring tells you something is wrong; observability tells you why.</p>
+<table>
+<tr><th></th><th>Monitoring</th><th>Observability</th></tr>
+<tr><td>Questions answered</td><td>Known: "Is the service up?"</td><td>Unknown: "Why is one region 2x slower?"</td></tr>
+<tr><td>Approach</td><td>Dashboards + alerts</td><td>Ad-hoc exploration + correlation</td></tr>
+<tr><td>Data</td><td>Aggregated metrics</td><td>High-cardinality, structured events</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Three Pillars</h2>
+<p>Logs, metrics, and traces are the three pillars of observability. Each serves a distinct purpose and none alone is sufficient:</p>
+<ul>
+<li><strong>Logs</strong> — Discrete events with a timestamp and message. Structured logs (JSON) are parseable, queryable, and carry context like trace IDs. Use logs for detailed debugging of specific requests.</li>
+<li><strong>Metrics</strong> — Numeric aggregations at points in time. Counters, gauges, histograms. Use metrics for dashboards, alerting, and trend analysis over time.</li>
+<li><strong>Traces</strong> — End-to-end request context across services. A trace is a tree of spans. Use traces for latency analysis and dependency mapping in microservice architectures.</li>
+</ul>
+<p>Correlation is key: a trace ID in a log entry lets you jump from "this request errored" to "here's every hop and timing." A metric spike can be linked to a specific trace exemplar.</p>
+</div>
+
+<div class="section">
+<h2>History & Evolution</h2>
+<p><strong>First generation — Ping + uptime:</strong> ICMP ping checks and basic port monitoring. Told you if a machine was reachable, nothing about application health. Tools: Nagios, Zabbix.</p>
+<p><strong>Second generation — Metrics + dashboards:</strong> Collect numeric metrics (CPU, request rate, error rate), store in time-series DBs, visualise on dashboards, alert on thresholds. Tools: Graphite, StatsD, Prometheus, Grafana.</p>
+<p><strong>Third generation — Distributed tracing + structured logging + high-cardinality metrics:</strong> Modern microservice architectures demand end-to-end visibility. Tools: OpenTelemetry (standard), Datadog, Honeycomb, Grafana stack (Loki + Tempo + Mimir).</p>
+</div>
+
+<div class="section">
+<h2>Key Properties</h2>
+<ul>
+<li><strong>High dimensionality:</strong> Many label/tag combinations (user ID, region, deployment version, instance). Enables slicing and dicing data to find root causes.</li>
+<li><strong>Exploration:</strong> Ad-hoc querying without predefined dashboards. Ask "show me error rates for users in region X on version Y."</li>
+<li><strong>Correlation:</strong> Connect logs, metrics, and traces on the same request — the trace ID is the unifying key.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="monitoring.html">Monitoring</a></li>
+<li><a href="logging.html">Logging</a></li>
+<li><a href="metrics.html">Metrics</a></li>
+<li><a href="distributed-tracing.html">Distributed Tracing</a></li>
+<li><a href="alerting.html">Alerting</a></li>
+</ul>
+</div>
+</body>
+</html>

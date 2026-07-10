@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stream Processing</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+</style>
+</head>
+<body class="content">
+<h1>Stream Processing</h1>
+<p>Continuous processing of unbounded data streams. Unlike batch processing (process a fixed dataset), stream processes handle records as they arrive — analyzing, transforming, and aggregating in real time.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Stream processing treats data as an infinite, ever-flowing stream. Records arrive continuously and are processed with minimal latency (milliseconds to seconds). This contrasts with batch processing, where data is collected over a period and processed as a single job. Stream processing enables real-time insights and immediate reactions to events.</p>
+</div>
+
+<div class="section">
+<h2>Frameworks</h2>
+<p><strong>Kafka Streams:</strong> Embedded library within your application (not a separate cluster). Provides exactly-once semantics, stateful processing, and joins across streams. Best when your data is already in Kafka. <strong>Apache Flink:</strong> True streaming engine with event-time processing, state management, and exactly-once semantics. Lower latency than Spark Streaming. Supports complex event processing (CEP) patterns. <strong>Spark Streaming:</strong> Micro-batch approach — treats the stream as a series of small batch jobs (typically 100ms-10s intervals). Higher latency than Flink but benefits from Spark's ecosystem (MLlib, SQL). <strong>Apache Beam:</strong> Portable API that can run on multiple runners (Flink, Spark, Google Dataflow). Write once, run on any stream processor.</p>
+</div>
+
+<div class="section">
+<h2>Key Concepts</h2>
+<p><strong>Event time vs processing time:</strong> Event time is when the event actually happened (timestamp in the data). Processing time is when the system processes it. Late events arrive after their event time — watermarks handle this. <strong>Watermarks:</strong> A threshold that indicates "no more events with event time earlier than T are expected." Messages arriving after the watermark for their window are considered late and may be discarded or sent to a side output. <strong>State stores:</strong> Embedded state storage (often RocksDB) for windows, aggregations, and joins. Lets stream processors maintain state across events without an external database. <strong>Windowing:</strong> Grouping events by time for aggregation.</p>
+</div>
+
+<div class="section">
+<h2>Windowing Types</h2>
+<p><strong>Tumbling windows:</strong> Fixed-size, non-overlapping windows. Every N seconds, the window closes and an aggregation is emitted. Example: calculate total sales every 5 minutes. <strong>Sliding windows:</strong> Fixed-size, overlapping windows. Windows are created every M seconds and cover N seconds of data. Example: 10-minute sliding window updated every 1 minute. <strong>Session windows:</strong> Activity-based windows that end after a period of inactivity. Example: group user activity into sessions (session ends after 30 minutes of inactivity).</p>
+</div>
+
+<div class="section">
+<h2>Use Cases</h2>
+<p><strong>Real-time analytics:</strong> Dashboard metrics, user behavior tracking, conversion funnels. <strong>Anomaly detection:</strong> Flagging unusual patterns in server metrics, transaction amounts, or network traffic. <strong>Fraud detection:</strong> Examining transactions in context of recent history to detect fraud patterns. <strong>Metrics computation:</strong> Aggregating service-level metrics (request rates, error rates, latency percentiles) from individual request logs in real time.</p>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<p>Always handle late events — use a side output instead of dropping them silently. Test with out-of-order data, not just in-order data. Monitor consumer lag and state store sizes. Use idempotent sinks to handle duplicate outputs (exactly-once guarantees reduce but don't eliminate duplicates in all platforms). Start with simpler tumbling windows before moving to session windows, which require tuning.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="message-queues.html">Message Queues</a></li>
+<li><a href="event-driven-architecture.html">Event-Driven Architecture</a></li>
+<li><a href="pub-sub.html">Pub/Sub</a></li>
+<li><a href="../databases/cqrs.html">CQRS &amp; Event Sourcing</a></li>
+</ul>
+</div>
+</body>
+</html>

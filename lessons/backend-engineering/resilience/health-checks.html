@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Health Checks</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+</style>
+</head>
+<body class="content">
+<h1>Health Checks</h1>
+<p>Endpoints that report service status. Health checks allow orchestration systems (Kubernetes, load balancers, service meshes) to determine whether a service instance can handle traffic.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>A health check is a lightweight endpoint — typically <code>/health</code>, <code>/healthz</code>, or <code>/_health</code> — that returns HTTP 200 if the service can handle requests, or 5xx if it cannot. Health checks are polled by load balancers (to stop routing traffic to unhealthy instances) and orchestration platforms (to restart unhealthy containers).</p>
+</div>
+
+<div class="section">
+<h2>What to Check</h2>
+<p><strong>DB connectivity:</strong> Run a simple query like <code>SELECT 1</code>. If the database is unreachable, the service can't serve most requests. <strong>Downstream dependency liveness:</strong> Can the service reach Redis, the cache, or critical backing services? A simple connection check suffices. <strong>Disk space:</strong> If disk is full, the service can't write logs, write to local DB, or process files. Alert if below a threshold (e.g., 90%). <strong>Memory:</strong> If memory usage exceeds a threshold (e.g., 90% of heap), the service is likely thrashing. <strong>Critical file existence:</strong> Configuration files, SSL certificates, or mounted volumes that must exist.</p>
+</div>
+
+<div class="section">
+<h2>What NOT to Check</h2>
+<p><strong>Full dependency health:</strong> Don't cascade failures. If Redis is down but your service can still serve stale data or queue requests, don't mark yourself unhealthy. Health check failures should reflect the service's own ability to function, not report on every connected system. <strong>Business metrics:</strong> Error rates, latency percentiles, and throughput belong in monitoring dashboards, not health checks.</p>
+</div>
+
+<div class="section">
+<h2>Types</h2>
+<p><strong>Liveness:</strong> Is the process alive? A simple TCP port check or minimal endpoint like <code>/healthz</code>. Kills and restarts the container if it fails. <strong>Readiness:</strong> Can it serve traffic? Checks dependencies (DB, cache). If it fails, the pod is removed from Service endpoints. <strong>Startup:</strong> For slow-starting containers (Java apps, ML model loading). Delays liveness/readiness probes until the startup probe succeeds.</p>
+</div>
+
+<div class="section">
+<h2>Code Example</h2>
+<pre><code>from flask import Flask, jsonify
+import psycopg2
+import time
+
+app = Flask(__name__)
+start_time = time.time()
+
+def db_healthy() -> bool:
+    try:
+        conn = psycopg2.connect("dbname=app user=app")
+        cur = conn.cursor()
+        cur.execute("SELECT 1")
+        cur.close()
+        conn.close()
+        return True
+    except Exception:
+        return False
+
+@app.route("/health")
+def health():
+    checks = {
+        "db": "ok" if db_healthy() else "degraded",
+    }
+    status_code = 200 if checks["db"] == "ok" else 503
+    return jsonify({
+        "status": "healthy" if status_code == 200 else "unhealthy",
+        "checks": checks,
+        "uptime": int(time.time() - start_time)
+    }), status_code
+</code></pre>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<p>Keep health checks fast — they're probed every few seconds and a slow check cascades across all consumers. Return a JSON body with per-check status for debugging. Log all health check endpoint calls only when they return non-200 (otherwise logs flood). Use separate endpoints for liveness and readiness when running in Kubernetes.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="liveness-readiness-probes.html">Liveness &amp; Readiness Probes</a></li>
+<li><a href="../observability/monitoring.html">Monitoring</a></li>
+<li><a href="circuit-breakers.html">Circuit Breaker</a></li>
+</ul>
+</div>
+</body>
+</html>

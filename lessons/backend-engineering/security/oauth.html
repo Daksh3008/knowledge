@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OAuth 2.0 — Authorization Framework</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>OAuth 2.0 — Authorization Framework</h1>
+<p>OAuth 2.0 allows third-party applications to access user resources without sharing credentials.</p>
+
+<div class="section">
+<h2>Roles</h2>
+<table>
+<tr><th>Role</th><th>Description</th><th>Example</th></tr>
+<tr><td><strong>Resource Owner</strong></td><td>The user who owns the data</td><td>You</td></tr>
+<tr><td><strong>Client</strong></td><td>Application requesting access</td><td>Your app</td></tr>
+<tr><td><strong>Authorization Server</strong></td><td>Issues tokens after authentication</td><td>Google, Auth0, Keycloak</td></tr>
+<tr><td><strong>Resource Server</strong></td><td>API that serves protected resources</td><td>Google Drive API</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Authorization Code Flow</h2>
+<pre><code>User → App: "Login with Google"
+App → Google: Redirect to /authorize?client_id=...&redirect_uri=...
+Google → User: Please authenticate & consent
+User → Google: Approves
+Google → App: Authorization code (via redirect)
+App → Google: POST /token (code + client_secret)
+Google → App: { access_token, refresh_token, id_token }
+App → API: GET /data (Authorization: Bearer access_token)
+API → App: { protected data }</code></pre>
+<p>The authorization code is a one-time credential exchanged server-side for tokens. This prevents token exposure on the client.</p>
+</div>
+
+<div class="section">
+<h2>Grant Types</h2>
+<table>
+<tr><th>Grant Type</th><th>Use Case</th><th>Security</th></tr>
+<tr><td><strong>Authorization Code</strong></td><td>Server-side web apps</td><td>Best — code + secret exchange</td></tr>
+<tr><td><strong>PKCE</strong></td><td>Mobile apps, SPAs</td><td>Code challenge prevents interception</td></tr>
+<tr><td><strong>Client Credentials</strong></td><td>Machine-to-machine</td><td>No user involved, client secret only</td></tr>
+<tr><td><strong>Refresh Token</strong></td><td>Long-lived access without re-auth</td><td>Rotated on use, stored securely</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>OpenID Connect (OIDC)</h2>
+<p>Authentication layer on top of OAuth 2.0. Adds an <strong>ID Token</strong> (JWT) containing user identity claims (<code>sub</code>, <code>name</code>, <code>email</code>, <code>picture</code>). OAuth alone is for authorization (what can the app do), OIDC adds authentication (who is the user).</p>
+</div>
+
+<div class="section">
+<h2>Security Considerations</h2>
+<ul>
+<li>Always use HTTPS for all OAuth endpoints</li>
+<li>Validate <code>redirect_uri</code> exactly (no wildcards)</li>
+<li>Use short-lived access tokens (15-60 minutes)</li>
+<li>Rotate refresh tokens on each use</li>
+<li>Validate the <code>state</code> parameter to prevent CSRF on the OAuth callback</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="jwt.html">JWT</a> — token format used by OAuth</li>
+<li><a href="iam.html">IAM</a> — access management</li>
+<li><a href="csrf.html">CSRF</a> — state parameter prevents OAuth CSRF</li>
+</ul>
+</div>
+</body>
+</html>

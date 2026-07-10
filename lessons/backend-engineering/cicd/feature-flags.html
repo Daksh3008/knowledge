@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Feature Flags</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Feature Flags</h1>
+<p>Feature flags (feature toggles) let you turn features on or off without deploying code — enabling trunk-based development, gradual rollouts, and kill switches.</p>
+
+<div class="section">
+<h2>Use Cases</h2>
+<table>
+<tr><th>Use case</th><th>Description</th></tr>
+<tr><td><strong>Gradual rollout</strong></td><td>Enable for 10% of users, then 25%, 50%, 100%. Rollback by dropping to 0%.</td></tr>
+<tr><td><strong>A/B testing</strong></td><td>Different user cohorts see different feature versions — measure which performs better.</td></tr>
+<tr><td><strong>Kill switch</strong></td><td>Disable a broken feature instantly without redeploying the entire service.</td></tr>
+<tr><td><strong>Trunk-based development</strong></td><td>Merge incomplete features to main behind a flag. Everyone works on the same branch.</td></tr>
+<tr><td><strong>Permission gating</strong></td><td>Premium users see premium features. Internal beta testers see experimental features.</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Flag Types (Pete Hodgson's Taxonomy)</h2>
+<ul>
+<li><strong>Release toggles:</strong> Hide incomplete features. Short-lived. <em>"Checkout v2 is behind a release flag until we finish the payment integration."</em></li>
+<li><strong>Experiment toggles:</strong> A/B testing variants. Medium-lived. <em>"50% of traffic sees the new checkout flow."</em></li>
+<li><strong>Ops toggles:</strong> Operations control — kill switches, maintenance modes. Long-lived (sometimes permanent). <em>"Disable the recommendation engine if it's causing high DB load."</em></li>
+<li><strong>Permission toggles:</strong> Feature access by user tier or role. Long-lived. <em>"Premium users can export reports."</em></li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Implementation Approaches</h2>
+<pre><code>// 1. Local flag (environment variable) — simplest
+if (process.env.FEATURE_NEW_CHECKOUT === "true") {
+    return newCheckout();
+}
+return oldCheckout();
+
+// 2. Configuration service — LaunchDarkly, Unleash, Flagsmith
+const client = new LaunchDarkly.LDClient("sdk-key");
+client.variation("new-checkout", user, false)
+    .then(enabled => {
+        if (enabled) return newCheckout();
+        return oldCheckout();
+    });
+
+// 3. DB-backed flags — self-hosted flag table
+function isFlagEnabled(flagName, userId) {
+    const flags = await db.query(
+        "SELECT enabled FROM feature_flags WHERE name = $1",
+        [flagName]
+    );
+    return flags.length > 0 && flags[0].enabled;
+}</code></pre>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+<li><strong>Flags must have owners:</strong> Every flag has a named owner who is responsible for removing it.</li>
+<li><strong>Flags must have expiry dates:</strong> Set a TTL or review date. Automatically flag stale flags in dashboards.</li>
+<li><strong>Hierarchical overrides:</strong> Global on/off → service-level → user-level. More specific overrides more general.</li>
+<li><strong>Two-check pattern:</strong> Feature code is checked twice — once behind the flag and once in cleanup. Don't leave dead code behind.</li>
+<li><strong>Flag tech debt:</strong> Dead flags are worse than dead code — they add conditional branches that are never exercised. Remove flags aggressively.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Risks</h2>
+<ul>
+<li><strong>Flag spaghetti:</strong> Too many interacting flags create an untestable combinatorial explosion of states. Limit active flags per service.</li>
+<li><strong>Testing complexity:</strong> You must test each flag in the "on" and "off" state. Matrix testing becomes expensive with N flags.</li>
+<li><strong>Long-lived flags:</strong> A release toggle that stays in code for months is tech debt. Every release toggle should be removed within one sprint cycle after going GA.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="ci-cd.html">CI/CD</a></li>
+<li><a href="canary-releases.html">Canary Releases</a></li>
+<li><a href="rollbacks.html">Rollbacks</a></li>
+</ul>
+</div>
+</body>
+</html>

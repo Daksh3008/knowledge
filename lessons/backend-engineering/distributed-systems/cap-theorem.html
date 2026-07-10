@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CAP Theorem</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>CAP Theorem</h1>
+<p>In a distributed system, you can have at most two of three guarantees: Consistency, Availability, and Partition Tolerance.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>The CAP theorem (Brewer's Theorem) states that a distributed data store can simultaneously provide at most two of the following three guarantees:</p>
+<ul>
+<li><strong>Consistency (C):</strong> Every read receives the most recent write or an error. All nodes see the same data at the same time.</li>
+<li><strong>Availability (A):</strong> Every request receives a non-error response — without guarantee it contains the most recent write.</li>
+<li><strong>Partition Tolerance (P):</strong> The system continues operating despite an arbitrary number of messages being dropped or delayed between nodes.</li>
+</ul>
+<p>Network partitions are inevitable in distributed systems. Networks fail, packets drop, nodes become unreachable. Because you cannot opt out of partition tolerance in a distributed system, the real choice is between CP (Consistency + Partition Tolerance) and AP (Availability + Partition Tolerance).</p>
+</div>
+
+<div class="section">
+<h2>The Venn Diagram</h2>
+<pre>
+        ┌─────────────────────┐
+        │   Consistency       │
+        │        ┌──────┐     │
+        │        │  CA  │     │
+        │  ┌─────┤      ├─────┤
+        │  │  CP │      │ AP  │
+        │  │     ├──────┤     │
+        │  └─────┤  P   ├─────┘
+        │        └──────┘
+        │   Partition Tolerance
+        └─────────────────────
+           Availability
+</pre>
+<p><strong>CA</strong> is the misleading region. In a distributed system, you cannot have CA because partitions are unavoidable. CA only works in a single-node system. If you claim CA, you're implicitly assuming no partitions ever occur — a dangerous assumption.</p>
+</div>
+
+<div class="section">
+<h2>CP vs AP: System Examples</h2>
+<table>
+<thead><tr><th>CP Systems</th><th>AP Systems</th></tr></thead>
+<tbody>
+<tr><td>PostgreSQL (with synchronous replication)</td><td>Cassandra</td></tr>
+<tr><td>ZooKeeper</td><td>DynamoDB (eventually consistent reads)</td></tr>
+<tr><td>etcd</td><td>Amazon S3</td></tr>
+<tr><td>HBase</td><td>CouchDB</td></tr>
+<tr><td>MongoDB (with majority write concern)</td><td>Riak</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>Real-World Nuance</h2>
+<p>Systems are not binary CP or AP. They often make trade-offs along a spectrum:</p>
+<ul>
+<li><strong>DynamoDB:</strong> Offers both eventually consistent reads (AP) and strongly consistent reads (CP). You choose per-request via the <code>ConsistentRead</code> parameter.</li>
+<li><strong>Cassandra:</strong> Tunable consistency — specify <code>ONE</code> (AP), <code>QUORUM</code> (balanced), or <code>ALL</code> (CP) per query. The consistency level determines how many replicas must acknowledge before a response.</li>
+<li><strong>MongoDB:</strong> Write concern + read preference combinations slide along the CP-AP spectrum.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>PACELC Extension</h2>
+<p>The PACELC theorem extends CAP: in the presence of a Partition (P), trade off between Availability and Consistency (A vs C). Else (E), when the system is running normally without partitions, trade off between Latency (L) and Consistency (C).</p>
+<p>Most systems prioritize low latency (L) over strong consistency (C) during normal operation, because synchronous replication adds latency. This explains why many databases use asynchronous replication by default.</p>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<ul>
+<li><strong>CP:</strong> Strong guarantees for data integrity. Trade-off: the minority partition becomes unavailable. Use when: financial transactions, inventory systems, any scenario where stale data is worse than no data.</li>
+<li><strong>AP:</strong> System stays available for writes on all sides during a partition. Trade-off: data may diverge, requiring conflict resolution during recovery. Use when: user-facing systems where availability is critical and eventual consistency is acceptable.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="eventual-consistency.html">Eventual Consistency</a></li>
+<li><a href="network-partitions.html">Network Partitions</a></li>
+<li><a href="../concurrency/optimistic-locking.html">Optimistic Locking</a></li>
+</ul>
+</div>
+</body>
+</html>

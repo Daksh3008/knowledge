@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pessimistic Locking</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Pessimistic Locking</h1>
+<p>Assume conflicts are likely — lock the resource before accessing it to prevent concurrent modification.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Pessimistic locking assumes that conflicts between concurrent transactions will happen, so it acquires locks upfront to prevent them. In SQL databases, this is done with <code>SELECT ... FOR UPDATE</code> — the selected rows are locked until the transaction commits or rolls back. Other transactions attempting to access locked rows will block (wait) until the lock is released.</p>
+<p>This approach prioritizes correctness over concurrency.</p>
+</div>
+
+<div class="section">
+<h2>SQL Locking Examples</h2>
+<pre>
+-- Exclusive lock (SELECT ... FOR UPDATE)
+BEGIN;
+SELECT quantity FROM inventory
+WHERE product_id = 1 FOR UPDATE;
+-- Other transactions will WAIT for this lock
+-- until this transaction commits
+
+-- Exclusive with NOWAIT (fail immediately if locked)
+SELECT quantity FROM inventory
+WHERE product_id = 1 FOR UPDATE NOWAIT;
+-- If locked, error immediately — no waiting
+
+-- Exclusive with SKIP LOCKED (skip locked rows)
+SELECT quantity FROM inventory
+WHERE product_id = 1 FOR UPDATE SKIP LOCKED;
+-- If locked, skip this row and return next available
+-- Useful for job queues: "give me the next unprocessed job"
+
+-- Read-only shared lock (FOR SHARE / LOCK IN SHARE MODE)
+SELECT * FROM orders
+WHERE user_id = 1 FOR SHARE;
+-- Other readers can also acquire shared locks
+-- Writers must wait for all shared locks to release
+</pre>
+</div>
+
+<div class="section">
+<h2>Lock Types</h2>
+<table>
+<thead><tr><th>Lock Type</th><th>Behavior</th></tr></thead>
+<tbody>
+<tr><td><strong>Shared (S)</strong></td><td>Multiple transactions can hold shared locks on the same row. No transaction can write to a row with a held shared lock. Used for: <code>SELECT ... FOR SHARE</code>.</td></tr>
+<tr><td><strong>Exclusive (X)</strong></td><td>Only one transaction can hold an exclusive lock. No other transaction can read or write. Used for: <code>SELECT ... FOR UPDATE</code>, <code>UPDATE</code>, <code>DELETE</code>.</td></tr>
+<tr><td><strong>Update (U)</strong> (SQL Server)</td><td>Prevents deadlocks when a shared lock is later upgraded to exclusive. Only one transaction can hold an update lock at a time.</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>Row-Level vs Table-Level Locks</h2>
+<ul>
+<li><strong>Row-level:</strong> Only the matched rows are locked. Other rows in the same table can be read/written by other transactions. Higher concurrency, lower contention. Used by InnoDB (MySQL), PostgreSQL, Oracle.</li>
+<li><strong>Table-level:</strong> The entire table is locked. Other transactions cannot touch any row. Used by MyISAM (MySQL), <code>LOCK TABLES</code> statements. Simple but dramatically reduces concurrency.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Python Example</h2>
+<pre>
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+def reserve_inventory(session: Session, product_id: int, amount: int):
+    with session.begin():
+        # Lock the row — other transactions will wait
+        product = session.execute(
+            text("SELECT quantity FROM inventory "
+                 "WHERE product_id = :pid FOR UPDATE"),
+            {"pid": product_id}
+        ).scalar_one()
+
+        if product.quantity &lt; amount:
+            raise InsufficientStock()
+
+        session.execute(
+            text("UPDATE inventory SET quantity = quantity - :amt "
+                 "WHERE product_id = :pid"),
+            {"amt": amount, "pid": product_id}
+        )
+        # Lock released on commit
+</pre>
+</div>
+
+<div class="section">
+<h2>Advantages &amp; Disadvantages</h2>
+<table>
+<thead><tr><th>Pros</th><th>Cons</th></tr></thead>
+<tbody>
+<tr><td>No wasted work (transactions don't retry)</td><td>Lower concurrency — transactions wait</td></tr>
+<tr><td>Deterministic behavior — conflicts immediately visible</td><td>Deadlock risk (circular wait)</td></tr>
+<tr><td>Easy to reason about</td><td>Long lock duration = contention</td></tr>
+<tr><td>No retry logic in application code</td><td>Lock escalation (row → table lock under pressure)</td></tr>
+<tr><td>Suitable for high-contention workloads</td><td>Reduced throughput under many concurrent writers</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>When to Use</h2>
+<ul>
+<li><strong>High contention:</strong> Many concurrent transactions competing for the same rows (e.g., inventory count decrement, account balance update).</li>
+<li><strong>Costly conflicts:</strong> When the work being protected is expensive and retrying would be wasteful.</li>
+<li><strong>Money/banking:</strong> Must ensure exactly one transaction succeeds. The overhead of waiting is acceptable.</li>
+<li><strong>Short-duration operations:</strong> Locks are held briefly, minimizing blocking time for others.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="optimistic-locking.html">Optimistic Locking</a></li>
+<li><a href="deadlocks.html">Deadlocks</a></li>
+<li><a href="race-conditions.html">Race Conditions</a></li>
+<li><a href="../distributed-systems/distributed-locks.html">Distributed Locks</a></li>
+</ul>
+</div>
+</body>
+</html>

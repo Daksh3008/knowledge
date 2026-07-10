@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Service Discovery</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Service Discovery</h1>
+<p>Mechanisms for services to locate each other's network addresses dynamically in a distributed system.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>In modern architectures (microservices, containers), instances come and go — IP addresses are ephemeral. Service discovery solves the problem of finding where a service is running without hardcoding addresses.</p>
+</div>
+
+<div class="section">
+<h2>DNS-Based Discovery</h2>
+<p>The simplest approach. Each service registers a DNS record. Clients query DNS to resolve the service name to an IP address.</p>
+<ul>
+<li><strong>Kubernetes DNS</strong>: Service names resolve via CoreDNS. <code>service.namespace.svc.cluster.local</code> — A records point to ClusterIP. Headless services return Pod IPs directly.</li>
+<li><strong>Consul DNS</strong>: <code>service.consul</code> resolves to healthy service instances. Supports health-check-aware DNS responses.</li>
+</ul>
+<p>Limitations: DNS caching (TTL delays), no load balancing awareness beyond round-robin, slow failover.</p>
+</div>
+
+<div class="section">
+<h2>Registry-Based Discovery</h2>
+<p>Services register themselves on startup (heartbeat/TTL) with a registry. Clients query the registry directly.</p>
+<table>
+<tr><th>Tool</th><th>Strength</th></tr>
+<tr><td><strong>Consul</strong></td><td>Health checking + KV store + DNS interface. Most feature-rich. Service mesh (Connect) option.</td></tr>
+<tr><td><strong>etcd</strong></td><td>Distributed key-value store. Used by Kubernetes as backing store. Watch API for real-time updates.</td></tr>
+<tr><td><strong>ZooKeeper</strong></td><td>Hierarchical namespace, watches for change notifications. Heavier, Java-native.</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Client-Side vs Server-Side</h2>
+<table>
+<tr><th>Pattern</th><th>How It Works</th><th>Examples</th></tr>
+<tr><td><strong>Client-Side</strong></td><td>Client queries registry, gets instance list, load balances locally</td><td>Netflix Eureka + Ribbon, Finagle</td></tr>
+<tr><td><strong>Server-Side</strong></td><td>Client goes through load balancer, LB queries registry</td><td>AWS ALB/NLB, Kubernetes Service (kube-proxy)</td></tr>
+</table>
+<p>Client-side avoids a single-hop bottleneck but requires client library support. Server-side is simpler for clients but adds latency and a potential bottleneck.</p>
+</div>
+
+<div class="section">
+<h2>Kubernetes Built-In Discovery</h2>
+<ol>
+<li><strong>kubelet</strong> registers Pods (reports ready/live status)</li>
+<li><strong>EndpointSlice</strong> controller tracks Pod IPs for each Service</li>
+<li><strong>kube-proxy</strong> programs iptables/IPVS rules on every node</li>
+<li><strong>CoreDNS</strong> resolves Service names to ClusterIPs</li>
+</ol>
+<p>This provides fully automated service discovery within the cluster — no external registry needed.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="kubernetes.html">Kubernetes</a> — built-in service discovery</li>
+<li><a href="docker.html">Docker</a> — container networking</li>
+</ul>
+</div>
+</body>
+</html>

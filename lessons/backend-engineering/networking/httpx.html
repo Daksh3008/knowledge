@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HTTPX — HTTP Evolution &amp; HTTPX Library</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>HTTPX — HTTP Evolution &amp; HTTPX Library</h1>
+<p>HTTPX refers both to the ongoing evolution of the HTTP protocol family and to the popular Python HTTP client library of the same name.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>The HTTP protocol has evolved from the simple text-based HTTP/0.9 to the modern binary multiplexed protocols (HTTP/2, HTTP/3). The "HTTPX" umbrella covers emerging areas: simpler developer APIs, streaming-first design, better semantics for APIs (beyond basic GET/POST), improved caching semantics, and extensibility. Separately, <code>httpx</code> is a modern Python HTTP client that brings these ideas to practical use — with async support, HTTP/2, and a clean API.</p>
+</div>
+
+<div class="section">
+<h2>HTTPX Python Library</h2>
+<p>The <code>httpx</code> library (https://www.python-httpx.org/) is the leading modern HTTP client for Python. It provides both sync and async interfaces:</p>
+<pre><code>import httpx
+
+# Sync client
+response = httpx.get("https://api.example.com/data")
+print(response.status_code, response.json())
+
+# Async client
+async with httpx.AsyncClient() as client:
+    response = await client.get("https://api.example.com/data")
+    print(response.json())
+
+# Connection pooling (reuse connections)
+with httpx.Client() as client:
+    r1 = client.get("https://api.example.com/a")
+    r2 = client.get("https://api.example.com/b")  # same connection
+
+# HTTP/2 support (requires h2 package)
+client = httpx.Client(http2=True)
+
+# Streaming response
+with httpx.stream("GET", "https://example.com/large-file") as r:
+    for chunk in r.iter_bytes():
+        process(chunk)</code></pre>
+</div>
+
+<div class="section">
+<h2>Key Concepts</h2>
+<ul>
+<li><strong>Connection pooling:</strong> Reuses TCP connections across requests (avoids repeated handshakes)</li>
+<li><strong>Streaming:</strong> Processes response bodies incrementally without loading into memory</li>
+<li><strong>Async support:</strong> Native <code>await</code> syntax for concurrent I/O without threading</li>
+<li><strong>HTTP/2:</strong> Optional HTTP/2 support via the <code>h2</code> package</li>
+<li><strong>Transport adapters:</strong> Pluggable transport layer (socks proxies, custom TLS, mock transport for testing)</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<p><strong>httpx vs requests:</strong> httpx is the spiritual successor to the <code>requests</code> library but adds async, HTTP/2, and a more extensible transport layer. <code>requests</code> is more battle-tested (2009 vs 2019). For new Python projects, httpx is recommended over requests due to async support and active development.</p>
+<p><strong>Pros:</strong> Clean API, both sync and async, HTTP/2 support, streaming, connection pooling, extensive transport customization.</p>
+<p><strong>Cons:</strong> Slightly more complex API surface, HTTP/2 requires optional dependency, newer and less battle-tested than requests.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="http2.html">HTTP/2</a></li>
+<li><a href="http3.html">HTTP/3</a></li>
+<li><a href="tls.html">TLS</a></li>
+</ul>
+</div>
+
+</body>
+</html>

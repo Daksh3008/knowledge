@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Database Indexing</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Database Indexing</h1>
+<p>Indexes are auxiliary data structures that speed up data retrieval at the cost of additional writes and storage. Without an index, the database must perform a sequential scan — reading every row in the table to find matching rows. With an index, the database navigates a pre-built structure (like a sorted tree) to locate rows in O(log n) time.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>An index is a copy of selected columns from a table, organized for fast lookups. When you create an index on a column, the database maintains a separate structure (usually a B-tree) mapping column values to the physical location of rows. Every INSERT, UPDATE, or DELETE on the table also updates the index, which adds overhead. The trade-off is simple: faster reads, slower writes.</p>
+<p>Indexes are most effective on columns used in WHERE clauses, JOIN conditions, ORDER BY, and columns with high cardinality (many unique values). Indexing a boolean column with only two distinct values rarely helps — the database still ends up scanning roughly half the table.</p>
+</div>
+
+<div class="section">
+<h2>Key Concepts</h2>
+
+<h3>B-Tree Index</h3>
+<p>The default index type in most relational databases (PostgreSQL, MySQL/InnoDB, SQLite). A B-tree is a self-balancing tree data structure that maintains sorted data and enables O(log n) search, insert, and delete operations. B-trees are optimized for disk storage — each node fits in a page (typically 8 KB), minimizing I/O operations. They support:</p>
+<ul>
+  <li><strong>Equality lookups:</strong> <code>WHERE id = 42</code></li>
+  <li><strong>Range queries:</strong> <code>WHERE created_at BETWEEN '2024-01-01' AND '2024-01-31'</code></li>
+  <li><strong>Sorting:</strong> <code>ORDER BY name</code> (avoids separate sort operation)</li>
+  <li><strong>Prefix matching:</strong> <code>WHERE name LIKE 'John%'</code> (only left-anchored patterns)</li>
+</ul>
+
+<pre>
+CREATE INDEX idx_users_email ON users (email);
+
+-- B-tree index on (email) enables fast lookups:
+EXPLAIN ANALYZE SELECT * FROM users WHERE email = 'alice@example.com';
+--  Index Scan using idx_users_email on users  (cost=0.28..8.29 rows=1 width=...)
+</pre>
+
+<h3>Hash Index</h3>
+<p>Hash indexes store a hash of the indexed column value, providing O(1) lookups — faster than B-tree for simple equality checks. However, they only support <code>=</code> and <code>IN</code> operators. No range queries, no sorting, no pattern matching. PostgreSQL supports hash indexes (<code>USING HASH</code>), but B-tree is often competitive enough for equality lookups that hash indexes are rarely the default choice.</p>
+
+<pre>
+CREATE INDEX idx_users_email_hash ON users USING HASH (email);
+
+-- Fast equality lookup only:
+SELECT * FROM users WHERE email = 'alice@example.com';  -- uses hash index
+SELECT * FROM users WHERE email > 'a';                   -- cannot use hash index
+</pre>
+
+<h3>GIN Index</h3>
+<p>Generalized Inverted Index — designed for composite values that contain multiple elements. A GIN index stores a mapping from each element to the rows containing it. Use cases:</p>
+<ul>
+  <li><strong>Array columns:</strong> <code>WHERE tags @> ARRAY['postgres']</code></li>
+  <li><strong>JSONB:</strong> <code>WHERE data @> '{"status": "active"}'</code></li>
+  <li><strong>Full-text search:</strong> <code>WHERE to_tsvector('english', content) @@ to_tsquery('database')</code></li>
+  <li><strong>Trigrams:</strong> <code>WHERE content LIKE '%search%'</code> (via pg_trgm)</li>
+</ul>
+
+<pre>
+CREATE INDEX idx_posts_tags ON posts USING GIN (tags);
+CREATE INDEX idx_users_data ON users USING GIN (data);
+
+-- Find posts tagged 'postgres' and 'performance':
+SELECT * FROM posts WHERE tags @> ARRAY['postgres', 'performance'];
+</pre>
+
+<h3>GiST Index</h3>
+<p>Generalized Search Tree — a balanced tree structure that supports custom operator classes. It excels at:</p>
+<ul>
+  <li><strong>Geospatial data:</strong> <code>WHERE location && '(0,0,100,100)'::box</code> (PostGIS)</li>
+  <li><strong>Range types:</strong> <code>WHERE daterange '2024-01-01' && daterange '2024-06-01'</code></li>
+  <li><strong>Full-text search</strong> (alternative to GIN, with different performance characteristics)</li>
+  <li><strong>Nearest-neighbor search:</strong> <code>ORDER BY location &lt;-&gt; point '(10,20)'</code></li>
+</ul>
+
+<pre>
+CREATE INDEX idx_locations_coords ON locations USING GiST (coords);
+
+-- Find all locations within a bounding box:
+SELECT * FROM locations WHERE coords && 'BOX(10 10, 20 20)'::box;
+
+-- Nearest-neighbor search (kNN):
+SELECT * FROM locations ORDER BY coords &lt;-&gt; 'POINT(12 15)'::point LIMIT 10;
+</pre>
+
+<h3>Covering Index</h3>
+<p>A covering index (also called an index-only scan) includes all columns needed by a query, eliminating the need to look up the table row. In PostgreSQL, you use <code>INCLUDE</code> to add extra columns without affecting the index's sort order.</p>
+
+<pre>
+CREATE INDEX idx_users_email_covering ON users (email) INCLUDE (name, avatar_url);
+
+-- This query only touches the index, never the table:
+SELECT email, name FROM users WHERE email = 'alice@example.com';
+--  Index Only Scan using idx_users_email_covering on users
+</pre>
+
+<h3>Composite Index</h3>
+<p>An index on multiple columns. The <strong>leftmost prefix rule</strong> governs which queries benefit: an index on <code>(A, B, C)</code> can optimize queries filtering on <code>(A)</code>, <code>(A, B)</code>, and <code>(A, B, C)</code>, but not <code>(B)</code> or <code>(B, C)</code>. Place the most selective column (highest cardinality) first.</p>
+
+<pre>
+-- Index on (status, created_at):
+CREATE INDEX idx_orders_status_created ON orders (status, created_at);
+
+-- These queries use the index:
+SELECT * FROM orders WHERE status = 'shipped';
+SELECT * FROM orders WHERE status = 'shipped' AND created_at > '2024-06-01';
+
+-- This query does NOT use the status column prefix:
+SELECT * FROM orders WHERE created_at > '2024-06-01';  -- cannot use composite index
+</pre>
+
+<h3>Partial Index</h3>
+<p>An index that only includes rows matching a WHERE condition. This keeps the index small, speeding up reads and reducing write overhead.</p>
+
+<pre>
+-- Index only active orders:
+CREATE INDEX idx_orders_active ON orders (created_at) WHERE status = 'active';
+
+-- Queries with the same WHERE condition use this index:
+SELECT * FROM orders WHERE status = 'active' AND created_at > '2024-01-01';
+--  Index Scan using idx_orders_active (small, focused)
+</pre>
+</div>
+
+<div class="section">
+<h2>Reading EXPLAIN ANALYZE Output</h2>
+
+<table>
+  <tr><th>Scan Type</th><th>When It Appears</th><th>Performance</th></tr>
+  <tr><td>Seq Scan</td><td>No index, or query returns &gt; ~10% of rows</td><td>Slow on large tables</td></tr>
+  <tr><td>Index Scan</td><td>Index exists, query filters by index columns</td><td>Fast for selective queries</td></tr>
+  <tr><td>Index Only Scan</td><td>All needed columns are in the index</td><td>Fastest — no table heap access</td></tr>
+  <tr><td>Bitmap Index Scan</td><td>Index returns many rows, filtered in bitmap</td><td>Moderate — combines multiple index scans</td></tr>
+</table>
+
+<pre>
+EXPLAIN ANALYZE SELECT id, email FROM users WHERE status = 'active' ORDER BY created_at;
+--  Sort  (cost=...)
+--    Sort Key: created_at
+--    ->  Seq Scan on users  (cost=... rows=...)
+--          Filter: (status = 'active')
+--  Planning Time: 0.15 ms
+--  Execution Time: 452.13 ms
+</pre>
+<p>If you see a Seq Scan on a table with millions of rows, add an index on the filtered column(s). An <code>Index Only Scan</code> or <code>Index Scan</code> usually means the index is working correctly.</p>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+  <li><strong>Index columns in WHERE, JOIN, and ORDER BY clauses</strong> — these are the most common access paths.</li>
+  <li><strong>Prefer composite indexes over multiple single-column indexes</strong> — PostgreSQL can combine single-column indexes (Bitmap Scan), but a composite index is more efficient for multi-column filters.</li>
+  <li><strong>Use partial indexes for highly filtered queries</strong> — e.g., index only active users if 95% of queries filter on <code>status = 'active'</code>.</li>
+  <li><strong>Avoid over-indexing</strong> — each index adds write overhead. Monitor index usage with <code>pg_stat_user_indexes</code> and drop unused ones.</li>
+  <li><strong>Monitor index bloat</strong> — over time, B-tree pages become fragmented. Rebuild with <code>REINDEX INDEX name</code> or <code>VACUUM (INDEX_CLEANUP)</code>.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+  <li><a href="query-optimization.html">Query Optimization</a></li>
+  <li><a href="partitioning.html">Database Partitioning</a></li>
+</ul>
+</div>
+</body>
+</html>

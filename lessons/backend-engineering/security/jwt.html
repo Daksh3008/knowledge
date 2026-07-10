@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JWT — JSON Web Tokens & Rotation</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>JWT — JSON Web Tokens & Rotation</h1>
+<p>Self-contained token format for transmitting claims between parties as a JSON object.</p>
+
+<div class="section">
+<h2>JWT Structure</h2>
+<pre><code># JWT Format
+header.payload.signature
+
+# Header
+{
+  "alg": "RS256",
+  "typ": "JWT"
+}
+
+# Payload (decoded)
+{
+  "sub": "user_123",
+  "name": "Alice",
+  "iat": 1710000000,
+  "exp": 1710000900,
+  "iss": "https://auth.example.com",
+  "aud": "https://api.example.com"
+}
+
+# Signature
+HMAC-SHA256(base64UrlEncode(header) + "." + base64UrlEncode(payload), secret)</code></pre>
+<p>The signature ensures the token hasn't been tampered with. RS256 (RSA) allows any party with the public key to verify without sharing the private key.</p>
+</div>
+
+<div class="section">
+<h2>JWT vs Opaque Tokens</h2>
+<table>
+<tr><th>Aspect</th><th>JWT</th><th>Opaque Token</th></tr>
+<tr><td>Content</td><td>Self-contained — decode to get user info</td><td>Random string — server must look up</td></tr>
+<tr><td>Revocation</td><td>Hard — can't revoke without a blocklist</td><td>Easy — delete from server storage</td></tr>
+<tr><td>Latency</td><td>Zero lookup (stateless)</td><td>DB/Redis lookup per request</td></tr>
+<tr><td>Size</td><td>Larger (all claims in token)</td><td>Small (just an identifier)</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Token Rotation Strategy</h2>
+<ul>
+<li><strong>Access token</strong>: Short-lived (15 minutes). Stateless verification. If leaked, damage limited.</li>
+<li><strong>Refresh token</strong>: Long-lived (7-30 days). Stored securely (httpOnly cookie). Rotated on each use — old refresh token is invalidated when new one is issued.</li>
+<li><strong>Signing key rotation</strong>: Keep previous public key during transition so previously signed tokens still validate.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Security Best Practices</h2>
+<ul>
+<li>Store access tokens in <strong>httpOnly cookies</strong> (not localStorage — XSS vulnerable)</li>
+<li>Always verify: signature, expiration (<code>exp</code>), issuer (<code>iss</code>), audience (<code>aud</code>)</li>
+<li>Use asymmetric signing (RS256/ES256) for microservices — services verify with public key, only auth service holds private key</li>
+<li>Rotate signing keys regularly</li>
+<li>Keep payload small — JWT is sent with every request</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="oauth.html">OAuth 2.0</a> — OAuth uses JWT as access/ID tokens</li>
+<li><a href="csrf.html">CSRF</a> — httpOnly cookies prevent XSS but need CSRF protection</li>
+<li><a href="iam.html">IAM</a> — access management</li>
+</ul>
+</div>
+</body>
+</html>

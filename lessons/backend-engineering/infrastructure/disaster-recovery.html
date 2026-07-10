@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Disaster Recovery (DR)</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Disaster Recovery (DR)</h1>
+<p>A plan for recovering from catastrophic failure — region outage, data center destruction, or widespread data corruption. DR is about being prepared for the worst-case scenario.</p>
+
+<div class="section">
+<h2>Key Metrics</h2>
+<p><strong>RTO (Recovery Time Objective):</strong> The maximum acceptable downtime. If RTO is 1 hour, the system must be fully operational within 1 hour of declaring a disaster. RTO drives infrastructure decisions — warm standby might meet a 1-hour RTO, but backup-and-restore likely won't. <strong>RPO (Recovery Point Objective):</strong> The maximum acceptable data loss. If RPO is 15 minutes, you can lose at most 15 minutes of data. RPO drives backup frequency and database replication strategy. RPO and RTO are inversely related to cost — stricter targets require more infrastructure. Most organizations set different RTO/RPO for different systems: critical (customer data, payments) may have RTO=minutes/RPO=seconds, while internal reporting may have RTO=hours/RPO=hours.</p>
+</div>
+
+<div class="section">
+<h2>DR Strategies (Cost vs Recovery Speed)</h2>
+<table>
+<tr><th>Strategy</th><th>RTO</th><th>RPO</th><th>Description</th></tr>
+<tr><td>Backup &amp; Restore</td><td>Hours</td><td>24 hours</td><td>Periodic backups to S3/Glacier. Restore infra from scratch on failover. Cheapest, slowest.</td></tr>
+<tr><td>Pilot Light</td><td>Minutes</td><td>Minutes</td><td>Core services (DB, config) run minimized in DR region. Scale up on failover. Data replicated continuously.</td></tr>
+<tr><td>Warm Standby</td><td>Seconds</td><td>Seconds</td><td>Scaled-down copy of production running in DR region. Scale up (e.g., increase ASG size) on failover.</td></tr>
+<tr><td>Active-Active</td><td>Near zero</td><td>Near zero</td><td>Both regions serve live traffic. No failover needed — just route around the failed region. Most expensive.</td></tr>
+</table>
+<p>The pattern: more preparation = faster recovery = higher cost. Choose the strategy that matches your business requirements, not the most expensive one.</p>
+</div>
+
+<div class="section">
+<h2>DR Testing</h2>
+<p>A DR plan that hasn't been tested is a fantasy. Regular testing is the only way to ensure it actually works. Approaches: <strong>Game Days</strong> — scheduled exercises where you simulate a disaster and run through the recovery process. <strong>Chaos Engineering</strong> — inject real failures into production to verify resilience (see Chaos Engineering topic). <strong>Automated failover tests</strong> — scripting the failover process and running it regularly in pre-production. Start with tabletop exercises (walk through the steps as a team), then progress to full recovery drills. Document what went wrong each time — every failed test reveals gaps that would have been catastrophic in a real disaster.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="multi-region-deployments.html">Multi-Region Deployments</a></li>
+<li><a href="failover.html">Failover</a></li>
+<li><a href="backups.html">Backups</a></li>
+<li><a href="chaos-engineering.html">Chaos Engineering</a></li>
+</ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sharding</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Sharding</h1>
+<p>Sharding (horizontal partitioning) splits a dataset across multiple independent database servers. Each shard holds a subset of the rows — like breaking a single table into smaller tables on different machines. This is the primary strategy for scaling writes beyond what a single database can handle.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>When your application outgrows a single database — typically when write throughput exceeds the capacity of one machine — sharding distributes the load. Each shard is a completely independent database instance. No shard has all the data, so queries that need data from all shards (fan-out queries) are expensive. The goal is to keep most queries scoped to a single shard.</p>
+<p>Sharding is distinct from partitioning: partitioning splits a table within the same database; sharding splits across database servers. Sharding is also distinct from replication (replicas are copies of the same data; shards hold different data).</p>
+</div>
+
+<div class="section">
+<h2>Shard Key Strategies</h2>
+
+<p>The <strong>shard key</strong> determines which shard stores each row. Choosing the right key is the most important decision in sharding.</p>
+
+<h3>Hash-Based Sharding</h3>
+<p>Apply a hash to the shard key and take modulo N (number of shards). This distributes rows evenly but makes range queries impossible.</p>
+
+<pre>
+-- Application-level: shard = hash(user_id) % 4
+-- Shard 0: user_id where hash % 4 == 0
+-- Shard 1: user_id where hash % 4 == 1
+-- Shard 2: user_id where hash % 4 == 2
+-- Shard 3: user_id where hash % 4 == 3
+
+function getShard(userId, totalShards = 4) {
+  const hash = require('crypto').createHash('md5').update(String(userId)).digest('hex');
+  return parseInt(hash.slice(0, 8), 16) % totalShards;
+}
+
+getShard(42);   // => 2 (route to shard-2.db)
+getShard(1001); // => 0 (route to shard-0.db)
+</pre>
+
+<h3>Range-Based Sharding</h3>
+<p>Assign contiguous ranges to each shard. Supports range queries but can create hot spots (e.g., all recent signups go to one shard).</p>
+
+<pre>
+-- Shard 1: user_id 1 - 1,000,000
+-- Shard 2: user_id 1,000,001 - 2,000,000
+-- Shard 3: user_id 2,000,001 - 3,000,000
+
+SELECT * FROM users_001 WHERE id = 500000;   -- shard 1
+SELECT * FROM users_002 WHERE id = 1500000;  -- shard 2
+</pre>
+
+<h3>Directory-Based Sharding</h3>
+<p>Maintain a lookup table that maps each shard key to a shard. Flexible (can relocate individual keys), but the lookup table becomes a single point of failure and a performance bottleneck.</p>
+
+<pre>
+-- lookup table (could be in a small DB, Redis, or config file):
+-- tenant_id -> shard_host
+-- acme_corp  -> shard-1.db.example.com
+-- globex_inc -> shard-2.db.example.com
+
+SELECT shard_host FROM shard_lookup WHERE tenant_id = 'acme_corp';
+-- Then query the returned shard:
+SELECT * FROM orders WHERE tenant_id = 'acme_corp';  -- on shard-1.db
+</pre>
+</div>
+
+<div class="section">
+<h2>Challenges</h2>
+
+<h3>Resharding (Adding Shards)</h3>
+<p>When you need to add more shards, data must be rebalanced. With hash-based sharding, N changes, so every row's shard may change. This requires copying and redistributing data — a complex, resource-intensive operation. Strategies:</p>
+<ul>
+  <li><strong>Consistent hashing</strong> — minimizes reshuffling when N changes. Each shard owns a range of the hash ring; adding a shard splits a range, so only 1/N of data moves.</li>
+  <li><strong>Doubling shards</strong> — double the number of shards and copy each shard to a new pair, then drop old data. Predictable but doubles storage temporarily.</li>
+</ul>
+
+<h3>Distributed Queries (Fan-Out)</h3>
+<p>Queries without a shard key must be sent to all shards and combined. This is slow and should be minimized.</p>
+
+<pre>
+-- Fan-out query: find any user by email (email is not the shard key)
+-- Must query all 4 shards and merge:
+SELECT * FROM shard_1.users WHERE email = 'alice@example.com'  -- shard 1
+UNION ALL
+SELECT * FROM shard_2.users WHERE email = 'alice@example.com'  -- shard 2
+UNION ALL
+SELECT * FROM shard_3.users WHERE email = 'alice@example.com'  -- shard 3
+UNION ALL
+SELECT * FROM shard_4.users WHERE email = 'alice@example.com'; -- shard 4
+</pre>
+<p>Solutions: maintain a secondary index (e.g., email → shard map), or use a global search index (Elasticsearch).</p>
+
+<h3>Cross-Shard Transactions</h3>
+<p>Transactions spanning multiple shards are complex and slow (requires two-phase commit). Most sharded systems avoid them entirely by designing the data model so that related data lives on the same shard.</p>
+<pre>
+-- Good: user and their orders on the same shard
+-- Shard key = user_id
+SELECT * FROM users WHERE user_id = 42;   -- shard determined by user_id
+SELECT * FROM orders WHERE user_id = 42;  -- same shard, same connection
+
+-- Bad: order_items on different shard
+-- Cross-shard transaction needed to deduct inventory when placing an order
+</pre>
+
+<h3>Auto-Increment IDs</h3>
+<p>Auto-increment IDs across shards would collide. Solutions:</p>
+<ul>
+  <li><strong>Shard-specific ranges:</strong> shard 1 uses IDs 1-1000000, shard 2 uses 1000001-2000000, etc.</li>
+  <li><strong>UUID/ULID:</strong> globally unique, no coordination needed. UUIDv4 (random) or ULID (sortable, timestamp-prefixed).</li>
+  <li><strong>Snowflake-style IDs:</strong> combine timestamp + worker ID + sequence (Twitter Snowflake, Discord snowflakes, Instagram ID generation).</li>
+</ul>
+
+<pre>
+-- PostgreSQL: use UUID instead of SERIAL
+CREATE TABLE users (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  name TEXT
+);
+
+-- Snowflake-style (pseudo):
+-- 41 bits timestamp | 10 bits worker | 12 bits sequence
+function snowflakeId(workerId) {
+  const timestamp = Date.now() - EPOCH;
+  return (timestamp << 22) | (workerId << 12) | (sequence++ % 4096);
+}
+</pre>
+</div>
+
+<div class="section">
+<h2>Sharding vs Partitioning</h2>
+<table>
+  <tr><th>Feature</th><th>Sharding</th><th>Partitioning</th></tr>
+  <tr><td>Scope</td><td>Across database servers</td><td>Within one database</td></tr>
+  <tr><td>Write throughput</td><td>Increases (distributes writes)</td><td>Limited to single server</td></tr>
+  <tr><td>Cross-unit queries</td><td>Fan-out, expensive</td><td>Transparent (optimizer handles)</td></tr>
+  <tr><td>Transparency</td><td>Application-aware (routing logic)</td><td>Transparent to queries</td></tr>
+  <tr><td>Complexity</td><td>High (resharding, distributed txns)</td><td>Low (built into database)</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>When to Shard</h2>
+<ul>
+  <li><strong>Write throughput bottleneck</strong> — a single database can't handle the write load. Read replicas don't help with writes.</li>
+  <li><strong>Data size exceeds single machine capacity</strong> — e.g., 10 TB+ of data that doesn't fit on one server.</li>
+  <li><strong>Geo-distribution requirement</strong> — data must live in specific regions (data sovereignty laws).</li>
+  <li><strong>Multi-tenant SaaS</strong> — each tenant gets its own shard (natural isolation).</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+  <li><strong>Choose the shard key carefully</strong> — it determines query performance for the life of the system. Model your data so that most queries are single-shard.</li>
+  <li><strong>Avoid cross-shard transactions</strong> — denormalize or group related data onto the same shard.</li>
+  <li><strong>Plan for resharding from day one</strong> — even if you start with one shard, build the routing layer to support N shards.</li>
+  <li><strong>Use consistent hashing</strong> for hash-based shards to minimize data movement during resharding.</li>
+  <li><strong>Monitor shard imbalance</strong> — a "hot shard" receiving disproportionate traffic defeats the purpose of sharding.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+  <li><a href="partitioning.html">Database Partitioning</a></li>
+  <li><a href="replication.html">Database Replication</a></li>
+  <li><a href="read-replicas.html">Read Replicas</a></li>
+</ul>
+</div>
+</body>
+</html>

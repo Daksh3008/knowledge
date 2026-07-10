@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Production Incidents</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Production Incidents</h1>
+<p>Unexpected service degradation or outage that requires immediate response from engineering. How you handle incidents determines trust — both user trust and team morale.</p>
+
+<div class="section">
+<h2>Severity Levels</h2>
+<table>
+<tr><th>Level</th><th>Description</th><th>Example</th><th>Response</th></tr>
+<tr><td>SEV-1</td><td>Critical — major outage</td><td>Entire site down, payment processing stopped, data loss</td><td>Page entire team, all hands on deck, continuous updates</td></tr>
+<tr><td>SEV-2</td><td>High — partial degradation</td><td>Feature X unavailable, elevated error rate on one endpoint</td><td>Page primary on-call, respond within 15 minutes</td></tr>
+<tr><td>SEV-3</td><td>Medium — minor issue</td><td>Cosmetic bug, non-critical feature broken, single user affected</td><td>Respond next business day, fix in normal sprint</td></tr>
+<tr><td>SEV-4</td><td>Low — cosmetic</td><td>Wrong color, misaligned text, typo</td><td>No urgency, fix when convenient</td></tr>
+</table>
+<p>SEV-1s require a declared incident commander. The commander coordinates response, communicates status, and delegates tasks. They do not debug. Their only job is managing the incident. The debugging team focuses purely on mitigation.</p>
+</div>
+
+<div class="section">
+<h2>Incident Response Lifecycle</h2>
+<p><strong>Detect:</strong> Monitoring alerts (pager, Slack notification) or user reports (support ticket, social media). Every minute between occurrence and detection is lost revenue and trust. Good monitoring should detect SEV-1s within 2 minutes. <strong>Acknowledge:</strong> On-call responds. Silence is the worst response — acknowledge within 1-2 minutes even if you don't know what's happening. A simple "Looking into it" on the incident channel reduces anxiety for everyone watching. <strong>Assess:</strong> Determine severity, affected services, user impact. Is it a full outage or partial? How many users affected? Is data at risk? <strong>Mitigate:</strong> Stop the bleeding. Roll back the deployment, redirect traffic away from the affected region, disable a feature flag. Mitigation is not the same as fixing the root cause — you stabilize first, debug later. <strong>Resolve:</strong> Root cause fix. Only after mitigation is complete. <strong>Postmortem:</strong> Blameless analysis within 48 hours. Document timeline, root cause, and action items.</p>
+</div>
+
+<div class="section">
+<h2>Communication During an Incident</h2>
+<p>Three communication channels during a SEV-1: <strong>Incident channel:</strong> A dedicated Slack channel (<code>#incident-YYYY-MM-DD</code>). All debugging discussion, commands run, timeline events go here. <strong>Status page:</strong> Public status page (Statuspage.io, incident.io) for users. Updates every 15-30 minutes: "We are investigating reports of elevated error rates." Never speculate on the status page — state only confirmed facts. <strong>Stakeholder updates:</strong> Internal communication to management, customer support, and sales. They need to know: what's affected, estimated time to fix, and what to tell customers. The incident commander owns all external communication. Engineers in the debugging channel should not post on the status page or talk to stakeholders directly — they stay focused on mitigation.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="on-call.html">On-Call</a></li>
+<li><a href="postmortems.html">Postmortems</a></li>
+<li><a href="../../observability/monitoring.html">Monitoring</a></li>
+<li><a href="../../observability/observability.html">Observability</a></li>
+</ul>
+</div>
+</body>
+</html>

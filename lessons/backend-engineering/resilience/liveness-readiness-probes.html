@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Liveness &amp; Readiness Probes</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+</style>
+</head>
+<body class="content">
+<h1>Liveness &amp; Readiness Probes</h1>
+<p>Kubernetes probes for container health management. These three probe types give Kubernetes fine-grained control over when to restart containers and when to route traffic to them.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Kubernetes uses three distinct probes to manage container lifecycle. Liveness probes decide if a container should be restarted. Readiness probes decide if a container should receive traffic. Startup probes handle slow-starting containers by deferring the other probes until initialization is complete.</p>
+</div>
+
+<div class="section">
+<h2>Liveness Probe</h2>
+<p>Determines if the container should be restarted. If it fails, kubelet kills the container and restarts it (following the pod's restart policy). Use cases: detecting deadlocked processes, infinite loops, or silent memory corruption where the process is alive but not doing useful work. Implementation: a simple TCP check, a small HTTP endpoint that responds quickly (<code>/healthz</code>), or a command that exits 0 if healthy. Keep it lightweight — don't check full dependency health here.</p>
+</div>
+
+<div class="section">
+<h2>Readiness Probe</h2>
+<p>Determines if the container should receive traffic. If it fails, the pod is removed from all Service endpoints — no traffic is routed to it. Use cases: app is loading data on startup, waiting for cache warmup, or has a dependency (DB, Redis) that's temporarily unavailable. Implementation: check if the app is fully initialized, verify critical dependencies are reachable. Unlike liveness, checking dependency health here is appropriate — you don't want to send traffic to a pod that can't serve requests.</p>
+</div>
+
+<div class="section">
+<h2>Startup Probe</h2>
+<p>For slow-starting containers (e.g., Java apps that take 30+ seconds to initialize, ML models loading weights). The startup probe runs at startup and defers liveness and readiness checks until it succeeds. If the startup probe fails, the container is restarted (not just removed from traffic). Once successful, the liveness and readiness probes take over. Critical for containers that would otherwise trigger liveness failures during startup.</p>
+</div>
+
+<div class="section">
+<h2>YAML Examples</h2>
+<pre><code>apiVersion: v1
+kind: Pod
+metadata:
+  name: my-app
+spec:
+  containers:
+  - name: app
+    image: my-app:latest
+    livenessProbe:
+      httpGet:
+        path: /healthz
+        port: 8080
+      initialDelaySeconds: 5
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+    readinessProbe:
+      httpGet:
+        path: /ready
+        port: 8080
+      initialDelaySeconds: 10
+      periodSeconds: 5
+      timeoutSeconds: 2
+      failureThreshold: 2
+    startupProbe:
+      httpGet:
+        path: /startup
+        port: 8080
+      initialDelaySeconds: 0
+      periodSeconds: 2
+      timeoutSeconds: 2
+      failureThreshold: 30  # 60 seconds max startup time
+</code></pre>
+</div>
+
+<div class="section">
+<h2>Configuration Parameters</h2>
+<p><strong>initialDelaySeconds:</strong> Wait before starting probes (gives container time to start). <strong>periodSeconds:</strong> How often to probe. <strong>timeoutSeconds:</strong> How long to wait for a probe response. <strong>failureThreshold:</strong> Number of consecutive failures before taking action (restart for liveness, remove from service for readiness). <strong>successThreshold:</strong> Number of consecutive successes to consider the probe passing (default 1).</p>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<p>Use dedicated lightweight endpoints for liveness and readiness — don't reuse complex health check endpoints. Set initialDelaySeconds high enough to avoid startup flapping. Use startup probes for containers that initialize slowly rather than increasing liveness failureThreshold. Monitor probe failures in logs and dashboards to detect chronic issues.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="health-checks.html">Health Checks</a></li>
+<li><a href="../containers/kubernetes.html">Kubernetes</a></li>
+<li><a href="circuit-breakers.html">Circuit Breaker</a></li>
+</ul>
+</div>
+</body>
+</html>

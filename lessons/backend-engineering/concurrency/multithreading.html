@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multithreading</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Multithreading</h1>
+<p>Multiple threads executing within the same process, sharing memory space and resources.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Multithreading allows a single process to execute multiple code paths concurrently. Threads within the same process share the same address space, making communication between them efficient (they can read and write the same variables). However, this shared memory model introduces complexity — synchronization is required to prevent race conditions.</p>
+<p>Multithreading is distinct from parallelism: concurrency is about dealing with many things at once (structure), parallelism is about doing many things at once (execution). Multithreading can provide both on multi-core systems.</p>
+</div>
+
+<div class="section">
+<h2>Threads vs Processes</h2>
+<table>
+<thead><tr><th>Feature</th><th>Threads</th><th>Processes</th></tr></thead>
+<tbody>
+<tr><td>Memory</td><td>Shared address space</td><td>Isolated address spaces</td></tr>
+<tr><td>Communication</td><td>Direct memory access (fast)</td><td>IPC: pipes, sockets, shared memory (slower)</td></tr>
+<tr><td>Creation overhead</td><td>Low (~1µs)</td><td>High (~ms)</td></tr>
+<tr><td>Context switch</td><td>Fast (same page tables)</td><td>Slower (TLB flush, page table switch)</td></tr>
+<tr><td>Isolation</td><td>One thread crash → whole process dies</td><td>One process crash → others unaffected</td></tr>
+<tr><td>Synchronization</td><td>Mutexes, semaphores, atomics</td><td>Same + OS-backed IPC primitives</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>Python Threading Example</h2>
+<pre>
+import threading
+import time
+
+def worker(thread_id):
+    print(f"Thread {thread_id} starting")
+    time.sleep(1)  # Simulate I/O
+    print(f"Thread {thread_id} finished")
+
+# Create threads
+threads = []
+for i in range(5):
+    t = threading.Thread(target=worker, args=(i,))
+    threads.append(t)
+    t.start()
+
+# Wait for all threads
+for t in threads:
+    t.join()
+
+print("All threads done")
+</pre>
+</div>
+
+<div class="section">
+<h2>Python and the GIL</h2>
+<p>The Global Interpreter Lock (GIL) is a mutex in CPython that prevents multiple native threads from executing Python bytecode simultaneously. This means:</p>
+<ul>
+<li><strong>CPU-bound workloads:</strong> Threads do NOT provide parallelism in Python. Only one thread executes Python code at a time. Use <code>multiprocessing</code> (separate processes, each with its own GIL) for CPU-bound work.</li>
+<li><strong>I/O-bound workloads:</strong> Threads ARE effective. When a thread performs I/O (network, disk, database), it releases the GIL. Other threads can execute Python code while waiting.</li>
+</ul>
+<pre>
+# CPU-bound — threads don't help (GIL)
+def cpu_heavy():
+    for _ in range(10**7):
+        pass  # Pure computation
+
+# Use multiprocessing instead:
+from multiprocessing import Process
+
+Process(target=cpu_heavy).start()
+
+# I/O-bound — threads help (GIL released during I/O)
+def io_heavy():
+    time.sleep(1)  # GIL released; other threads run
+
+threading.Thread(target=io_heavy).start()  # Effective
+</pre>
+</div>
+
+<div class="section">
+<h2>Beyond Python: Language Comparisons</h2>
+
+<h3>Go Goroutines</h3>
+<p>Lightweight user-space threads managed by the Go runtime (~4KB stack vs ~1MB for OS threads). M:N scheduling (M goroutines multiplexed onto N OS threads). Channels provide CSP-style concurrency.</p>
+<pre>
+// Go: goroutines + channels
+func worker(id int, jobs <-chan int, results chan<- int) {
+    for j := range jobs {
+        results <- j * 2
+    }
+}
+
+func main() {
+    jobs := make(chan int, 100)
+    results := make(chan int, 100)
+
+    for w := 1; w <= 3; w++ {
+        go worker(w, jobs, results)
+    }
+    for j := 1; j <= 5; j++ {
+        jobs <- j
+    }
+    close(jobs)
+    for r := 1; r <= 5; r++ {
+        <-results
+    }
+}
+</pre>
+
+<h3>Java Threads</h3>
+<p>Native OS threads (~1MB stack each). The <code>java.util.concurrent</code> package provides thread pools, concurrent collections, and synchronization utilities.</p>
+
+<h3>C++ std::thread</h3>
+<p>Native OS threads with minimal runtime overhead. Full control over memory ordering (<code>std::memory_order</code>), atomics, and lock-free programming.</p>
+</div>
+
+<div class="section">
+<h2>Async/Await as an Alternative</h2>
+<p>Single-threaded cooperative multitasking. A single thread manages many tasks, switching between them at await points (when waiting for I/O). Best for I/O-bound workloads. Lower overhead than threads (no context switch, no stack per task). Python asyncio, JavaScript async/await, Rust async.</p>
+<pre>
+# Python asyncio — single-threaded concurrent I/O
+import asyncio
+
+async def fetch(url):
+    async with aiohttp.ClientSession() as session:
+        async with session.get(url) as response:
+            return await response.text()
+
+async def main():
+    tasks = [fetch(url) for url in urls]
+    results = await asyncio.gather(*tasks)
+</pre>
+</div>
+
+<div class="section">
+<h2>Multithreading Pitfalls</h2>
+<ul>
+<li><strong>Thread starvation:</strong> Low-priority threads never get CPU time if higher-priority threads are always runnable.</li>
+<li><strong>Thread explosion:</strong> Creating a thread per task. With thousands of tasks, context switching overhead dominates. Use thread pools instead.</li>
+<li><strong>False sharing:</strong> Threads on different cores writing to variables on the same cache line (typically 64 bytes). Causes cache coherency traffic between cores.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="thread-safety.html">Thread Safety</a></li>
+<li><a href="race-conditions.html">Race Conditions</a></li>
+<li><a href="deadlocks.html">Deadlocks</a></li>
+</ul>
+</div>
+</body>
+</html>

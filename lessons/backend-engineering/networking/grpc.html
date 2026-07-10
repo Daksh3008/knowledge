@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>gRPC</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>gRPC</h1>
+<p>gRPC is a high-performance, language-agnostic Remote Procedure Call (RPC) framework that uses Protocol Buffers and runs over HTTP/2.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Developed by Google and now part of the Cloud Native Computing Foundation, gRPC is designed for efficient microservice-to-microservice communication. Unlike REST, which is resource-oriented (CRUD over HTTP), gRPC is action-oriented — you define service methods and their request/response types in a <code>.proto</code> file, then generate client and server code in any supported language. The binary Protocol Buffer serialization is significantly faster and smaller than JSON, making gRPC ideal for internal service meshes.</p>
+</div>
+
+<div class="section">
+<h2>How It Works</h2>
+<p>Services are defined in <code>.proto</code> files, then compiled:</p>
+<pre><code>// proto/user_service.proto
+syntax = "proto3";
+
+service UserService {
+    rpc GetUser (GetUserRequest) returns (User);
+    rpc ListUsers (ListUsersRequest) returns (stream User);
+    rpc UpdateUser (stream UpdateUserRequest) returns (User);
+    rpc Chat (stream ChatMessage) returns (stream ChatMessage);
+}
+
+message GetUserRequest {
+    string user_id = 1;
+}
+
+message User {
+    string id = 1;
+    string name = 2;
+    string email = 3;
+}</code></pre>
+<p><strong>Four service types:</strong></p>
+<table>
+<tr><th>Type</th><th>Description</th><th>Use case</th></tr>
+<tr><td>Unary</td><td>Single request → single response</td><td>Standard API calls</td></tr>
+<tr><td>Server streaming</td><td>Single request → stream of responses</td><td>Paginated data, log streaming</td></tr>
+<tr><td>Client streaming</td><td>Stream of requests → single response</td><td>File upload, batch processing</td></tr>
+<tr><td>Bidirectional</td><td>Two independent streams</td><td>Chat, real-time collaboration</td></tr>
+</table>
+<p>Compile the proto file to generate client/server stubs:</p>
+<pre><code>protoc --go_out=. --go-grpc_out=. user_service.proto
+protoc --python_out=. --grpc_python_out=. user_service.proto</code></pre>
+</div>
+
+<div class="section">
+<h2>Key Concepts</h2>
+<ul>
+<li><strong>Protocol Buffers:</strong> Binary serialization format — strongly typed, schema-driven, compact, and fast. Backward and forward compatible via field numbers.</li>
+<li><strong>HTTP/2:</strong> gRPC leverages multiplexing for concurrent RPCs over one connection, streaming via HTTP/2 frames, and efficient binary framing.</li>
+<li><strong>Code generation:</strong> <code>protoc</code> compiler with language-specific plugins generates type-safe client and server code.</li>
+<li><strong>Tools:</strong> <code>buf</code> for proto linting/breaking-change detection, <code>grpcurl</code> for debugging (like curl for gRPC), <code>grpc-gateway</code> for REST-to-gRPC translation.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<p><strong>Pros:</strong> Excellent performance (binary protocol, HTTP/2 multiplexing), strong typing with code generation, built-in streaming, polyglot (11+ languages), supports deadlines/cancellation propagation, and efficient for internal traffic.</p>
+<p><strong>Cons:</strong> Human-unreadable payloads (need tools like grpcurl), browser support requires gRPC-Web (with limitations), debugging is harder than REST, less ecosystem for public-facing APIs, not all load balancers handle HTTP/2 gRPC traffic well, and the client library interface can be less ergonomic than REST clients.</p>
+<p><strong>When to use:</strong> Microservice-to-microservice communication, polyglot environments, low-latency internal APIs, streaming use cases. Not ideal for public web APIs or browser-based clients without gRPC-Web.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="http2.html">HTTP/2</a></li>
+<li><a href="webhooks.html">Webhooks</a></li>
+<li><a href="http3.html">HTTP/3</a></li>
+</ul>
+</div>
+
+</body>
+</html>

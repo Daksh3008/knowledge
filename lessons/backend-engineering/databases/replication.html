@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Database Replication</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Database Replication</h1>
+<p>Replication is the process of copying data from one database to another, keeping multiple copies synchronized. It serves three primary goals: high availability, read scalability, and disaster recovery.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Replication lets you maintain identical copies of your data across multiple servers. If one server fails, another can take over (failover). You can also route read queries to replicas to distribute load. Replication topology, consistency guarantees, and conflict handling vary widely depending on the architecture chosen.</p>
+<p>Replication is distinct from sharding (sharding splits data; replication copies it). Many production systems combine both — each shard may have its own replicas.</p>
+</div>
+
+<div class="section">
+<h2>Replication Architectures</h2>
+
+<h3>Single-Leader (Master-Replica)</h3>
+<p>One node accepts writes (the leader). Changes are streamed to replicas (followers) asynchronously or synchronously. This is the most common architecture — used in PostgreSQL streaming replication, MySQL Group Replication, and many cloud database services.</p>
+
+<pre>
+-- On leader: all writes go here
+INSERT INTO users (name, email) VALUES ('Alice', 'alice@example.com');
+
+-- The change streams to followers via WAL (PostgreSQL) or binlog (MySQL)
+-- Followers can serve reads:
+SELECT * FROM users WHERE email = 'alice@example.com';  -- from follower
+</pre>
+
+<p><strong>Pros:</strong> simple, no write conflicts, widely supported. <strong>Cons:</strong> leader is a single point of failure for writes; all writes go to one node.</p>
+
+<h3>Multi-Leader</h3>
+<p>Multiple nodes accept writes. Each leader replicates its changes to all other leaders. Used in multi-datacenter deployments (writes in US-West replicated to US-East, etc.) and applications like collaborative editors (OT/CRDT-based).</p>
+
+<p>Conflict resolution is the key challenge. When two users update the same row concurrently on different leaders:</p>
+<ul>
+  <li><strong>Last-Write-Wins (LWW):</strong> the write with the latest timestamp wins. Simple but loses data.</li>
+  <li><strong>CRDTs (Conflict-Free Replicated Data Types):</strong> data types designed to merge automatically (e.g., counters, sets). Used in Riak and Redis CRDTs.</li>
+  <li><strong>Application-level resolution:</strong> record both versions and let the application (or user) decide later. Used in CouchDB.</li>
+  <li><strong>Conflict-free replication:</strong> assign each leader a unique ID for auto-increment values to avoid primary key conflicts.</li>
+</ul>
+
+<h3>Leaderless</h3>
+<p>Any node accepts reads and writes. Clients send writes to multiple nodes; reads also query multiple nodes to get the latest value. Used by Amazon DynamoDB, Apache Cassandra, and Riak.</p>
+
+<p>Consistency mechanisms:</p>
+<ul>
+  <li><strong>Read repair:</strong> on read, detect stale replicas and update them.</li>
+  <li><strong>Hinted handoff:</strong> if a replica is down, another node temporarily accepts its writes and forwards them when the replica recovers.</li>
+  <li><strong>Quorum:</strong> <code>W + R > N</code> ensures read and write quorums overlap, guaranteeing strong consistency. N = replication factor, W = nodes that must acknowledge write, R = nodes that must respond to read.</li>
+</ul>
+
+<pre>
+-- Cassandra example: replication factor 3, eventual consistency
+CREATE KEYSPACE myapp WITH replication = {
+  'class': 'SimpleStrategy',
+  'replication_factor': 3
+};
+</pre>
+</div>
+
+<div class="section">
+<h2>Replication Topologies</h2>
+
+<p>Nodes can be connected in different shapes:</p>
+
+<table>
+  <tr><th>Topology</th><th>Description</th><th>Use Case</th></tr>
+  <tr><td>Chain</td><td>A → B → C (cascading)</td><td>Reduce load on primary (B ships WAL to C)</td></tr>
+  <tr><td>Tree / Fan-out</td><td>Primary → multiple secondaries</td><td>Read scaling</td></tr>
+  <tr><td>Star</td><td>Central primary, direct connections to all replicas</td><td>Simple management, best performance</td></tr>
+  <tr><td>Bidirectional</td><td>Two primaries replicate to each other</td><td>Active-passive failover</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Async vs Sync Replication</h2>
+
+<table>
+  <tr><th>Mode</th><th>Behavior</th><th>Data Loss Risk</th><th>Write Latency</th></tr>
+  <tr><td>Asynchronous</td><td>Primary commits without waiting for replica</td><td>Small window (if primary crashes before replica receives)</td><td>Low</td></tr>
+  <tr><td>Synchronous</td><td>Primary waits for at least one replica to confirm</td><td>None (if at least one sync replica is up)</td><td>Higher (network round-trip)</td></tr>
+</table>
+
+<pre>
+-- PostgreSQL: configure synchronous replication
+-- postgresql.conf on primary:
+synchronous_standby_names = 'FIRST 1 (replica1, replica2)'
+-- Now primary waits for at least one replica to acknowledge each write commit
+</pre>
+</div>
+
+<div class="section">
+<h2>Use Cases</h2>
+
+<ul>
+  <li><strong>High Availability</strong> — automatically promote a replica when the primary fails. Failover time depends on detection and promotion speed. Tools: Patroni, Repmgr, AWS RDS Multi-AZ.</li>
+  <li><strong>Read Scaling</strong> — distribute read traffic across multiple replicas. Each replica adds capacity for read-heavy workloads.</li>
+  <li><strong>Disaster Recovery</strong> — maintain a replica in a different region or data center. If the entire region fails, promote the remote replica.</li>
+  <li><strong>Data Locality</strong> — keep a copy of data close to users in different geographic regions (read-only replicas).</li>
+  <li><strong>Analytics Offloading</strong> — run heavy analytical queries on a replica (or a dedicated reporting replica) without impacting production.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Replication in Practice</h2>
+
+<h3>PostgreSQL Streaming Replication</h3>
+<pre>
+-- Check replication status on primary:
+SELECT application_name, state, sync_state, write_lag FROM pg_stat_replication;
+
+-- Check lag on replica:
+SELECT now() - pg_last_xact_replay_timestamp() AS replication_lag;
+</pre>
+
+<h3>MySQL Binary Log Replication</h3>
+<pre>
+-- On replica: check status
+SHOW SLAVE STATUS\G
+-- Key fields: Seconds_Behind_Master, Slave_IO_Running, Slave_SQL_Running
+</pre>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+  <li><strong>Always monitor replication lag</strong> — set alerts for lag exceeding your tolerance (e.g., 10 seconds for async replication).</li>
+  <li><strong>Test failover regularly</strong> — verify that promoting a replica works and that the application reconnects correctly.</li>
+  <li><strong>Use separate networks</strong> — replication traffic should be on a low-latency, dedicated network to minimize lag.</li>
+  <li><strong>Handle replica failure gracefully</strong> — if a replica fails, the application should route reads to other replicas or the primary.</li>
+  <li><strong>For cross-region replication, use async</strong> — synchronous replication across continents adds prohibitive latency.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+  <li><a href="read-replicas.html">Read Replicas</a></li>
+  <li><a href="leader-election.html">Leader Election</a></li>
+  <li><a href="sharding.html">Sharding</a></li>
+</ul>
+</div>
+</body>
+</html>

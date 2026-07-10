@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DNS — Domain Name System</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>DNS — Domain Name System</h1>
+<p>DNS maps human-readable domain names (like <code>example.com</code>) to machine-readable IP addresses — it's the phonebook of the internet.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>DNS is a hierarchical, distributed naming system that translates domain names into IP addresses so browsers and other clients can load internet resources. Without DNS, you'd need to remember <code>93.184.216.34</code> instead of <code>example.com</code>. Every internet request begins with a DNS lookup, making it one of the most critical infrastructure components of the web.</p>
+</div>
+
+<div class="section">
+<h2>How It Works</h2>
+<p>The resolution process follows a strict hierarchy:</p>
+<ol>
+<li><strong>Recursive resolver</strong> (usually your ISP's or Cloudflare's 1.1.1.1) receives your query</li>
+<li><strong>Root server</strong> responds with the TLD server address (.com, .org, .net)</li>
+<li><strong>TLD server</strong> responds with the authoritative nameserver for the domain</li>
+<li><strong>Authoritative nameserver</strong> returns the actual IP address (A or AAAA record)</li>
+</ol>
+<p>Use <code>dig</code> to trace resolution:</p>
+<pre><code>dig example.com A          # Lookup A record
+dig +trace example.com     # Trace full resolution path
+dig example.com ANY         # Query all record types</code></pre>
+<p>Other useful tools:</p>
+<pre><code>nslookup example.com
+whois example.com</code></pre>
+</div>
+
+<div class="section">
+<h2>Key Concepts</h2>
+<table>
+<tr><th>Record Type</th><th>Purpose</th></tr>
+<tr><td><code>A</code></td><td>Maps domain to IPv4 address</td></tr>
+<tr><td><code>AAAA</code></td><td>Maps domain to IPv6 address</td></tr>
+<tr><td><code>CNAME</code></td><td>Canonical name alias (one domain to another)</td></tr>
+<tr><td><code>MX</code></td><td>Mail exchange server priority</td></tr>
+<tr><td><code>NS</code></td><td>Authoritative nameserver delegation</td></tr>
+<tr><td><code>TXT</code></td><td>Arbitrary text (SPF, DKIM, domain verification)</td></tr>
+<tr><td><code>SRV</code></td><td>Service location (host + port for specific services)</td></tr>
+</table>
+<p><strong>TTL</strong> (Time To Live) controls how long a resolver caches a record. Short TTLs (60s) enable fast propagation but increase query load. Long TTLs (86400s = 24h) reduce load but delay updates during migrations.</p>
+<p><strong>Propagation delay</strong> is the time it takes for DNS changes to reach all resolvers worldwide — bounded by TTL values at each caching layer.</p>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<p><strong>Pros:</strong> Highly resilient (no single point of failure), hierarchical caching reduces load, supports extensive record types for various services.</p>
+<p><strong>Cons:</strong> Propagation delays complicate migrations, vulnerable to cache poisoning without DNSSEC, configuration errors can take the entire domain offline, and the distributed nature makes debugging slow.</p>
+<p><strong>When to use:</strong> Always — DNS is mandatory for any internet-facing service. Use short TTLs during migrations, always enable DNSSEC, and implement split-horizon DNS (different internal vs external resolution) for hybrid deployments.</p>
+</div>
+
+<div class="section">
+<h2>Security</h2>
+<p><strong>DNSSEC</strong> cryptographically signs DNS records so resolvers can verify authenticity, preventing cache-poisoning attacks. <strong>DNS over HTTPS (DoH)</strong> and <strong>DNS over TLS (DoT)</strong> encrypt the query itself to prevent eavesdropping. <strong>Split-horizon DNS</strong> returns internal IPs inside a network and external IPs outside, preventing internal service exposure.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="tcp-vs-udp.html">TCP vs UDP</a></li>
+<li><a href="tls.html">TLS</a></li>
+<li><a href="http2.html">HTTP/2</a></li>
+</ul>
+</div>
+
+</body>
+</html>

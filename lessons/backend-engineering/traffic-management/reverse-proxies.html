@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reverse Proxies</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Reverse Proxies</h1>
+<p>A reverse proxy sits in front of backend servers, intercepting and forwarding client requests. It provides a layer of abstraction, security, and performance enhancement between clients and your application servers.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Unlike a forward proxy (which acts on behalf of clients — e.g., a corporate proxy filtering employee web traffic), a reverse proxy acts on behalf of <em>servers</em>. Clients connect to the reverse proxy without knowing about the backend servers behind it. This abstraction enables centralized handling of cross-cutting concerns: SSL termination, caching, compression, load balancing, access control, and request/response transformation.</p>
+<p>Reverse proxies operate at Layer 7 (application layer), meaning they can inspect HTTP headers, cookies, and bodies to make routing and transformation decisions. NGINX is the most widely used reverse proxy — its event-driven, non-blocking architecture handles tens of thousands of concurrent connections with minimal resource consumption.</p>
+</div>
+
+<div class="section">
+<h2>Key Functions</h2>
+
+<h3>SSL/TLS Termination</h3>
+<p>The reverse proxy handles HTTPS encryption/decryption, offloading this expensive operation from backend servers. Backend servers communicate over plain HTTP on an internal network, which is acceptable within a trusted network boundary.</p>
+<pre><code># NGINX: SSL termination
+server {
+    listen 443 ssl;
+    ssl_certificate /etc/ssl/certs/example.crt;
+    ssl_certificate_key /etc/ssl/private/example.key;
+
+    location / {
+        proxy_pass http://backend:3000;  # plain HTTP to backend
+    }
+}
+</code></pre>
+
+<h3>Caching</h3>
+<p>Reverse proxies can cache responses from backend servers and serve them directly on subsequent identical requests. This dramatically reduces load on application servers and improves response times for cacheable content.</p>
+<pre><code># NGINX: caching
+proxy_cache_path /var/cache/nginx levels=1:2 keys_zone=mycache:10m;
+server {
+    location / {
+        proxy_cache mycache;
+        proxy_cache_valid 200 302 60m;
+        proxy_pass http://backend:3000;
+    }
+}
+</code></pre>
+
+<h3>Compression</h3>
+<p>Compress responses (gzip, brotli) before sending to clients. Reduces bandwidth costs and improves page load times — especially important for text-heavy content like HTML, JSON, CSS, and JavaScript.</p>
+<pre><code># NGINX: gzip compression
+gzip on;
+gzip_types text/html application/json text/css application/javascript;
+gzip_comp_level 6;
+</code></pre>
+
+<h3>Access Control & Security</h3>
+<p>Enforce IP whitelisting, block malicious requests (SQL injection, XSS), and absorb DDoS attacks at the proxy layer before they reach the application.</p>
+<pre><code># NGINX: IP whitelisting
+location /admin {
+    allow 10.0.0.0/8;
+    deny all;
+    proxy_pass http://backend:3000;
+}
+</code></pre>
+
+<h3>Request/Response Transformation</h3>
+<p>Modify headers, rewrite URLs, inject content, or translate protocols. Common uses: adding CORS headers, stripping Server headers, rewriting legacy URL paths to new endpoints.</p>
+<pre><code># NGINX: header injection
+location /api/ {
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_pass http://backend:3000;
+}
+
+# URL rewriting
+rewrite ^/old-path/(.*) /new-path/$1 permanent;
+</code></pre>
+</div>
+
+<div class="section">
+<h2>Forward Proxy vs. Reverse Proxy</h2>
+<table>
+<tr><th></th><th>Forward Proxy</th><th>Reverse Proxy</th></tr>
+<tr><td><strong>Acts for</strong></td><td>Clients (hides client identity)</td><td>Servers (hides server topology)</td></tr>
+<tr><td><strong>Use case</strong></td><td>Bypass geo-restrictions, corporate content filtering</td><td>Load balancing, SSL termination, caching</td></tr>
+<tr><td><strong>Configured on</strong></td><td>Client side (browser/OS proxy settings)</td><td>Server side (DNS points to proxy)</td></tr>
+<tr><td><strong>Example</strong></td><td>Squid, corporate proxy, VPN</td><td>NGINX, HAProxy, Cloudflare</td></tr>
+<tr><td><strong>Inline</strong> vs remote</td><td>Gateway (forward proxy on same infra as client)</td><td>Reverse (remote, on network edge)</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Popular Tools</h2>
+<table>
+<tr><th>Tool</th><th>Architecture</th><th>Key Strength</th></tr>
+<tr><td><strong>NGINX</strong></td><td>Event-driven, multi-process</td><td>High concurrency, also serves static files, wide ecosystem</td></tr>
+<tr><td><strong>HAProxy</strong></td><td>Single-process, event-driven</td><td>Extreme performance (TCP/HTTP), rich ACL engine</td></tr>
+<tr><td><strong>Apache httpd</strong></td><td>Process/thread-per-connection</td><td>Flexible configuration, .htaccess, module ecosystem</td></tr>
+<tr><td><strong>Caddy</strong></td><td>Go-based, multi-threaded</td><td>Automatic HTTPS (Let's Encrypt), simple config syntax</td></tr>
+<tr><td><strong>Envoy</strong></td><td>C++ event-driven</td><td>Service mesh (data plane), dynamic config via xDS, rich telemetry</td></tr>
+<tr><td><strong>Traefik</strong></td><td>Go-based</td><td>Auto-service discovery (Docker, K8s, Consul), auto TLS, middleware chain</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+<li><strong>Set correct X-Forwarded-* headers</strong> so your backend knows the original client IP, protocol, and host. Without this, logging, rate limiting, and geo-blocking all break.</li>
+<li><strong>Always terminate TLS at the proxy</strong> and use HTTP internally. This centralizes certificate management and reduces CPU load on application servers.</li>
+<li><strong>Size the proxy buffer pool</strong> carefully. Too small: frequent disk I/O. Too large: memory waste. Monitor buffer usage under load.</li>
+<li><strong>Use a single, well-configured proxy</strong> rather than chaining multiple proxies. Each hop adds latency and complexity.</li>
+<li><strong>Log at the proxy level.</strong> Centralized logging catches all traffic — including requests that never reach the backend (e.g., blocked by access control).</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<ul>
+<li><strong>Single point of failure</strong> if not deployed in HA configuration (multiple proxy instances with load-balanced traffic).</li>
+<li><strong>Increased latency</strong> from an extra network hop (typically sub-millisecond for well-configured proxies on the same host/network).</li>
+<li><strong>Configuration complexity</strong> increases with each feature added — a misconfigured proxy can silently break routing, caching, or authentication.</li>
+<li><strong>Debugging becomes harder</strong> when the proxy layer is opaque. Use structured logging, request IDs, and distributed tracing to pierce the veil.</li>
+<li><strong>Proxy configuration drift</strong> across environments (dev, staging, prod) frequently causes deployment failures. Keep configs in version control and automate testing.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="load-balancing.html">Load Balancing</a></li>
+<li><a href="api-gateways.html">API Gateways</a></li>
+<li><a href="rate-limiting.html">Rate Limiting</a></li>
+</ul>
+</div>
+
+</body>
+</html>

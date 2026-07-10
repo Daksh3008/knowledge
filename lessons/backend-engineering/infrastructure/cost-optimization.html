@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cloud Cost Optimization</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Cloud Cost Optimization</h1>
+<p>Reducing cloud spend without sacrificing reliability, performance, or security. Cloud waste is pervasive — most organizations waste 30–40% of their cloud spend on idle resources, over-provisioned instances, and unnecessary data transfer.</p>
+
+<div class="section">
+<h2>Compute Optimization</h2>
+<p><strong>Right-sizing:</strong> Match instance types to actual workload requirements. A t3.medium (2 vCPU, 4 GB RAM) might handle your web server perfectly, but someone provisioned an m5.large (2 vCPU, 8 GB RAM) "just in case." Use CloudWatch metrics or AWS Compute Optimizer to identify over- and under-provisioned instances. <strong>Reserved Instances / Committed Use Discounts:</strong> 1-year or 3-year commitment saves 30–60% compared to on-demand. Best for stable, predictable workloads (databases, production application servers). <strong>Spot Instances:</strong> Up to 90% discount for fault-tolerant workloads. Ideal for batch processing, CI/CD runners, stateless workers, and anything that can survive interruption. Use Spot for stateless containers in EKS or ECS — the cluster can rebalance across spot pools dynamically. <strong>Auto-scaling:</strong> Scale down to zero (or close to it) during low traffic. A development environment running 24/7 at full capacity is unnecessary — schedule it to shut down overnight and on weekends.</p>
+</div>
+
+<div class="section">
+<h2>Storage and Network Optimization</h2>
+<p><strong>Lifecycle policies:</strong> Transition data to cheaper storage tiers as it ages. S3 Standard → S3 Infrequent Access after 30 days → S3 Glacier after 90 days → S3 Glacier Deep Archive after 365 days. Each transition cuts storage cost by roughly half. <strong>Delete unused resources:</strong> Unattached EBS volumes, old EBS snapshots, unused load balancers, unassociated Elastic IPs. These accumulate silently and cost money. Set up AWS Config rules or use tools like CloudHealth to detect them. <strong>Network costs:</strong> Inter-region data transfer is $0.02–$0.09/GB. Applications that shuttle data between regions (e.g., us-east-1 and eu-west-1) can run up significant bills. Consolidate within the same region where possible. CloudFront can reduce origin load and improve latency — cache at the edge, serve from origin less frequently. Data transfer to CloudFront is cheaper than direct origin traffic.</p>
+</div>
+
+<div class="section">
+<h2>Governance and Culture</h2>
+<p><strong>Tag resources:</strong> Every resource gets tags: Environment (dev/staging/prod), Team, Project, Cost Center. This enables cost allocation and chargeback. <strong>Budgets and alerts:</strong> Set budget thresholds with alerts at 50%, 80%, 90%, and 100%. When the dev team blows past their monthly budget, they get a notification. <strong>Regular reviews:</strong> Schedule monthly cost reviews. Look at the top 10 spend items and ask: "Is every dollar here necessary?" <strong>Savings Plans:</strong> AWS Compute Savings Plan (commits to a hourly spend amount, applies across instance families, regions, and compute services — EC2, Lambda, Fargate) is more flexible than Reserved Instances. It covers Lambda and Fargate, which RIs don't.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="infrastructure-as-code.html">Infrastructure as Code (IaC)</a></li>
+<li><a href="../../containers/kubernetes.html">Kubernetes</a></li>
+<li><a href="../../caching/cdn.html">CDN</a></li>
+</ul>
+</div>
+</body>
+</html>

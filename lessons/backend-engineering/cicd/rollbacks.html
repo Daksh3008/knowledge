@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rollbacks</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Rollbacks</h1>
+<p>Rollbacks revert a deployment to a previous known-good version when the new version fails. Fast, reliable rollbacks are a critical safety net for continuous deployment.</p>
+
+<div class="section">
+<h2>Automated vs Manual Rollbacks</h2>
+<p><strong>Automated rollback:</strong> The pipeline detects failure (error rate spike, health check failure, latency increase) and automatically reverts to the last known-good version. Common in canary releases and progressive delivery.</p>
+<pre><code># Flagger auto-rollback on metric failure
+status:
+  canary:
+    failedChecks: 3    # after 3 failed metric checks
+  phase: Failed         # auto-rolls back to primary</code></pre>
+<p><strong>Manual rollback:</strong> An operator initiates the rollback via tooling when they detect a problem the automation missed (e.g., subtle data corruption).</p>
+<pre><code># Kubernetes manual rollback
+kubectl rollout undo deployment/myapp
+
+# Rollback to a specific revision
+kubectl rollout undo deployment/myapp --to-revision=3
+
+# View revision history
+kubectl rollout history deployment/myapp</code></pre>
+</div>
+
+<div class="section">
+<h2>Rollback Strategies</h2>
+<table>
+<tr><th>Strategy</th><th>Speed</th><th>Best for</th></tr>
+<tr><td><strong>Instant switch</strong> (blue-green)</td><td>Seconds</td><td>Critical failures — revert load balancer from Green to Blue</td></tr>
+<tr><td><strong>Gradual rollback</strong> (reverse rolling update)</td><td>Minutes</td><td>Rolling deployments — reverse the update process, one batch at a time</td></tr>
+<tr><td><strong>Rebuild from artifact</strong></td><td>Minutes</td><td>When previous artifact is tagged and stored — re-deploy v1 image</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>The Database Rollback Problem</h2>
+<p>Application code is easy to rollback — deploy the old artifact. Database schema changes are not:</p>
+<ul>
+<li><strong>Destructive migration:</strong> If v2 dropped a column, rolling back to v1 will crash (v1 expects the column).</li>
+<li><strong>Data transformation:</strong> If v2 renamed all email domains from <code>@old.com</code> to <code>@new.com</code>, the data is already transformed. Rolling back code won't undo the data change.</li>
+</ul>
+<p><strong>Mitigations:</strong></p>
+<ul>
+<li><strong>Expand-contract pattern:</strong> Never remove columns or tables in the same deployment that stops using them. Add columns first, deploy, then remove old columns in a later deployment.</li>
+<li><strong>Write-down migrations:</strong> All schema changes must be reversible (<code>up</code> and <code>down</code> scripts). Test the <code>down</code> migration before deploying <code>up</code>.</li>
+<li><strong>Keep old version serving:</strong> Don't immediately decommission the old version. Keep it warm for at least one deployment cycle.</li>
+</ul>
+<pre><code># Reversible migration
+-- up migration
+ALTER TABLE users ADD COLUMN display_name VARCHAR(255);
+
+-- down migration
+ALTER TABLE users DROP COLUMN display_name;</code></pre>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+<li><strong>Preserve artifacts:</strong> Tag every build artifact with a unique version (git commit SHA, semantic version). Never overwrite a tag.</li>
+<li><strong>Test your rollback:</strong> Practice rollbacks in non-production environments. A rollback you've never tested will fail at 3am.</li>
+<li><strong>Version-locked configs:</strong> Ensure the rolled-back version gets its matching configuration — not the new version's config.</li>
+<li><strong>Monitor during rollback:</strong> A rollback is a deployment too — monitor the same metrics during the rollback process.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="ci-cd.html">CI/CD</a></li>
+<li><a href="blue-green-deployments.html">Blue-Green Deployments</a></li>
+<li><a href="canary-releases.html">Canary Releases</a></li>
+<li><a href="rolling-deployments.html">Rolling Deployments</a></li>
+</ul>
+</div>
+</body>
+</html>

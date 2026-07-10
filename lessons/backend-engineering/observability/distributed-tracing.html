@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Distributed Tracing</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Distributed Tracing</h1>
+<p>Distributed tracing tracks a single request across multiple services, showing the full path, timing, and errors at each hop.</p>
+
+<div class="section">
+<h2>Traces and Spans</h2>
+<p>A <strong>trace</strong> is a tree of <strong>spans</strong>, where each span represents one unit of work — an HTTP request, a database query, a message publish, or an internal function call.</p>
+<pre><code>Trace: GET /api/orders (trace_id = abc123)
+├── Span: API Gateway (2ms)
+├── Span: Auth Service — validate token (5ms)
+├── Span: Order Service — get orders (150ms)
+│   ├── Span: PostgreSQL — SELECT * FROM orders (120ms)
+│   └── Span: Redis — cache check (3ms)
+└── Span: Response serialization (1ms)</code></pre>
+<p>Each span has these fields:</p>
+<ul>
+<li><strong>Operation name:</strong> <code>HTTP GET /api/orders</code>, <code>DB SELECT orders</code></li>
+<li><strong>Start/end timestamps:</strong> precise timing for latency analysis</li>
+<li><strong>Tags/labels:</strong> HTTP method, status code, database instance, error message</li>
+<li><strong>Logs:</strong> Events within the span — cache miss, retry attempt, exception thrown</li>
+<li><strong>Span context:</strong> <code>trace_id</code>, <code>span_id</code>, <code>parent_span_id</code> — the tree structure</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Propagation</h2>
+<p>Trace context is passed between services via HTTP headers (or message metadata for async). The W3C Trace Context standard defines:</p>
+<pre><code># W3C traceparent header format
+traceparent = 00-trace_id-span_id-trace_flags
+
+# Example
+traceparent: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01
+
+# In code (OpenTelemetry)
+import { trace } from '@opentelemetry/api';
+const ctx = trace.setSpan(trace.getActiveContext(), span);
+const headers = { traceparent: `00-${traceId}-${spanId}-01` };
+fetch(url, { headers });</code></pre>
+<p>Without propagation, each service produces isolated traces that cannot be connected — defeating the purpose of distributed tracing.</p>
+</div>
+
+<div class="section">
+<h2>OpenTelemetry</h2>
+<p>OpenTelemetry (OTel) is the vendor-neutral standard for generating, collecting, and exporting telemetry data (traces, metrics, logs). It replaces OpenTracing and OpenCensus.</p>
+<pre><code>// Auto-instrumentation (Python example)
+from opentelemetry.instrumentation.flask import FlaskInstrumentor
+app = Flask(__name__)
+FlaskInstrumentor().instrument_app(app)
+
+// Manual instrumentation
+from opentelemetry import trace
+tracer = trace.get_tracer(__name__)
+with tracer.start_as_current_span("process_order") as span:
+    span.set_attribute("order_id", order_id)
+    result = process_order(order_id)</code></pre>
+</div>
+
+<div class="section">
+<h2>Sampling</h2>
+<p>Sampling is necessary at scale — you cannot trace every request in a high-throughput system.</p>
+<ul>
+<li><strong>Head-based:</strong> Decision at request start. Fixed probability (e.g., 1%). Simple but may miss rare errors.</li>
+<li><strong>Tail-based:</strong> Decision after request completes. Can conditionally sample all error traces plus 1% of success traces. More expensive but more useful.</li>
+<li><strong>Probabilistic:</strong> Random sample. Simple, but noisy — low-volume services may get zero traces.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="observability.html">Observability</a></li>
+<li><a href="logging.html">Logging</a></li>
+<li><a href="metrics.html">Metrics</a></li>
+</ul>
+</div>
+</body>
+</html>

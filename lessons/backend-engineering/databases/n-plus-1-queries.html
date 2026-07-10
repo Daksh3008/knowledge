@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>N+1 Query Problem</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>N+1 Query Problem</h1>
+<p>The N+1 query problem occurs when an application executes one query to fetch N parent rows, then executes N additional queries — one for each parent — to fetch related child rows. This turns a potentially inexpensive 2-query operation into an O(N+1) disaster as N grows.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Consider a blog with posts and comments. Naive code fetches all posts (1 query), then iterates over them and fetches comments per post (N queries). With 100 posts, that's 101 database round-trips. Each round-trip incurs network latency, query parsing, planning, and result serialization — magnifying the problem far beyond the actual data volume.</p>
+<p>The N+1 pattern is the single most common performance anti-pattern in applications using ORMs (Object-Relational Mappers) and GraphQL resolvers, precisely because the abstraction hides the underlying query count.</p>
+</div>
+
+<div class="section">
+<h2>Detection</h2>
+<p>Look for these signs:</p>
+<ul>
+  <li><strong>Database query logs</strong> show 100+ near-identical queries differing only in a WHERE clause value.</li>
+  <li><strong>ORM query logging</strong> (e.g., Django's <code>connection.queries</code>, SQLAlchemy's <code>echo=True</code>) shows repeated queries in a loop pattern.</li>
+  <li><strong>Response time</strong> grows linearly with N, not logarithmically.</li>
+  <li><strong>GraphQL:</strong> a single resolver calling a child resolver that issues a separate DB query per parent.</li>
+</ul>
+
+<pre>
+-- Database log shows this pattern 100 times:
+SELECT * FROM comments WHERE post_id = 1;
+SELECT * FROM comments WHERE post_id = 2;
+SELECT * FROM comments WHERE post_id = 3;
+-- ... 97 more ...
+</pre>
+</div>
+
+<div class="section">
+<h2>Fixes</h2>
+
+<h3>SQL: JOIN or Batch Fetch</h3>
+<pre>
+-- N+1 version:
+SELECT * FROM posts;                                    -- 1 query
+SELECT * FROM comments WHERE post_id = ?;               -- N queries
+
+-- Fixed with JOIN:
+SELECT p.*, c.* FROM posts p
+LEFT JOIN comments c ON c.post_id = p.id;               -- 1 query
+
+-- Fixed with batch fetch:
+SELECT * FROM posts;                                    -- 1 query
+SELECT * FROM comments WHERE post_id IN (1, 2, 3, ...); -- 1 query
+</pre>
+
+<h3>PostgreSQL: LATERAL Join</h3>
+<p>When you need only the top-N related rows per parent, a lateral join shines:</p>
+<pre>
+-- Fetch each post with its 3 most recent comments:
+SELECT p.id, p.title, c.body
+FROM posts p
+LEFT JOIN LATERAL (
+  SELECT body FROM comments
+  WHERE comments.post_id = p.id
+  ORDER BY created_at DESC
+  LIMIT 3
+) c ON true;
+</pre>
+
+<h3>Python (Django)</h3>
+<pre>
+# N+1: renders N+1 queries (default lazy loading)
+posts = Post.objects.all()
+for post in posts:
+    print(post.comments.count())
+
+# Fixed with select_related (for ForeignKey, OneToOne):
+posts = Post.objects.select_related('author').all()
+
+# Fixed with prefetch_related (for ManyToMany, reverse FK):
+posts = Post.objects.prefetch_related('comment_set').all()
+# This executes 2 queries: one for posts, one for all related comments
+</pre>
+
+<h3>Python (SQLAlchemy)</h3>
+<pre>
+# N+1:
+posts = session.query(Post).all()
+for post in posts:
+    print(len(post.comments))
+
+# Fixed with joinedload:
+posts = session.query(Post).options(joinedload(Post.comments)).all()
+
+# Fixed with subqueryload:
+posts = session.query(Post).options(subqueryload(Post.comments)).all()
+</pre>
+
+<h3>Node (Prisma)</h3>
+<pre>
+// N+1:
+const posts = await prisma.post.findMany();
+for (const post of posts) {
+  const comments = await prisma.comment.findMany({ where: { postId: post.id } });
+}
+
+// Fixed with include:
+const posts = await prisma.post.findMany({
+  include: { comments: true }
+});
+// Generates: SELECT * FROM posts + SELECT * FROM comments WHERE post_id IN (...)
+
+// Fixed with select (nested):
+const posts = await prisma.post.findMany({
+  select: { id: true, title: true, comments: { select: { body: true } } }
+});
+</pre>
+
+<h3>GraphQL: DataLoader</h3>
+<p>DataLoader batches individual <code>load(key)</code> calls across a single tick into one batched query, and caches results per request.</p>
+<pre>
+const commentLoader = new DataLoader(async (postIds) => {
+  const comments = await db.query(
+    'SELECT * FROM comments WHERE post_id = ANY($1) ORDER BY post_id',
+    [postIds]
+  );
+  // Group by post_id
+  return postIds.map(id => comments.filter(c => c.post_id === id));
+});
+
+// Resolver — no N+1:
+const resolvers = {
+  Post: {
+    comments: (post) => commentLoader.load(post.id),
+  },
+};
+</pre>
+</div>
+
+<div class="section">
+<h2>When N+1 Is Acceptable</h2>
+<ul>
+  <li><strong>Small N</strong> — fewer than 10 parent rows (e.g., admin panel listing the last 5 orders). The overhead of eager loading (larger query, memory pressure) can exceed the cost of N small queries.</li>
+  <li><strong>Lazy loading is explicit</strong> — if the ORM clearly signals that a query is being executed (e.g., Django's <code>{% for comment in post.comments.all %}</code> is obvious in templates), the problem is visible and can be addressed.</li>
+  <li><strong>Admin dashboards</strong> — internal tools where latency is less critical and data volumes are small.</li>
+  <li><strong>Computed/aggregate data</strong> — sometimes pre-computing the data with a dedicated query is simpler than eager-loading complex object graphs.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+  <li><strong>Enable query logging during development</strong> — catch N+1 patterns before they reach production.</li>
+  <li><strong>Use ORM-level tools</strong> — Django's <code>nplusone</code> library, Rails' <code>bullet</code> gem, or manual query counters.</li>
+  <li><strong>Start with eager loading</strong> — default to <code>select_related</code>/<code>prefetch_related</code> and relax only when profiling shows it's too aggressive.</li>
+  <li><strong>In GraphQL, batch by default</strong> — always use DataLoader per ressource; never fetch in a resolver directly.</li>
+  <li><strong>Set database statement timeout</strong> — a runaway N+1 should be killed by the DB, not left to consume resources.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+  <li><a href="query-optimization.html">Query Optimization</a></li>
+  <li><a href="connection-pooling.html">Connection Pooling</a></li>
+</ul>
+</div>
+</body>
+</html>

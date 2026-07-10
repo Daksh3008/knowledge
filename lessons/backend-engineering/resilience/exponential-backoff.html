@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Exponential Backoff</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+</style>
+</head>
+<body class="content">
+<h1>Exponential Backoff</h1>
+<p>Doubles the delay between consecutive retries. This prevents overwhelming an already-struggling service with rapid retries while ensuring the total retry window stays bounded.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>When a request fails, waiting a fixed interval before retrying seems reasonable — but if many clients fail simultaneously, they all retry at the same time, creating a "thundering herd" that amplifies the load. Exponential backoff spreads retries over time: the first retry waits briefly, the second waits longer, and so on, capped at a maximum delay.</p>
+</div>
+
+<div class="section">
+<h2>Pattern</h2>
+<p>The delay doubles with each attempt: <code>delay = min(base_delay × 2^n, max_delay)</code>. With base=1s and max=60s: 1s, 2s, 4s, 8s, 16s, 32s, 60s, 60s&hellip; This gives the downstream service breathing room — the rapid early retries catch transient blips while the capped later delays prevent unbounded waits.</p>
+</div>
+
+<div class="section">
+<h2>Jitter</h2>
+<p>Without jitter, all clients using the same base delay retry in lockstep. Jitter randomizes the delay to spread load evenly. Three common strategies:</p>
+<p><strong>Full jitter:</strong> <code>sleep = random(0, cap)</code> — AWS's recommended approach. Simple and effective. Example: with base=1s, attempt=3, cap=8s: sleep = random(0, 8) seconds.</p>
+<p><strong>Equal jitter:</strong> <code>sleep = cap/2 + random(0, cap/2)</code> — keeps some structure while adding randomness. Prone to less "bursty" but slightly more wait.</p>
+<p><strong>Decorrelated jitter:</strong> <code>sleep = random(cap, 3×cap)</code> — more aggressive spread. Used by some AWS SDKs for very large-scale clients.</p>
+</div>
+
+<div class="section">
+<h2>Code Example</h2>
+<pre><code>import random
+import time
+import requests
+
+def fetch_with_backoff(url: str, max_retries: int = 5) -> dict:
+    base_delay = 1.0
+    max_delay = 60.0
+
+    for attempt in range(max_retries):
+        try:
+            resp = requests.get(url, timeout=5)
+            resp.raise_for_status()
+            return resp.json()
+        except requests.exceptions.RequestException:
+            if attempt == max_retries - 1:
+                raise
+
+            cap = min(base_delay * (2 ** attempt), max_delay)
+            sleep = random.uniform(0, cap)  # Full jitter
+            time.sleep(sleep)
+
+    raise RuntimeError("Unreachable")
+</code></pre>
+</div>
+
+<div class="section">
+<h2>Comparison: Fixed vs Exponential</h2>
+<p><strong>Fixed retry intervals</strong> cause thundering herd: after a 5-second outage, all clients retrying every 5 seconds create synchronized waves of load. <strong>Exponential backoff with jitter</strong> spreads retries across the window: after a 5-second outage, retries arrive at random points, never overwhelming the recovering service.</p>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<p>AWS SDKs and Google HTTP clients implement exponential backoff with full jitter by default — prefer built-in implementations over custom ones. Set a reasonable cap (30-60 seconds) so retries don't stretch into minutes. Combine with a maximum retry count (3-5) — no retry strategy justifies infinite retries. Log the calculated delay and attempt number for observability.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="retries.html">Retries</a></li>
+<li><a href="circuit-breakers.html">Circuit Breaker</a></li>
+<li><a href="timeouts.html">Timeouts</a></li>
+</ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Server-Sent Events (SSE)</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Server-Sent Events (SSE)</h1>
+<p>SSE is a unidirectional server-to-client streaming protocol over a single HTTP connection, designed for real-time feed-style updates.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Server-Sent Events provide a simple way for servers to push data to browsers over a single HTTP connection — no upgrade required, no special handshake. Unlike WebSockets, SSE is strictly unidirectional (server → client). This makes it ideal for notification feeds, stock tickers, log streaming, and any scenario where the server produces a stream of updates and the client just listens. SSE is simpler than WebSockets, has built-in reconnection, and works over regular HTTP/HTTPS with no protocol upgrade.</p>
+</div>
+
+<div class="section">
+<h2>How It Works</h2>
+<p>The server sends a stream of events using the <code>text/event-stream</code> content type:</p>
+<pre><code>// Server (Node.js)
+app.get("/events", (req, res) => {
+    res.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        "Connection": "keep-alive"
+    });
+
+    // Send events every 5 seconds
+    const interval = setInterval(() => {
+        const data = JSON.stringify({ time: Date.now() });
+        res.write(`event: tick\ndata: ${data}\n\n`);
+    }, 5000);
+
+    req.on("close", () => clearInterval(interval));
+});
+
+// Client
+const source = new EventSource("/events");
+
+source.addEventListener("tick", (event) => {
+    console.log("Tick:", JSON.parse(event.data));
+});
+
+source.onerror = () => {
+    console.log("Connection lost — browser will auto-reconnect");
+};</code></pre>
+<p><strong>Event stream format</strong> (each field line ends with <code>\n</code>, events separated by <code>\n\n</code>):</p>
+<pre><code>event: update        // Optional event type (fires named listener)
+data: {"key": "value"}  // Payload (multiple data lines = concatenated)
+id: 42               // Last-Event-ID (for reconnection resume)
+retry: 3000          // Reconnection delay in ms</code></pre>
+</div>
+
+<div class="section">
+<h2>Key Concepts</h2>
+<ul>
+<li><strong>Auto-reconnection:</strong> Browser's <code>EventSource</code> API automatically reconnects on failure and sends <code>Last-Event-ID</code> to resume from where it left off</li>
+<li><strong>Event types:</strong> Named events (like <code>tick</code>) dispatch to specific listeners; unnamed events trigger <code>onmessage</code></li>
+<li><strong>Connection limits:</strong> Browsers limit ~6 concurrent SSE connections per domain (HTTP/1.1 limitation)</li>
+<li><strong>HTTP/2 advantage:</strong> Over HTTP/2, there's no connection limit — and SSE streams are multiplexed efficiently</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<p><strong>Pros:</strong> Extremely simple (no handshake, no protocol upgrade, no library needed), built-in browser reconnection (<code>EventSource</code>), works over standard HTTP, integrates well with HTTP/2 multiplexing, far simpler than WebSockets for one-direction streaming.</p>
+<p><strong>Cons:</strong> Unidirectional only (server → client), text-only payloads (no binary), browser connection limits on HTTP/1.1 (~6 per domain), no support in older browsers, and no native mechanism for mutual authentication or custom headers on the initial request (must use cookies or URL params).</p>
+<p><strong>When to use:</strong> Any server-to-client streaming: notifications, logs, status updates, metrics dashboards, stock tickers. Use WebSockets when you need bidirectional communication (chat, gaming). Use SSE when you just need to push updates.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="websockets.html">WebSockets</a></li>
+<li><a href="long-polling.html">Long Polling</a></li>
+<li><a href="http2.html">HTTP/2</a></li>
+</ul>
+</div>
+
+</body>
+</html>

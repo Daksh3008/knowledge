@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>On-Call</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>On-Call</h1>
+<p>The practice of having engineering staff available to respond to production incidents outside of regular business hours. On-call is the safety net for production systems that run 24/7.</p>
+
+<div class="section">
+<h2>Rotation Models</h2>
+<p><strong>Follow-the-sun:</strong> Teams in different time zones handle their daylight hours. A US East Coast team covers 9am-5pm ET, a European team covers 9am-5pm CET, an APAC team covers 9am-5pm JST. Each engineer is only on-call during their normal working hours. Requires teams in multiple geographies. <strong>Weekly rotation:</strong> One engineer carries the pager for a full week (including nights and weekends). Simple but brutal — the on-call week is exhausting, especially if there are incidents. Burnout is high. <strong>Daily rotation:</strong> A new person takes over each day. Shorter handover, less burnout, but more context switching. The person going off-call has to hand over active incidents. <strong>Pool rotation:</strong> A larger team (e.g., 8 people) rotates daily. Each person is on-call once every 8 workdays. This is the most sustainable model for 24/7 coverage combined with a weekly rotation for weekends.</p>
+</div>
+
+<div class="section">
+<h2>Escalation Paths</h2>
+<p>A well-defined escalation ladder prevents incidents from going unaddressed. Typical structure: <strong>Primary on-call</strong> — first responder. Acknowledges the alert within 5 minutes of being paged. If no response: <strong>Secondary on-call</strong> — backs up the primary. If they were both dealing with the previous incident and missed this one, they get escalated. <strong>Engineering manager</strong> — escalates after 10-15 minutes of no response. Their job is to find someone to handle it, not to fix it themselves. <strong>Director / VP</strong> — for SEV-1 incidents that require cross-team coordination. The escalation path should be documented and automatically triggered by the paging tool (PagerDuty, OpsGenie). Every step should have a timeout: "If primary doesn't acknowledge in 5 minutes, page secondary. If secondary doesn't acknowledge in 5 minutes, page manager."</p>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<p><strong>Clear escalation path:</strong> Documented, tested, and known to everyone on the team. <strong>Runbooks:</strong> Documented procedures for common incidents — "If PostgreSQL primary crashes, run these commands." Runbooks make on-call manageable for junior engineers and reduce panic-induced mistakes. <strong>Alert only when human action is needed:</strong> Auto-remediate common issues (restart a crashed process, clear a full disk). If an alert can be auto-remediated, automate it rather than paging a human. <strong>No on-call during PTO:</strong> The person on vacation swaps with a teammate. It's the manager's responsibility to ensure coverage. <strong>Handover:</strong> At rotation change, the outgoing person documents active incidents, ongoing investigations, and anything the incoming person should watch for. A 15-minute handover meeting is standard.</p>
+</div>
+
+<div class="section">
+<h2>Common Problems</h2>
+<p><strong>Alert fatigue:</strong> Too many non-actionable alerts. People start ignoring the pager. The fix: review all alerts quarterly. If an alert fired but no human action was needed, either automate it or silence it. <strong>Hero culture:</strong> One person always fixes everything and is celebrated for it. This is a failure mode — it means systemic issues aren't being fixed. The hero should be building runbooks and automating their fixes, not being the sole responder. <strong>Sleep disruption:</strong> Getting paged at 3am is unavoidable for 24/7 systems, but chronic sleep disruption causes burnout. Follow-the-sun rotations and daily rotation pools reduce the frequency. Tools: PagerDuty, OpsGenie, incident.io, Grafana OnCall.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="production-incidents.html">Production Incidents</a></li>
+<li><a href="postmortems.html">Postmortems</a></li>
+<li><a href="../../observability/monitoring.html">Monitoring</a></li>
+</ul>
+</div>
+</body>
+</html>

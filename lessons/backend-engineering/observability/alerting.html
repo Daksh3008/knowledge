@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alerting</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Alerting</h1>
+<p>Alerting notifies humans when metrics cross predefined thresholds. A good alert is actionable — someone can do something about it. A bad alert is noise and contributes to alert fatigue.</p>
+
+<div class="section">
+<h2>Good vs Bad Alerts</h2>
+<table>
+<tr><th>Good alert</th><th>Bad alert</th></tr>
+<tr><td>Actionable — someone must do something</td><td>Info-only — no clear action</td></tr>
+<tr><td>Has a runbook attached</td><td>No runbook, vague description</td></tr>
+<tr><td>Signals real user impact</td><td>Signals a metric "looks interesting"</td></tr>
+<tr><td>Pager-worthy: system is degrading</td><td>Self-resolving — system fixes itself</td></tr>
+<tr><td>Specific — identifies the component</td><td>Generic — "something is wrong"</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Alert Types</h2>
+<ul>
+<li><strong>Page-worthy (SEV-1):</strong> Service is down, data loss in progress, security breach. Immediate response required, 24/7.</li>
+<li><strong>Ticket-worthy (SEV-2):</strong> Degraded performance, non-critical feature broken. Respond within business hours, file a ticket.</li>
+<li><strong>Dashboard-only (Info):</strong> No action needed. Noticed during incident investigation but not urgent. Example: "CPU is trending up over weeks."</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Alert Conditions</h2>
+<p>Prometheus recording rules and alerting rules define when an alert fires:</p>
+<pre><code># Prometheus alerting rule
+groups:
+  - name: example
+    rules:
+      - alert: HighErrorRate
+        expr: |
+          rate(http_requests_total{status=~"5.."}[5m])
+          /
+          rate(http_requests_total[5m]) > 0.01
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Error rate > 1% for 5 minutes"
+          description: "Service {{ $labels.service }} error rate is {{ $value }}"
+          runbook: "https://runbooks.example.com/high-error-rate"</code></pre>
+<p>Common alert conditions:</p>
+<ul>
+<li><strong>Rate-based:</strong> Error rate > 1% over 5 minutes</li>
+<li><strong>Latency-based:</strong> p99 latency > 500ms for 5 minutes</li>
+<li><strong>Traffic-based:</strong> Sudden drop in requests (service might be down)</li>
+<li><strong>Saturation-based:</strong> Disk > 85%, CPU > 90% for sustained period</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Alert Fatigue</h2>
+<p>Alert fatigue happens when too many alerts desensitise the on-call engineer. Common causes and fixes:</p>
+<ul>
+<li>Overly sensitive thresholds — tune them based on historical data</li>
+<li>Noisy alerts that self-resolve — add <code>for</code> duration in Prometheus (alert only if condition holds for 5+ minutes)</li>
+<li>Duplicate alerts — group related alerts (same component, same severity)</li>
+<li>Alerts nobody can act on — delete them or convert to dashboard panels</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Runbooks</h2>
+<p>Every alert should link to a runbook: step-by-step instructions for diagnosis and resolution. Good runbooks are living documents, updated after every incident. At minimum, they include: symptoms (what to look for), initial triage steps, common causes, remediation actions, and escalation contacts.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="slos-slis-error-budgets.html">SLOs, SLIs & Error Budgets</a></li>
+<li><a href="monitoring.html">Monitoring</a></li>
+<li><a href="observability.html">Observability</a></li>
+</ul>
+</div>
+</body>
+</html>

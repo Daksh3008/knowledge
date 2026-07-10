@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Coding Principles</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Coding Principles</h1>
+<p>Foundational software engineering principles that guide the design of maintainable, testable, and scalable systems.</p>
+
+<div class="section">
+<h2>DRY — Don't Repeat Yourself</h2>
+<p>Every piece of knowledge must have a single, unambiguous, authoritative representation within a system. Duplication wastes time, increases bug surface area, and makes changes error-prone.</p>
+<pre><code>// Bad: duplicated logic
+function calculateDiscountVIP(amount) {
+  return amount * 0.2;
+}
+function calculateDiscountLoyalty(amount) {
+  return amount * 0.2;
+}
+
+// Good: extracted once
+function calculateDiscount(rate, amount) {
+  return amount * rate;
+}</code></pre>
+<p><strong>Caveat:</strong> Duplication is cheaper than the wrong abstraction. Don't deduplicate just because code looks similar — duplicated <em>intent</em> should be unified; coincidental similarity should not.</p>
+</div>
+
+<div class="section">
+<h2>KISS — Keep It Simple, Stupid</h2>
+<p>Simple code is easier to understand, test, and maintain. Avoid clever optimizations unless proven necessary. Prefer straightforward solutions over elegant abstractions.</p>
+<pre><code>// Over-engineered
+const getStatus = (() => {
+  const cache = new Map();
+  return async (id) => {
+    if (cache.has(id)) return cache.get(id);
+    const status = await fetchStatus(id);
+    cache.set(id, status);
+    return status;
+  };
+})();
+
+// Simple — only add cache when profiling proves you need it
+async function getStatus(id) {
+  return fetchStatus(id);
+}</code></pre>
+</div>
+
+<div class="section">
+<h2>YAGNI — You Ain't Gonna Need It</h2>
+<p>Don't add functionality until it's demonstrably needed. Speculative generality wastes development time, adds complexity, and creates code that must be maintained but may never be used.</p>
+<pre><code>// YAGNI violation
+class UserRepository {
+  constructor(db, cache, searchEngine, eventBus) {
+    // We don't need cache, search, or events yet
+  }
+}
+
+// YAGNI-compliant
+class UserRepository {
+  constructor(db) {
+    // Add dependencies only when required
+  }
+}</code></pre>
+</div>
+
+<div class="section">
+<h2>Separation of Concerns (SoC)</h2>
+<p>Each module or component should handle one distinct concern. This leads to modularity where components can be developed, tested, and maintained independently.</p>
+<pre><code>// Mixed concerns
+function handleRequest(req, res) {
+  const user = db.findUser(req.params.id);
+  const html = `&lt;h1&gt;${user.name}&lt;/h1&gt;`;
+  res.send(html);
+}
+
+// Separated: handler → service → template
+function handleRequest(req, res) {
+  const user = userService.getUser(req.params.id);
+  res.render('profile', { user });
+}</code></pre>
+</div>
+
+<div class="section">
+<h2>Law of Demeter (Principle of Least Knowledge)</h2>
+<p>A module should not know about the internal structure of objects it interacts with. Talk only to your immediate friends — reduces coupling between components.</p>
+<pre><code>// Violation: reaching through multiple objects
+customer.getOrder().getLineItems()[0].getPrice();
+
+// Better: encapsulate the traversal
+customer.getTotalPrice();
+
+// The customer object handles the traversal internally,
+// hiding its internal structure from callers.</code></pre>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="design-patterns.html">Design Patterns</a></li>
+<li><a href="tdd.html">TDD</a></li>
+<li><a href="../concurrency/race-conditions.html">Race Conditions</a></li>
+<li><a href="index.html">Architecture Index</a></li>
+</ul>
+</div>
+</body>
+</html>

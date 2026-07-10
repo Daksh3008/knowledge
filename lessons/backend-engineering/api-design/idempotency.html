@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Idempotency</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Idempotency</h1>
+<p>The property that the same request can be safely applied multiple times with the same outcome. Idempotency is the foundation of safe retries in distributed systems.</p>
+
+<div class="section">
+<h2>Why Idempotency Matters</h2>
+<p>In distributed systems, network failures are inevitable. A client sends a request, the server processes it and sends a response, but the response never arrives (network timeout, server crash after processing, load balancer drops the connection). The client can't tell whether the server processed the request or not. Without idempotency, the safe choice is to retry — and risk duplication (charging a customer twice). With idempotency, the client retries safely because the server deduplicates the request and returns the cached result. Stripe's API popularized idempotency keys; their payment API processes millions of requests daily with the guarantee that "you'll never charge a customer twice."</p>
+</div>
+
+<div class="section">
+<h2>Implementation</h2>
+<p>The client generates a unique <code>Idempotency-Key</code> (UUID v4) for each request and sends it as a header. The server stores the key along with the computed response in an idempotency store (Redis with TTL). If a request with the same key arrives, the server returns the cached response instead of processing again. The TTL should be at least 24 hours to cover retry windows. Clean up old keys periodically (Redis eviction or a background job). The idempotency check should happen at the earliest point in the request lifecycle — before any business logic or side effects occur. Important: the idempotency store must be durable. If Redis is ephemeral, key loss means double processing is possible. Use Redis with persistence (AOF) or consider a database-backed store for critical operations like payments.</p>
+</div>
+
+<div class="section">
+<h2>Server-Side Implementation (Pseudo-code)</h2>
+<pre><code># POST /api/payments — idempotent payment creation
+def create_payment(request):
+    idempotency_key = request.headers['Idempotency-Key']
+
+    # Check if we've seen this key before
+    cached = redis.get(f"idempotency:{idempotency_key}")
+    if cached:
+        # Return the cached response — same result as first call
+        return cached, 200
+
+    # Lock the key to prevent concurrent processing
+    locked = redis.set(
+        f"lock:{idempotency_key}", "1",
+        nx=True,         # Only set if key doesn't exist
+        ex=60            # Auto-release after 60 seconds
+    )
+    if not locked:
+        return {"error": "Request in progress"}, 409
+
+    try:
+        # Process the payment — this runs exactly once per key
+        payment = payment_service.charge(
+            amount=request.body['amount'],
+            currency=request.body['currency'],
+        )
+
+        # Cache the response with a 24-hour TTL
+        response = {"id": payment.id, "status": payment.status}
+        redis.set(
+            f"idempotency:{idempotency_key}",
+            response,
+            ex=86400  # 24 hours
+        )
+        return response, 201
+    finally:
+        redis.delete(f"lock:{idempotency_key}")
+</code></pre>
+</div>
+
+<div class="section">
+<h2>HTTP Method Idempotency</h2>
+<table>
+<tr><th>Method</th><th>Idempotent?</th><th>Safe?</th><th>Notes</th></tr>
+<tr><td>GET</td><td>Yes</td><td>Yes</td><td>No side effects. Safe to retry.</td></tr>
+<tr><td>PUT</td><td>Yes</td><td>No</td><td>Replace resource. Same body = same result.</td></tr>
+<tr><td>DELETE</td><td>Yes</td><td>No</td><td>First call deletes; subsequent calls return 404.</td></tr>
+<tr><td>POST</td><td>No</td><td>No</td><td>By default, creates new resource each time. Requires idempotency key.</td></tr>
+<tr><td>PATCH</td><td>Depends</td><td>No</td><td>Idempotent if using merge semantics; not if using incremental operations.</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="api-versioning.html">API Versioning</a></li>
+<li><a href="semantic-versioning.html">Semantic Versioning</a></li>
+<li><a href="../../resilience/retries.html">Retries</a></li>
+<li><a href="../../resilience/exponential-backoff.html">Exponential Backoff</a></li>
+</ul>
+</div>
+</body>
+</html>

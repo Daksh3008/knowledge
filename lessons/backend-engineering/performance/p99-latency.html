@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P99 Latency (Tail Latency)</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>P99 Latency (Tail Latency)</h1>
+<p>The latency threshold below which 99% of requests fall. The remaining 1% — the slowest — is the tail. In large-scale systems, the tail dominates user experience.</p>
+
+<div class="section">
+<h2>Why P99 Matters</h2>
+<p>In a system handling thousands of requests per second, the "slow" 1% affects real users. If each user makes 100 requests, each user has a <strong>63% chance</strong> of experiencing at least one p99 request (1 − 0.99¹⁰⁰ ≈ 0.63).</p>
+<pre><code>// Probability a user experiences at least one tail-latency request
+function tailExposureProbability(numRequests, percentile) {
+  // 1 - (percentile ^ numRequests)
+  return 1 - Math.pow(percentile, numRequests);
+}
+
+// User makes 50 requests, p99 = 100ms
+// Chance of hitting ≥1 tail request: 1 - 0.99^50 ≈ 39.5%
+console.log(tailExposureProbability(50, 0.99));  // ~0.395</code></pre>
+</div>
+
+<div class="section">
+<h2>Causes of Tail Latency</h2>
+<table>
+<tr><th>Cause</th><th>Description</th><th>Mitigation</th></tr>
+<tr><td>GC pauses</td><td>Stop-the-world collections freeze all threads</td><td>Concurrent GC (ZGC, Shenandoah), GC tuning</td></tr>
+<tr><td>CPU throttling</td><td>Thermal limits, power capping on cloud instances</td><td>Spread load across more instances</td></tr>
+<tr><td>Network packet loss</td><td>TCP retransmissions add RTT delays</td><td>Multiple AZs, reliable network providers</td></tr>
+<tr><td>Resource contention</td><td>Lock contention, connection pool exhaustion</td><td>Sharding, partitioning, pool sizing</td></tr>
+<tr><td>Queue buildup</td><td>Arrival rate spikes exceed processing capacity</td><td>Autoscaling, load shedding</td></tr>
+<tr><td>Heterogeneous hardware</td><td>Some machines in fleet are slower</td><td>Remove slow instances, consistent hardware</td></tr>
+<tr><td>Straggler tasks</td><td>In parallel systems, the slowest task holds up the result</td><td>Task replication, hedging</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Mitigation Strategies</h2>
+<p><strong>Hedging requests:</strong> Send the same request to multiple replicas; use the fastest response. Cancel remaining requests after first response arrives. This trades increased load for lower tail latency.</p>
+<pre><code>async function hedgeRequest(url, replicas = 2) {
+  const results = replicas.map(r =&gt; fetch(url).catch(() =&gt; null));
+  return Promise.race(results);  // Returns fastest response
+}</code></pre>
+<p><strong>Retries:</strong> Retry failed or slow requests on a different replica. Use exponential backoff to avoid thundering herd.</p>
+<p><strong>Latency-induced throttling:</strong> When p99 exceeds a threshold, dynamically reduce the load accepted. Better to serve fewer requests quickly than many requests slowly.</p>
+<p><strong>Task replication:</strong> Run the same computation on multiple workers. Useful for CPU-bound operations where stragglers are common.</p>
+</div>
+
+<div class="section">
+<h2>Tail-at-Scale</h2>
+<p>Even rare events become common at scale. A 0.1% chance of slow disk I/O on a single machine becomes a near-certainty across a fleet of 10,000 machines processing millions of requests. Every request touches multiple services — if each of 10 services has p99 = 50ms, the combined p99 is far worse than 50ms. Understanding tail-at-scale is essential for designing large distributed systems.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="latency.html">Latency</a></li>
+<li><a href="tail-latency.html">Tail Latency</a></li>
+<li><a href="throughput.html">Throughput</a></li>
+<li><a href="../observability/distributed-tracing.html">Distributed Tracing</a></li>
+<li><a href="../resilience/circuit-breakers.html">Circuit Breakers</a></li>
+</ul>
+</div>
+</body>
+</html>

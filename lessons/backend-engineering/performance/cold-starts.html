@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cold Starts</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Cold Starts</h1>
+<p>Covered in detail in the <a href="../infrastructure/cold-starts.html">Infrastructure section</a>.</p>
+
+<div class="section">
+<h2>Summary</h2>
+<p>A cold start is the latency incurred when a serverless function or container is invoked for the first time after being idle. The platform must provision a runtime environment, load the code, and execute initialization before handling the request.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="../infrastructure/cold-starts.html">Cold Starts (Infrastructure)</a></li>
+<li><a href="latency.html">Latency</a></li>
+<li><a href="../containers/autoscaling.html">Autoscaling</a></li>
+<li><a href="../containers/docker.html">Docker</a></li>
+<li><a href="../containers/kubernetes.html">Kubernetes</a></li>
+</ul>
+</div>
+</body>
+</html>

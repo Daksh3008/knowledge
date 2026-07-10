@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CSRF — Cross-Site Request Forgery</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>CSRF — Cross-Site Request Forgery</h1>
+<p>Attacker tricks a user's browser into making unwanted authenticated requests to a different site where the user is logged in.</p>
+
+<div class="section">
+<h2>How It Works</h2>
+<ol>
+<li>User logs into <code>bank.com</code> (gets session cookie)</li>
+<li>User visits <code>evil.com</code> without logging out of bank</li>
+<li><code>evil.com</code> page includes <code>&lt;img src="https://bank.com/transfer?to=attacker&amount=1000"&gt;</code></li>
+<li>Browser sends the request to bank.com — user's session cookie is <strong>automatically attached</strong></li>
+<li>bank.com processes the transfer — it sees a valid session and executes the action</li>
+</ol>
+<p>The attack succeeds because the browser sends cookies for the target domain automatically, regardless of which page initiated the request.</p>
+</div>
+
+<div class="section">
+<h2>Prevention: SameSite Cookies</h2>
+<table>
+<tr><th>Value</th><th>Behavior</th></tr>
+<tr><td><code>Strict</code></td><td>Cookie not sent for any cross-site request. Most secure, but breaks legitimate links from other sites.</td></tr>
+<tr><td><code>Lax</code></td><td>Cookie sent for top-level GET navigations, not for POST/img/iframe. Good default — prevents CSRF on state-changing requests.</td></tr>
+<tr><td><code>None</code></td><td>Cookie sent always. Must use <code>Secure</code> (HTTPS only).</td></tr>
+</table>
+<p><code>SameSite=Lax</code> is the modern default in most browsers and prevents the vast majority of CSRF attacks.</p>
+</div>
+
+<div class="section">
+<h2>Anti-CSRF Tokens</h2>
+<p>Server embeds a random token in forms (as hidden field). Client must send it back with the request. Since <code>evil.com</code> can't read the token from bank.com's page (same-origin policy), it can't include it in the forged request.</p>
+<pre><code>&lt;form action="/transfer" method="POST"&gt;
+  &lt;input type="hidden" name="_csrf" value="random-token-here" /&gt;
+  &lt;input type="text" name="amount" /&gt;
+  &lt;button type="submit"&gt;Transfer&lt;/button&gt;
+&lt;/form&gt;</code></pre>
+</div>
+
+<div class="section">
+<h2>Custom Headers for APIs</h2>
+<p>Require a custom header (e.g., <code>X-Requested-By</code>) for state-changing API calls. Browsers don't allow setting custom headers cross-origin without a preflight CORS request, which the server can reject.</p>
+</div>
+
+<div class="section">
+<h2>Re-Authentication for Sensitive Actions</h2>
+<p>Require password confirmation or MFA for critical operations (password changes, money transfers, admin actions). CSRF can't bypass re-authentication.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="xss.html">XSS</a> — XSS can bypass CSRF protections</li>
+<li><a href="jwt.html">JWT</a> — token storage decisions affect CSRF</li>
+<li><a href="oauth.html">OAuth</a> — state parameter prevents OAuth CSRF</li>
+</ul>
+</div>
+</body>
+</html>

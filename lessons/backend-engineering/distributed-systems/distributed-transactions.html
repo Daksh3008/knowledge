@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Distributed Transactions</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Distributed Transactions</h1>
+<p>Transactions that span multiple databases, services, or heterogeneous data stores across a network.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>A distributed transaction involves operations on two or more network hosts. Coordinating atomic commits across independent nodes requires a protocol to ensure all participants agree on the outcome: either all commit or all abort.</p>
+<p>The traditional approach is Two-Phase Commit (2PC). Modern microservice architectures favor alternatives like the Transactional Outbox pattern and the SAGA pattern because 2PC introduces blocking and availability risks at scale.</p>
+</div>
+
+<div class="section">
+<h2>Two-Phase Commit (2PC)</h2>
+<h3>Phase 1: Prepare</h3>
+<ul>
+<li>Coordinator sends <code>PREPARE</code> to all participants.</li>
+<li>Each participant writes prepare log (WAL), acquires locks, responds <code>YES</code> (ready to commit) or <code>NO</code> (abort).</li>
+<li>If any participant responds <code>NO</code> or times out, coordinator decides to abort.</li>
+</ul>
+<h3>Phase 2: Commit/Abort</h3>
+<ul>
+<li>Coordinator writes the decision to its log.</li>
+<li>If Phase 1 was unanimous YES, send <code>COMMIT</code> to all participants.</li>
+<li>Otherwise, send <code>ABORT</code>.</li>
+<li>Each participant acknowledges, coordinator can forget the transaction.</li>
+</ul>
+<pre>
+Coordinator                    Participant A              Participant B
+    │                              │                          │
+    ├───PREPARE───────────────────►│                          │
+    ├───PREPARE──────────────────────────────────────────────►│
+    │◄───YES──────────────────────┤                          │
+    │◄───YES─────────────────────────────────────────────────┤
+    │ (decision: commit)          │                          │
+    ├───COMMIT───────────────────►│                          │
+    ├───COMMIT──────────────────────────────────────────────►│
+    │◄───ACK──────────────────────┤                          │
+    │◄───ACK─────────────────────────────────────────────────┤
+</pre>
+</div>
+
+<div class="section">
+<h2>Problems with 2PC</h2>
+<ul>
+<li><strong>Blocking protocol:</strong> If the coordinator crashes after Phase 1, participants hold locks until the coordinator recovers. Resources remain locked, reducing concurrency.</li>
+<li><strong>Single point of failure:</strong> Coordinator failure blocks the entire transaction.</li>
+<li><strong>Synchronous:</strong> All participants must be available. One slow participant blocks all others.</li>
+<li><strong>Not suitable for microservices:</strong> Long-held locks reduce availability. Tight coupling between services. Heterogeneous stores (SQL, NoSQL, message queues) rarely support a common 2PC interface.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Transactional Outbox Pattern</h2>
+<p>For microservices: write both the business operation and an event message in the same local database transaction. A separate process (outbox publisher) reads the outbox and publishes to a message queue:</p>
+<pre>
+BEGIN TRANSACTION;
+  INSERT INTO orders (id, user_id, total) VALUES (...);
+  INSERT INTO outbox (event_type, payload) VALUES ('order.created', '...');
+COMMIT;
+
+-- External publisher (polling or CDC):
+SELECT * FROM outbox WHERE processed = FALSE;
+-- For each row: publish to message queue, mark as processed.
+</pre>
+<p>Ensures exactly-once semantics for event publishing. Atomicity is local, not distributed. Downstream services handle their own consistency via retries and idempotency.</p>
+</div>
+
+<div class="section">
+<h2>When You Actually Need Distributed Transactions</h2>
+<ul>
+<li><strong>Money movement:</strong> Debit one account, credit another. Must be atomic or not at all.</li>
+<li><strong>Inventory reservation:</strong> Reserve stock across warehouses.</li>
+<li><strong>Multi-resource allocation:</strong> Booking a flight + hotel + car simultaneously.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="saga-pattern.html">Saga Pattern</a></li>
+<li><a href="../concurrency/pessimistic-locking.html">Pessimistic Locking</a></li>
+<li><a href="cap-theorem.html">CAP Theorem</a></li>
+</ul>
+</div>
+</body>
+</html>

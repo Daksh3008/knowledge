@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tail Latency</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Tail Latency</h1>
+<p>The latency experienced by the slowest requests in a system — typically measured as p99 or p999. Also called "tail" because these requests occupy the tail of the latency distribution curve.</p>
+
+<div class="section">
+<h2>Why Tail Latency Matters at Scale</h2>
+<p>Rare events at the individual level become common at scale. In a system with 100 services where each has a p99 of 50ms, the end-to-end p99 is <strong>not</strong> 50ms. If each service's slow request is independent, the probability that <em>any</em> service is slow for a given request grows exponentially with service count.</p>
+<pre><code>// Tail latency amplification
+// If each of N services has p_slow chance of being slow on any request:
+// P(end-to-end normal) = (1 - p_slow)^N
+
+// Example: 100 services, each 1% chance of slow
+// P(all fast) = 0.99^100 ≈ 0.366
+// P(at least one slow) = 1 - 0.366 ≈ 0.634
+
+function amplification(numServices, perServiceP99) {
+  // p99 = 50ms means 1% chance of being slower than 50ms
+  const pSlowPerService = 1 - (perServiceP99 / 100);  // e.g., 0.01
+  return pSlowPerService;  // In a request that touches all services
+}
+// 100 services at p95 each → almost every request hits a slow service</code></pre>
+</div>
+
+<div class="section">
+<h2>Common Causes</h2>
+<ul>
+<li><strong>Garbage collection pauses:</strong> Stop-the-world GC events freeze all threads</li>
+<li><strong>Queueing:</strong> Request arrival rate exceeds processing rate — queues build up</li>
+<li><strong>Resource contention:</strong> CPU, memory, disk, or network contention under load</li>
+<li><strong>Hot shards:</strong> Uneven load distribution across partitions (the "slow" shard)</li>
+<li><strong>Stragglers:</strong> A single slow task in a parallel fan-out delays the entire response</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Mitigation Strategies</h2>
+<table>
+<tr><th>Strategy</th><th>How It Works</th><th>Trade-off</th></tr>
+<tr><td>Hedging</td><td>Send request to multiple replicas, use fastest response</td><td>Increases load 2-3x, reduces tail by 10x+</td></tr>
+<tr><td>Retries</td><td>Retry slow/failed requests on different replicas</td><td>Increased latency for retried requests, load amplification</td></tr>
+<tr><td>Caching</td><td>Cache frequently accessed data to avoid origin processing</td><td>Cache invalidation complexity, stale reads</td></tr>
+<tr><td>Load shedding</td><td>Reject requests when system is overloaded</td><td>Reduced availability but protects latency SLO</td></tr>
+<tr><td>Latency-aware LB</td><td>Route to replicas with lowest recent latency</td><td>Requires latency tracking infrastructure</td></tr>
+<tr><td>Replica scheduling</td><td>Spread straggler tasks across different machines</td><td>Complex coordination</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Google's Jitter Experiment</h2>
+<p>A classic example from Google: simply adding random jitter to request scheduling dramatically reduced tail latency. Without jitter, multiple retries of the same request would synchronize — all hitting the same slow server simultaneously. With jitter (random delay before each retry), requests naturally spread across time and servers, reducing the chance of coordinated collisions. The fix was adding 200µs of random jitter.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="latency.html">Latency</a></li>
+<li><a href="p99-latency.html">P99 Latency</a></li>
+<li><a href="throughput.html">Throughput</a></li>
+<li><a href="../resilience/circuit-breakers.html">Circuit Breakers</a></li>
+<li><a href="../resilience/exponential-backoff.html">Exponential Backoff</a></li>
+</ul>
+</div>
+</body>
+</html>

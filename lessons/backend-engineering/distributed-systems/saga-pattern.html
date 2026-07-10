@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Saga Pattern</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Saga Pattern</h1>
+<p>A sequence of local transactions where each step publishes an event that triggers the next step, with compensating actions on failure.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>The Saga pattern is an alternative to distributed transactions for managing data consistency across microservices. Instead of a single ACID transaction across services, a saga breaks the operation into a series of local transactions. Each local transaction updates the local database and emits an event or message that triggers the next local transaction.</p>
+<p>If a step fails, the saga executes compensating transactions that undo the changes made by preceding steps.</p>
+</div>
+
+<div class="section">
+<h2>Example: Order Fulfillment</h2>
+<pre>
+Order Service          Inventory Service     Payment Service      Shipping Service
+    │                       │                      │                    │
+    ├─Create Order─────────►│                      │                    │
+    │◄─Order Created────────┤                      │                    │
+    │                       ├─Reserve Inventory───►│                    │
+    │                       │◄─Inventory Reserved──┤                    │
+    │                       │                      ├─Charge Payment────►│
+    │                       │                      │◄─Payment Charged───┤
+    │                       │                      │                    ├─Ship Order
+    │                       │                      │                    │◄─Order Shipped─┤
+    ▼                       ▼                      ▼                    ▼
+  Committed              Committed              Committed           Committed
+
+On failure at Payment step:
+    │                       │                      │                    │
+    │                       ├──Compensate─────────►│                    │
+    │◄──Cancel Order────────┤  Release Inventory   │                    │
+</pre>
+</div>
+
+<div class="section">
+<h2>Types of Sagas</h2>
+<table>
+<thead><tr><th>Feature</th><th>Choreography</th><th>Orchestration</th></tr></thead>
+<tbody>
+<tr><td><strong>Coordination</strong></td><td>Each service emits events, others react</td><td>Central coordinator tells services what to do</td></tr>
+<tr><td><strong>Complexity</strong></td><td>Simple for small number of services</td><td>More code, but easier to manage at scale</td></tr>
+<tr><td><strong>Cycle detection</strong></td><td>Harder (event loops)</td><td>Coordinator controls flow</td></tr>
+<tr><td><strong>Tracing</strong></td><td>Harder to trace across services</td><td>Coordinator provides a single trace point</td></tr>
+<tr><td><strong>Single point of failure</strong></td><td>None</td><td>Coordinator</td></tr>
+</tbody>
+</table>
+
+<h3>Choreography Example</h3>
+<pre>
+Order Service: publishes "OrderCreated"
+Inventory Service: subscribes, reserves stock, publishes "InventoryReserved"
+Payment Service: subscribes, charges payment, publishes "PaymentCharged"
+Shipping Service: subscribes, ships order, publishes "OrderShipped"
+</pre>
+
+<h3>Orchestration Example</h3>
+<pre>
+class OrderSagaCoordinator:
+    def execute(self, order):
+        try:
+            inventory = self.inventory_client.reserve(order.items)
+            payment = self.payment_client.charge(order.total)
+            shipping = self.shipping_client.ship(order.id)
+            return "success"
+        except PaymentFailed:
+            self.inventory_client.release(order.items)
+            return "refunded"
+</pre>
+</div>
+
+<div class="section">
+<h2>Compensating Transactions</h2>
+<p>Each step must define a compensating action that semantically undoes it:</p>
+<table>
+<thead><tr><th>Step</th><th>Compensation</th></tr></thead>
+<tbody>
+<tr><td>Create order</td><td>Cancel order</td></tr>
+<tr><td>Reserve inventory</td><td>Release inventory</td></tr>
+<tr><td>Charge payment</td><td>Refund payment</td></tr>
+<tr><td>Ship order</td><td>Return shipment (or flag for return)</td></tr>
+</tbody>
+</table>
+<p>Compensations must be idempotent. A saga failure during compensation must itself be handled (retry, dead letter queue).</p>
+</div>
+
+<div class="section">
+<h2>Isolation Challenges</h2>
+<p>Standard sagas do not guarantee isolation (the I in ACID). Other services can see intermediate states. Countermeasures:</p>
+<ul>
+<li><strong>Semantic locks:</strong> Mark the order as "pending" — other operations know not to act on it.</li>
+<li><strong>Commutative updates:</strong> Design operations so order of application doesn't matter.</li>
+<li><strong>Pessimistic view:</strong> Re-read data before acting.</li>
+<li><strong>Version files:</strong> Record updates, detect conflicts at read time.</li>
+<li><strong>By-value operations:</strong> Use values that naturally resolve (e.g., debit by amount, not set balance).</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="distributed-transactions.html">Distributed Transactions</a></li>
+<li><a href="eventual-consistency.html">Eventual Consistency</a></li>
+<li><a href="../concurrency/optimistic-locking.html">Optimistic Locking</a></li>
+</ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Long Polling</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Long Polling</h1>
+<p>Long polling is a technique where the client sends an HTTP request and the server holds the response open until new data is available, then the client immediately reconnects.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Before WebSockets and SSE, there was no standard way for servers to push data to browsers. Long polling emerged as a pragmatic hack: instead of polling every N seconds (short polling), the server simply doesn't respond until it has something to say. Once the client receives the response, it immediately sends a new request — creating the illusion of a persistent connection over standard HTTP. It works everywhere, uses no special protocols, and survives any proxy or firewall that supports HTTP.</p>
+</div>
+
+<div class="section">
+<h2>How It Works</h2>
+<pre><code>// Server (Node.js with Express)
+app.get("/updates", async (req, res) => {
+    // Wait for new data (up to 30 seconds timeout)
+    const data = await waitForNewData(req.query.lastId, 30000);
+
+    if (data) {
+        res.json(data);          // Send immediately
+    } else {
+        res.status(204).end();   // Timeout — no new data
+    }
+});
+
+// Client
+async function poll(lastId) {
+    const response = await fetch(`/updates?lastId=${lastId}`);
+    if (response.ok) {
+        const data = await response.json();
+        processUpdates(data);
+        poll(data.lastId);       // Immediate reconnect
+    } else {
+        setTimeout(() => poll(lastId), 1000);  // Error backoff
+    }
+}
+poll(0);</code></pre>
+<p>The server holds the request open until one of three things happens: new data arrives (immediate response), a timeout expires (empty response), or the client disconnects. The client immediately reconnects after any response.</p>
+</div>
+
+<div class="section">
+<h2>Key Concepts</h2>
+<ul>
+<li><strong>Timeout:</strong> Server-side timeout prevents dangling connections (usually 30-60 seconds)</li>
+<li><strong>Reconnection:</strong> Client must immediately re-establish the request after receiving a response</li>
+<li><strong>Connection limits:</strong> Each long-polling request holds a server thread/connection — at scale, this consumes significant resources</li>
+<li><strong>Latency:</strong> Each update incurs a full HTTP round-trip (headers, TLS handshake if new connection)</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<p><strong>Pros:</strong> Works everywhere (no special protocol support), compatible with all proxies and firewalls, simpler to implement than WebSockets for basic use cases, no sticky-session requirement.</p>
+<p><strong>Cons:</strong> Higher latency than WebSockets (HTTP overhead per message), more server resource usage (held connections), messages arrive in a request-response pattern (not truly push), each message incurs full HTTP headers, not suitable for high-frequency updates, and there's always a gap between receiving a response and establishing the next request.</p>
+<p><strong>When to use:</strong> As a fallback when WebSockets aren't available, for infrequent updates (seconds to minutes between messages), in restrictive network environments that block WebSocket upgrades. Don't use it for real-time, high-frequency, or low-latency applications.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="websockets.html">WebSockets</a></li>
+<li><a href="server-sent-events.html">Server-Sent Events</a></li>
+<li><a href="http2.html">HTTP/2</a></li>
+</ul>
+</div>
+
+</body>
+</html>

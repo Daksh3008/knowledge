@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SQL Injection</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>SQL Injection</h1>
+<p>Attacker inserts malicious SQL statements into input fields to manipulate the database — one of the oldest and most dangerous web vulnerabilities.</p>
+
+<div class="section">
+<h2>Vulnerable Code Example (Python)</h2>
+<pre><code># VULNERABLE — never do this
+user_input = request.GET["id"]
+query = f"SELECT * FROM users WHERE id = '{user_input}'"
+cursor.execute(query)
+
+# Attacker provides: ' OR '1'='1
+# Query becomes: SELECT * FROM users WHERE id = '' OR '1'='1
+# Returns ALL users</code></pre>
+
+<pre><code>// VULNERABLE (Node.js)
+const userId = req.query.id;
+db.query(`SELECT * FROM users WHERE id = '${userId}'`, callback);
+
+// Attacker provides: '; DROP TABLE users; --
+// Query becomes: SELECT * FROM users WHERE id = ''; DROP TABLE users; --'
+// Table is dropped</code></pre>
+</div>
+
+<div class="section">
+<h2>Fixed Code with Parameterized Queries</h2>
+<pre><code># SAFE — Python (parameterized query)
+user_input = request.GET["id"]
+query = "SELECT * FROM users WHERE id = ?"
+cursor.execute(query, (user_input,))
+# Input is treated as data, not SQL</code></pre>
+
+<pre><code>// SAFE — Node.js (parameterized query)
+const userId = req.query.id;
+db.query("SELECT * FROM users WHERE id = ?", [userId], callback);
+// Placeholder ensures input is escaped</code></pre>
+</div>
+
+<div class="section">
+<h2>Types of SQL Injection</h2>
+<table>
+<tr><th>Type</th><th>Description</th></tr>
+<tr><td><strong>Classic (In-band)</strong></td><td>Attacker sees results directly in the application response. <code>' OR 1=1 --</code> returns all rows.</td></tr>
+<tr><td><strong>Blind (Boolean-based)</strong></td><td>No visible error — extract data via true/false conditions. <code>' IF(SUBSTRING(password,1,1)='a', sleep(5), 0) --</code></td></tr>
+<tr><td><strong>Blind (Time-based)</strong></td><td>Infer data by measuring response delay. <code>'; IF(1=1, WAITFOR DELAY '0:0:5', 0) --</code></td></tr>
+<tr><td><strong>UNION-based</strong></td><td>Use UNION to retrieve data from other tables.</td></tr>
+<tr><td><strong>Out-of-band</strong></td><td>Exfiltrate data through DNS/HTTP requests to attacker-controlled server.</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Prevention (In Order of Priority)</h2>
+<ol>
+<li><strong>Parameterized queries (prepared statements)</strong> — SQL and data are never concatenated. This is the only complete defense.</li>
+<li><strong>ORM</strong> — abstraction layer that handles escaping. Still need to be careful with raw queries.</li>
+<li><strong>Input validation</strong> — type checking, length limits, allowlist patterns (defense-in-depth, not sufficient alone)</li>
+<li><strong>Least-privilege DB user</strong> — read-only user for SELECT queries, separate user for writes. Limit damage if injection occurs.</li>
+<li><strong>WAF</strong> — can detect SQL injection patterns (defense-in-depth)</li>
+</ol>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="waf.html">WAF</a> — detects SQL injection payloads</li>
+<li><a href="xss.html">XSS</a> — similar injection vector, different target</li>
+</ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Back Pressure</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+</style>
+</head>
+<body class="content">
+<h1>Back Pressure</h1>
+<p>When a component signals upstream to slow down because it can't keep up. Back pressure prevents overload by making the sender responsible for rate control rather than letting the receiver silently drop work.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>In a distributed system, components process work at different rates. Without back pressure, a fast producer can overwhelm a slow consumer, causing unbounded queue growth, memory exhaustion, and eventually cascading failure. Back pressure is the mechanism by which a consumer tells the producer "slow down — I can't keep up."</p>
+</div>
+
+<div class="section">
+<h2>Mechanisms</h2>
+<p><strong>Bounded queues:</strong> Limit the size of internal work queues. When the queue is full, new work is rejected (fail fast) instead of stored indefinitely. Netflix's thread pool isolation is a classic example — each dependency has its own bounded thread pool; when it's full, requests fail immediately. <strong>Explicit signaling:</strong> Return specific error codes that tell the caller to back off: HTTP 429 (Too Many Requests) with a Retry-After header, gRPC status RESOURCE_EXHAUSTED, TCP flow control (window size reduction). <strong>Load shedding:</strong> Drop low-priority requests when under pressure instead of accepting all work and failing on all of them. <strong>Reactive streams:</strong> Libraries like ReactiveX and Akka Streams implement a dynamic push/pull protocol — the consumer pulls data when it's ready, and the producer can't push faster than the consumer pulls.</p>
+</div>
+
+<div class="section">
+<h2>Why Back Pressure Matters</h2>
+<p>Without back pressure, a slow consumer leads to unbounded queue growth, which consumes memory until the system runs out of heap (OOM), then the JVM/process crashes, all in-flight requests fail, and the crash can cascade to upstream services that were waiting on responses. Back pressure prevents this by making the queue's size the limit — work is rejected early rather than stored dangerously.</p>
+</div>
+
+<div class="section">
+<h2>Kafka Consumer Lag as Signal</h2>
+<p>Kafka consumer lag measures how far behind the consumer is from the latest message. Growing lag indicates the consumer can't keep up. This is a natural back pressure signal — actions include: alerting, scaling the consumer group, or rejecting new produce requests upstream until lag shrinks.</p>
+</div>
+
+<div class="section">
+<h2>Circuit Breakers and Back Pressure</h2>
+<p>Circuit breakers create back pressure: when a circuit opens, upstream callers see fast failures instead of slow timeouts. If the caller has its own circuit breaker, it may also trip, propagating the pressure further upstream. This cascading effect is intentional — it forces each layer to acknowledge the issue rather than ignoring it and accumulating risk.</p>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<p>Always use bounded queues — never accept unlimited work. Implement explicit signaling at trust boundaries (service-to-service, not in-process). Monitor queue depths and consumer lag as leading indicators. Test back pressure behavior under high load in staging — it's a safety valve that only activates during failures.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="circuit-breakers.html">Circuit Breaker</a></li>
+<li><a href="retries.html">Retries</a></li>
+<li><a href="../messaging/message-queues.html">Message Queues</a></li>
+<li><a href="../performance/load-shedding.html">Load Shedding</a></li>
+</ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Query Optimization</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Query Optimization</h1>
+<p>Query optimization is the process of tuning SQL queries and the database environment to reduce execution time and resource consumption. The goal is to minimize the data the database must read and process to return results.</p>
+
+<div class="section">
+<h2>Reading Query Plans with EXPLAIN ANALYZE</h2>
+<p>Every query optimizer produces a <em>query plan</em> — a tree of operations (scans, joins, sorts, aggregations) that the execution engine follows. <code>EXPLAIN ANALYZE</code> shows the plan plus actual run-time statistics.</p>
+
+<pre>
+EXPLAIN ANALYZE SELECT u.name, COUNT(o.id) AS order_count
+FROM users u
+LEFT JOIN orders o ON o.user_id = u.id
+WHERE u.created_at > '2024-01-01'
+GROUP BY u.id;
+</pre>
+
+<p>Key things to look for in the output:</p>
+<ul>
+  <li><strong>Seq Scan on large tables</strong> — missing index. If the table has millions of rows and the query returns &lt; 5%, an index would help.</li>
+  <li><strong>Nested Loop with many iterations</strong> — the inner relation is re-scanned for each outer row. Often fixed by adding an index on the inner table's join column.</li>
+  <li><strong>Sort on unindexed column</strong> — the database sorts in memory or spills to disk. An index on the ORDER BY column avoids the sort.</li>
+  <li><strong>High "rows" vs "actual rows" mismatch</strong> — stale statistics. Run <code>ANALYZE</code> to refresh them.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Common Query Patterns and Optimizations</h2>
+
+<h3>Avoid SELECT *</h3>
+<p>Fetching all columns forces the database to read unnecessary data from disk, increases network transfer, and prevents index-only scans.</p>
+
+<pre>
+-- Slow: reads all columns, may require heap lookup
+SELECT * FROM users WHERE email = 'alice@example.com';
+
+-- Fast: only reads needed columns, can use covering index
+SELECT id, name FROM users WHERE email = 'alice@example.com';
+</pre>
+
+<h3>Use LIMIT for Pagination</h3>
+<p>Without LIMIT, the database collects all matching rows before returning any. LIMIT tells the optimizer to stop once it has enough results.</p>
+
+<pre>
+SELECT id, title FROM posts WHERE status = 'published' ORDER BY created_at DESC LIMIT 20;
+</pre>
+
+<h3>Prefer JOINs Over Subqueries</h3>
+<p>Many optimizers struggle with subqueries in WHERE clauses. JOINS are typically easier to optimize and can use indexes more effectively.</p>
+
+<pre>
+-- Subquery (may execute for each row):
+SELECT * FROM products
+WHERE category_id IN (SELECT id FROM categories WHERE is_active = true);
+
+-- JOIN (optimizer sees the full picture):
+SELECT p.* FROM products p
+JOIN categories c ON c.id = p.category_id
+WHERE c.is_active = true;
+</pre>
+
+<h3>Use EXISTS Instead of IN</h3>
+<p><code>EXISTS</code> can short-circuit as soon as a match is found, while <code>IN</code> often materializes the full subquery result.</p>
+
+<pre>
+-- IN (materializes subquery):
+SELECT * FROM users WHERE id IN (SELECT user_id FROM orders);
+
+-- EXISTS (short-circuits on first match):
+SELECT * FROM users WHERE EXISTS (SELECT 1 FROM orders WHERE orders.user_id = users.id);
+</pre>
+
+<h3>Avoid Functions on Indexed Columns in WHERE</h3>
+<p>Wrapping an indexed column in a function prevents the index from being used — the database must evaluate the function for every row before comparing.</p>
+
+<pre>
+-- Slow: cannot use index on created_at
+SELECT * FROM orders WHERE DATE(created_at) = '2024-01-15';
+
+-- Fast: range query uses index
+SELECT * FROM orders WHERE created_at >= '2024-01-15' AND created_at < '2024-01-16';
+</pre>
+
+<h3>Use Appropriate Data Types</h3>
+<p>Choosing the right data type saves storage and speeds up comparisons. <code>TEXT</code> vs <code>VARCHAR(n)</code> — use <code>TEXT</code> with a CHECK constraint if you need a length limit. Use <code>INTEGER</code> instead of <code>BIGINT</code> if values fit in 4 bytes. Use <code>NUMERIC</code> only when exact precision is needed (financial data); <code>DOUBLE PRECISION</code> is faster for approximate numbers.</p>
+</div>
+
+<div class="section">
+<h2>Join Strategies</h2>
+
+<table>
+  <tr><th>Join Type</th><th>When Used</th><th>Characteristics</th></tr>
+  <tr><td>Nested Loop</td><td>Small outer set, indexed inner table</td><td>O(outer * log(inner)) with index; best for selective queries</td></tr>
+  <tr><td>Hash Join</td><td>One side fits in memory, no index needed</td><td>O(outer + inner) build + probe; good for medium joins on unsorted data</td></tr>
+  <tr><td>Merge Join</td><td>Both sides sorted on join key</td><td>O(outer + inner); best when data is already sorted (e.g., from indexes)</td></tr>
+</table>
+
+<pre>
+-- Nested Loop: small result from users, indexed orders.user_id
+EXPLAIN ANALYZE SELECT * FROM users JOIN orders ON orders.user_id = users.id WHERE users.status = 'vip';
+--  Nested Loop  (cost=...)
+--    ->  Seq Scan on users (filter: status = 'vip')
+--    ->  Index Scan using idx_orders_user_id on orders (user_id = users.id)
+
+-- Hash Join: large unindexed join
+EXPLAIN ANALYZE SELECT * FROM logs JOIN events ON logs.event_id = events.id;
+--  Hash Join  (cost=...)
+--    ->  Seq Scan on logs
+--    ->  Hash
+--        ->  Seq Scan on events
+</pre>
+</div>
+
+<div class="section">
+<h2>Before vs After Example</h2>
+
+<h3>Before</h3>
+<pre>
+SELECT * FROM transactions
+WHERE DATE(created_at) = '2024-06-01'
+ORDER BY amount DESC;
+-- Seq Scan on transactions  (cost=0.00..15432.10 rows=5000 width=...)
+-- Execution Time: 3200 ms
+</pre>
+
+<h3>After</h3>
+<pre>
+-- Add index on created_at:
+CREATE INDEX idx_transactions_created ON transactions (created_at);
+
+-- Rewrite query to allow index usage and use covering index/select fewer cols:
+SELECT id, amount, description FROM transactions
+WHERE created_at >= '2024-06-01' AND created_at < '2024-06-02'
+ORDER BY amount DESC;
+-- Index Scan using idx_transactions_created  (cost=0.43..124.10 rows=4800 width=...)
+-- Execution Time: 85 ms
+</pre>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+  <li><strong>Profile first</strong> — always start with <code>EXPLAIN ANALYZE</code> before adding indexes or rewriting queries.</li>
+  <li><strong>One change at a time</strong> — add one index or rewrite one clause, then re-profile to measure impact.</li>
+  <li><strong>Watch for implicit type casts</strong> — comparing <code>TEXT</code> to <code>INTEGER</code> forces a full table scan.</li>
+  <li><strong>Keep statistics up to date</strong> — run <code>ANALYZE</code> after bulk loads.</li>
+  <li><strong>Use connection pooling</strong> — opening a new connection per query is often more expensive than the query itself.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+  <li><a href="database-indexing.html">Database Indexing</a></li>
+  <li><a href="n-plus-1-queries.html">N+1 Query Problem</a></li>
+  <li><a href="connection-pooling.html">Connection Pooling</a></li>
+</ul>
+</div>
+</body>
+</html>

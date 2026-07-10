@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SOLID Design Principles</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>SOLID Design Principles</h1>
+<p>Five object-oriented design principles introduced by Robert C. Martin (Uncle Bob) that guide engineers toward maintainable, scalable, and testable software.</p>
+
+<div class="section">
+<h2>S — Single Responsibility Principle</h2>
+<p>"A class should have one, and only one, reason to change." Each class or module should be responsible for a single part of the functionality, and that responsibility should be entirely encapsulated by the class. When a class has multiple responsibilities, changes to one responsibility can break the others, and the class becomes harder to understand and test.</p>
+<pre><code>// Violates SRP — class handles both data storage and email
+class UserService {
+  saveUser(user) { /* SQL queries ... */ }
+  sendWelcomeEmail(user) { /* SMTP code ... */ }
+}
+
+// Follows SRP — separate classes for separate concerns
+class UserRepository {
+  save(user) { /* SQL queries ... */ }
+}
+
+class EmailService {
+  sendWelcome(user) { /* SMTP code ... */ }
+}</code></pre>
+</div>
+
+<div class="section">
+<h2>O — Open/Closed Principle</h2>
+<p>"Software entities should be open for extension but closed for modification." You should be able to add new functionality without changing existing code. Achieve this through abstraction — define interfaces or base classes, then create new implementations. This prevents new features from introducing regressions in existing, tested code.</p>
+<pre><code>// Open for extension via the strategy pattern
+interface PaymentProcessor {
+  charge(amount: number, currency: string): PaymentResult;
+}
+
+class StripeProcessor implements PaymentProcessor {
+  charge(amount, currency) { /* Stripe API */ }
+}
+
+class PayPalProcessor implements PaymentProcessor {
+  charge(amount, currency) { /* PayPal API */ }
+}
+
+// New processors can be added without changing existing code.
+// The client depends on the interface, not concrete implementations.</code></pre>
+</div>
+
+<div class="section">
+<h2>L — Liskov Substitution Principle</h2>
+<p>"Subtypes must be substitutable for their base types." If you have a function that takes a base type, passing a derived type should not break it. Derived classes should honor the contract of the base class — they can extend behavior but should not violate expectations. A classic violation: a Square class that extends Rectangle — changing the width of a square also changes the height, which breaks code that expects independent width/height.</p>
+<pre><code>// Violates LSP — Square breaks Rectangle's contract
+class Rectangle {
+  setWidth(w) { this.width = w; }
+  setHeight(h) { this.height = h; }
+}
+
+class Square extends Rectangle {
+  setWidth(w) { this.width = w; this.height = w; }
+  setHeight(h) { this.height = h; this.width = h; }
+}
+
+// The fix: don't make Square extend Rectangle.
+// Use a common Shape interface instead.</code></pre>
+</div>
+
+<div class="section">
+<h2>I — Interface Segregation Principle</h2>
+<p>"Clients should not be forced to depend on methods they do not use." Large, fat interfaces force implementing classes to define methods they don't need. Split interfaces into smaller, focused ones. This reduces coupling and makes the system easier to understand and change.</p>
+<pre><code>// Violates ISP — fat interface forces all printers to define scan
+interface Printer {
+  print(doc: Document): void;
+  scan(doc: Document): void;
+  fax(doc: Document): void;
+}
+
+// Follows ISP — segregated interfaces
+interface Printer { print(doc: Document): void; }
+interface Scanner { scan(doc: Document): void; }
+interface Fax { fax(doc: Document): void; }
+
+// Simple printer implements only Printer
+class SimplePrinter implements Printer { print(doc) { ... } }</code></pre>
+</div>
+
+<div class="section">
+<h2>D — Dependency Inversion Principle</h2>
+<p>"Depend on abstractions, not concretions." High-level modules should not depend on low-level modules — both should depend on abstractions. Abstractions should not depend on details; details should depend on abstractions. This is typically implemented via dependency injection — you inject dependencies (through constructor or setter) rather than having the class instantiate them directly.</p>
+<pre><code>// Violates DIP — high-level depends directly on low-level
+class ReportService {
+  constructor() {
+    this.db = new MySQLDatabase();  // Hard-coded dependency
+  }
+}
+
+// Follows DIP — depends on abstraction
+class ReportService {
+  constructor(db) {
+    this.db = db;  // Injected — can be MySQL, Postgres, mock, etc.
+  }
+}
+
+interface Database {
+  query(sql: string): ResultSet;
+}</code></pre>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<p>SOLID principles are guidelines, not laws. Over-applying them leads to unnecessary abstraction — interfaces for everything, factories for factories, indirection that makes the codebase harder to navigate. Use judgment: if you have one implementation of an interface and no realistic prospect of a second, you don't need the interface. Good SOLID application comes from recognizing actual pain points (tight coupling makes testing hard, adding a feature requires changing 5 files) rather than applying the principles dogmatically. Pragmatism over dogma.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="../api-design/api-versioning.html">API Versioning</a></li>
+<li><a href="../../databases/database-indexing.html">Database Indexing</a></li>
+</ul>
+</div>
+</body>
+</html>

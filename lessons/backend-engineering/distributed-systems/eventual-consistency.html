@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eventual Consistency</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Eventual Consistency</h1>
+<p>Given enough time without new updates, all replicas in a distributed system will converge to the same value.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Eventual consistency is a consistency model used in distributed systems to achieve high availability and low latency. Instead of synchronously replicating every write to all nodes (which adds latency and reduces availability during partitions), the system accepts writes on any node and propagates changes asynchronously.</p>
+<p>This means different nodes may return different values for the same key at the same time. The guarantee is only that — eventually — all replicas will agree on the final value.</p>
+</div>
+
+<div class="section">
+<h2>Consistency Sub-Models</h2>
+<table>
+<thead><tr><th>Model</th><th>Guarantee</th></tr></thead>
+<tbody>
+<tr><td><strong>Read-your-writes</strong></td><td>After a write, subsequent reads from the same client always see that write.</td></tr>
+<tr><td><strong>Monotonic reads</strong></td><td>A client never sees an older version of a value after having seen a newer version.</td></tr>
+<tr><td><strong>Causal consistency</strong></td><td>Causally related operations are seen in the same order by all clients.</td></tr>
+<tr><td><strong>Strong consistency</strong></td><td>All clients see the same data at the same time (not eventual).</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>Real-World Examples</h2>
+<ul>
+<li><strong>DNS:</strong> When you update a DNS record, propagation to all nameservers takes time (cached TTLs). Users on different nameservers see different IPs for a window of time.</li>
+<li><strong>Amazon DynamoDB:</strong> Eventually consistent reads return data within 1 second of the last write by default. Strongly consistent reads are available at extra cost (higher latency, lower availability).</li>
+<li><strong>Cassandra:</strong> With <code>CONSISTENCY ONE</code>, writes are acknowledged when one replica confirms. Other replicas are updated asynchronously.</li>
+<li><strong>Amazon S3:</strong> New objects are read-after-write consistent. Overwrites and deletes are eventually consistent — may briefly see the old object.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Implementation Mechanisms</h2>
+<pre>
+# Version vectors track causal history
+{ node_A: 3, node_B: 2, node_C: 1 }
+
+# Last-Write-Wins (LWW) — simplest merge strategy
+# Each value tagged with timestamp, highest wins
+# Problem: clock skew causes lost updates
+
+# Conflict-free Replicated Data Types (CRDTs)
+# Data types that converge automatically: counters, sets, registers
+</pre>
+<p>Common reconciliation strategies:</p>
+<ul>
+<li><strong>Version vectors:</strong> Track which node incremented the value and how many times. Detect concurrent writes.</li>
+<li><strong>Last-write-wins (LWW):</strong> Use wall-clock timestamps. Simple but loses concurrent writes if clocks are skewed.</li>
+<li><strong>CRDTs:</strong> Data types designed so concurrent updates always merge deterministically to the same result.</li>
+<li><strong>Read repair:</strong> On read, check multiple replicas and return the latest; update stale replicas in the background.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Application Considerations</h2>
+<p>Ask: <em>what happens if the user sees stale data?</em></p>
+<ul>
+<li><strong>Budget systems:</strong> Must be strongly consistent. Deducting from the same account concurrently must produce a correct final balance — eventual consistency leads to overdrafts.</li>
+<li><strong>Social feeds:</strong> Eventually consistent is fine. If a post appears slightly late, users don't notice or care.</li>
+<li><strong>Inventory systems:</strong> Strong consistency needed. Two users buying the last item simultaneously must not both succeed.</li>
+<li><strong>User profiles:</strong> Eventual consistency is acceptable. Brief staleness of a display name has negligible impact.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<ul>
+<li><strong>Pros:</strong> High availability during partitions, low write latency, scales horizontally.</li>
+<li><strong>Cons:</strong> Stale reads, conflict resolution complexity, requires application-level handling.</li>
+<li><strong>Use when:</strong> Availability is critical, stale data causes acceptable impact, write volume is high.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="cap-theorem.html">CAP Theorem</a></li>
+<li><a href="distributed-locks.html">Distributed Locks</a></li>
+<li><a href="clock-skews.html">Clock Skews</a></li>
+</ul>
+</div>
+</body>
+</html>

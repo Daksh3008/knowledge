@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chaos Engineering</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Chaos Engineering</h1>
+<p>A disciplined approach to testing system resilience by injecting real-world failures into production. The goal is to uncover weaknesses before a natural disaster triggers them.</p>
+
+<div class="section">
+<h2>Principles of Chaos Engineering</h2>
+<p>Formalized by Netflix (Principles of Chaos Engineering, 2015): <strong>Define steady state:</strong> Establish a baseline of normal system behavior — e.g., "p99 latency &lt; 200ms, error rate &lt; 0.1%." <strong>Hypothesize steady state continues:</strong> Before running the experiment, state your hypothesis — "Killing one pod will not increase the error rate." <strong>Introduce real-world failures:</strong> Inject specific, controlled failures — kill a pod, block network traffic to a service, saturate CPU on a node. <strong>Verify the hypothesis:</strong> Did steady state hold? Compare metrics from the experiment against the baseline. If steady state broke, you found a weakness. Fix it, and repeat. <strong>Improve blast radius:</strong> Start small — kill one instance of a service. Gradually increase: kill all instances in one AZ, then an entire service. The goal is to minimize surprising failures by making them routine.</p>
+</div>
+
+<div class="section">
+<h2>Tools</h2>
+<p><strong>Chaos Monkey</strong> (Netflix, now part of Simian Army): Randomly terminates EC2 instances in production during business hours. Forces engineering teams to build systems that survive instance failures without manual intervention. <strong>Gremlin:</strong> SaaS platform for controlled fault injection — CPU/memory saturation, network latency and packet loss, DNS failures, container kills, node shutdowns, and even Region-level outages. Provides a safety umbrella: you can set blast radius limits, halt experiments automatically if error rate spikes, and roll back. <strong>Litmus (Kubernetes-native):</strong> Open-source chaos engineering for Kubernetes. Define chaos experiments as CRDs (Custom Resource Definitions). Can inject pod kill, node drain, network latency, DNS chaos, and stress CPU/memory. <strong>Chaos Mesh:</strong> Another Kubernetes-native tool from PingCAP. Supports network partition, pod kill, IO delay/fault, DNS error injection, and HTTP chaos.</p>
+</div>
+
+<div class="section">
+<h2>Common Experiments</h2>
+<pre><code># Chaos Mesh: network latency injection
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: inject-latency
+spec:
+  action: delay
+  mode: one
+  selector:
+    namespaces: ["production"]
+    labelSelectors:
+      app: payment-service
+  delay:
+    latency: "100ms"
+    correlation: "50"
+    jitter: "10ms"
+  duration: "5m"
+
+# Gremlin: CPU saturation attack (CLI)
+gremlin attack cpu --capacity 80 --length 120</code></pre>
+<p>Start with these experiments: kill one pod (does Kubernetes reschedule it? does traffic redirect?), block traffic to one service (do callers retry and timeout gracefully?), inject 100ms network latency (do retries amplify traffic?), saturate one node's CPU to 80% (do pods get evicted? does HPA kick in?). Each experiment should have a hypothesis and a rollback plan. Document results — every experiment that breaks steady state is a prioritized fix.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="disaster-recovery.html">Disaster Recovery</a></li>
+<li><a href="failover.html">Failover</a></li>
+<li><a href="../../resilience/circuit-breakers.html">Circuit Breakers</a></li>
+<li><a href="../../resilience/retries.html">Retries</a></li>
+</ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Failover</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Failover</h1>
+<p>The automatic process of switching to a standby or replica system when the primary system fails. Failover is the mechanism that turns redundancy into actual reliability.</p>
+
+<div class="section">
+<h2>Levels of Failover</h2>
+<p><strong>Database failover:</strong> A database primary fails → a replica is promoted to primary. This requires automated leader election or a consensus protocol. Patroni (PostgreSQL) uses etcd/Consul for leader election: replicas monitor the leader's health; if it disappears, they vote and one becomes the new primary. MySQL Group Replication and MongoDB Replica Sets work similarly. AWS RDS Multi-AZ provides automatic failover with a synchronous standby in another AZ — failover happens within 1–2 minutes with no data loss. <strong>Server failover:</strong> An application server fails → the load balancer's health check detects it and stops sending traffic to that server. The remaining servers handle the load. This is the simplest failover mechanism and the reason load balancers exist. <strong>Region failover:</strong> An entire region fails → DNS routing (Route53 failover policy) directs traffic to a healthy region. This requires a multi-region deployment and is the most complex failover to set up.</p>
+</div>
+
+<div class="section">
+<h2>Database Failover (PostgreSQL with Patroni)</h2>
+<pre><code># Simplified Patroni configuration
+scope: mydb
+name: pg-node-1
+
+restapi:
+  listen: 0.0.0.0:8008
+  connect_address: 10.0.1.1:8008
+
+etcd:
+  hosts: [10.0.0.1:2379, 10.0.0.2:2379, 10.0.0.3:2379]
+
+bootstrap:
+  dcs:
+    ttl: 30
+    loop_wait: 10
+    retry_timeout: 10
+    maximum_lag_on_failover: 1048576
+
+  pg_hba:
+  - host replication replicator 10.0.0.0/8 md5
+  - host all all 0.0.0.0/0 md5
+
+postgresql:
+  listen: 0.0.0.0:5432
+  connect_address: 10.0.1.1:5432
+  data_dir: /data/postgresql
+  bin_dir: /usr/lib/postgresql/14/bin
+  authentication:
+    replication:
+      username: replicator
+      password: replicator_password
+    superuser:
+      username: postgres
+      password: postgres_password
+</code></pre>
+</div>
+
+<div class="section">
+<h2>Failover Timeline</h2>
+<p>Total failover time = detection time + decision time + promotion time. <strong>Detection:</strong> Health checks run every 5–10 seconds. Most systems require 2–3 consecutive failures before declaring a node dead (prevents flapping from transient network issues). This adds 10–30 seconds. <strong>Decision:</strong> For database failover, the leader election protocol needs consensus. With etcd (Patroni), this takes milliseconds. <strong>Promotion:</strong> The replica applies remaining WAL, updates metadata, and starts accepting connections. This takes 1–30 seconds depending on replica lag. <strong>Graceful vs forced failover:</strong> Graceful failover is planned maintenance (you drain connections, flush writes, then promote). Forced failover is unplanned and may lose committed writes if the primary was handling transactions during failure — this is why synchronous replication is critical for zero-data-loss failover.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="disaster-recovery.html">Disaster Recovery</a></li>
+<li><a href="multi-region-deployments.html">Multi-Region Deployments</a></li>
+<li><a href="../../databases/replication.html">Replication</a></li>
+<li><a href="../../resilience/health-checks.html">Health Checks</a></li>
+</ul>
+</div>
+</body>
+</html>

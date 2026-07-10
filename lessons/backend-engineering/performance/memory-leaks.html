@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Memory Leaks</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Memory Leaks</h1>
+<p>Memory that is no longer needed by a program but is not released, causing gradual resource exhaustion. Over time, memory usage grows until the process is killed by the OOM (Out of Memory) killer.</p>
+
+<div class="section">
+<h2>How Memory Leaks Happen in GC Languages</h2>
+<p>In garbage-collected languages (Java, C#, Go, Python, JavaScript), leaks occur when <strong>references to unused objects are accidentally retained</strong>. The GC cannot collect objects that are still reachable from the root set, even if the application will never use them again.</p>
+<pre><code>// Java — classic leak: static collection grows unbounded
+public class UserCache {
+  private static final Map&lt;String, User&gt; cache = new HashMap&lt;&gt;();
+
+  public static User getUser(String id) {
+    return cache.computeIfAbsent(id, UserService::fetch);
+  }
+  // Never removes entries — cache grows forever
+}
+
+// Fix: bounded cache with eviction
+private static final Map&lt;String, User&gt; cache =
+    new LinkedHashMap&lt;&gt;(16, 0.75f, true) {
+      @Override
+      protected boolean removeEldestEntry(Map.Entry e) {
+        return size() &gt; 1000;  // Max 1000 entries
+      }
+    };</code></pre>
+</div>
+
+<div class="section">
+<h2>Common Leak Patterns</h2>
+<table>
+<tr><th>Pattern</th><th>Example</th><th>Fix</th></tr>
+<tr><td>Unregistered listeners</td><td>Publisher holds subscriber reference after subscriber should be GC'd</td><td>Weak references, explicit unregister()</td></tr>
+<tr><td>Static collections</td><td>Global caches, metric registries without cleanup</td><td>Bounded caches with eviction, WeakHashMap</td></tr>
+<tr><td>ThreadLocal not removed</td><td>Thread pool threads retain ThreadLocal values</td><td>Always remove() in finally block</td></tr>
+<tr><td>Classloader leaks</td><td>Webapp redeployment — old classloader can't be GC'd</td><td>Proper undeploy hooks, avoid holding classloader refs</td></tr>
+<tr><td>Internal caches</td><td>String.intern(), HashMap not cleared</td><td>Weak references, size limits</td></tr>
+<tr><td>Unclosed resources</td><td>JDBC connections, file handles not closed</td><td>try-with-resources, finally blocks</td></tr>
+</table>
+
+<pre><code>// JavaScript — event listener leak
+class DataFetcher {
+  constructor() {
+    this.data = [];
+    window.addEventListener('scroll', this.onScroll.bind(this));
+    // Never removed — component can't be GC'd even after unmount
+  }
+}
+
+// Fix: store reference for cleanup
+class DataFetcher {
+  constructor() {
+    this.data = [];
+    this.boundScroll = this.onScroll.bind(this);
+    window.addEventListener('scroll', this.boundScroll);
+  }
+  destroy() {
+    window.removeEventListener('scroll', this.boundScroll);
+  }
+}</code></pre>
+</div>
+
+<div class="section">
+<h2>Detection</h2>
+<ul>
+<li><strong>Heap profiling:</strong> Tools like jmap, Eclipse MAT, VisualVM, and YourKit can take heap dumps and show retained sizes</li>
+<li><strong>Monotonic memory growth:</strong> If memory usage keeps increasing and never plateaus, suspect a leak</li>
+<li><strong>GC logs:</strong> Increasing heap usage after full GC indicates objects are not being reclaimed</li>
+<li><strong>Metrics:</strong> Track heap usage over time in your monitoring system — alert on sustained growth</li>
+</ul>
+<pre><code># JVM — take heap dump for analysis
+jmap -dump:live,format=b,file=heap.hprof &lt;pid&gt;
+
+# Track GC logs for suspicious patterns
+jstat -gcutil &lt;pid&gt; 1000
+# Look for: Old generation growing, Full GC count increasing</code></pre>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="garbage-collection.html">Garbage Collection</a></li>
+<li><a href="../observability/metrics.html">Metrics</a></li>
+<li><a href="../observability/monitoring.html">Monitoring</a></li>
+<li><a href="latency.html">Latency</a></li>
+<li><a href="../caching/caching-strategies.html">Caching Strategies</a></li>
+</ul>
+</div>
+</body>
+</html>

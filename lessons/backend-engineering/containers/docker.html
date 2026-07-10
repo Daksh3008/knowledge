@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Docker — Container Runtime</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Docker — Container Runtime</h1>
+<p>Docker packages applications with their dependencies into portable containers that run consistently across environments.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Docker uses OS-level virtualization to run isolated user-space environments called containers. Unlike virtual machines, containers share the host OS kernel, making them lightweight (megabytes vs gigabytes) and fast to start (milliseconds vs minutes). A Dockerfile defines the build steps for creating a container image.</p>
+</div>
+
+<div class="section">
+<h2>Dockerfile Instructions</h2>
+<table>
+<tr><th>Instruction</th><th>Purpose</th></tr>
+<tr><td><code>FROM</code></td><td>Base image (e.g., <code>node:20-alpine</code>)</td></tr>
+<tr><td><code>RUN</code></td><td>Execute commands during build</td></tr>
+<tr><td><code>COPY</code></td><td>Add files from build context</td></tr>
+<tr><td><code>WORKDIR</code></td><td>Set working directory</td></tr>
+<tr><td><code>EXPOSE</code></td><td>Document container port</td></tr>
+<tr><td><code>CMD</code></td><td>Default command (overridable)</td></tr>
+<tr><td><code>ENTRYPOINT</code></td><td>Main command (not overridable without flag)</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Multi-Stage Build Example</h2>
+<pre><code># Stage 1: Build
+FROM golang:1.22 AS builder
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -o server .
+
+# Stage 2: Runtime
+FROM alpine:3.19
+RUN adduser -D appuser
+COPY --from=builder /app/server /server
+USER appuser
+EXPOSE 8080
+CMD ["/server"]</code></pre>
+<p>The build stage includes the Go compiler; the runtime stage copies only the compiled binary. Final image size: ~15 MB instead of ~1 GB.</p>
+</div>
+
+<div class="section">
+<h2>Layer Caching</h2>
+<p>Each Dockerfile instruction creates a layer. Docker caches layers — rebuilds only changed ones. Order instructions so that infrequently changing instructions (installing dependencies) come before frequently changing ones (copying source code). This speeds up builds significantly during development.</p>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+<li>Use specific base image tags (<code>node:20-alpine</code> not <code>node:latest</code>)</li>
+<li>Prefer minimal base images (Alpine, distroless)</li>
+<li>Run as non-root user (<code>USER</code> directive)</li>
+<li>Use <code>.dockerignore</code> to exclude <code>node_modules</code>, <code>.git</code>, etc.</li>
+<li>Combine <code>RUN</code> commands to reduce layers (<code>apt-get update && apt-get install -y ... && rm -rf /var/lib/apt/lists/*</code>)</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>docker-compose</h2>
+<p>Define multi-service local environments in a YAML file. Useful for development with databases, caches, message queues alongside your app.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="kubernetes.html">Kubernetes</a> — orchestration for Docker containers</li>
+<li><a href="helm-charts.html">Helm Charts</a> — package manager for K8s</li>
+</ul>
+</div>
+</body>
+</html>

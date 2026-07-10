@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rate Limiting</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Rate Limiting</h1>
+<p>Rate limiting controls how many requests a client can make in a given time window. It prevents abuse, ensures fair resource allocation, and protects backend systems from overload — whether caused by malicious actors or misbehaving clients.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Rate limiting is a fundamental mechanism for API reliability and cost control. Without rate limits, a single client (or compromised API key) can consume all available resources — database connections, compute capacity, external API quotas — starving other clients and driving up operational costs. Rate limits shift the cost of overuse back to the client, forcing them to either upgrade or optimize their usage.</p>
+<p>The rate limiter typically returns HTTP 429 Too Many Requests with a Retry-After header when the limit is exceeded. This tells the client how long to wait before retrying, preventing the thundering herd problem of all clients retrying simultaneously at the same instant.</p>
+</div>
+
+<div class="section">
+<h2>Algorithms</h2>
+
+<h3>Token Bucket</h3>
+<p>A bucket holds up to <code>N</code> tokens. Tokens are added at a constant rate of <code>R</code> tokens per second. Each request consumes one token. If the bucket is empty, the request is denied. Allows bursts up to the bucket size while enforcing the average rate.</p>
+<pre><code># pseudo: token bucket
+tokens = bucket.capacity
+last_refill = now()
+
+def allow_request():
+    now = current_time()
+    elapsed = now - last_refill
+    tokens = min(bucket.capacity, tokens + elapsed * bucket.rate)
+    last_refill = now
+
+    if tokens >= 1:
+        tokens -= 1
+        return True  # allowed
+    return False  # rate limited
+</code></pre>
+<p><strong>Best for:</strong> APIs that need to allow short traffic bursts while enforcing a sustained average rate. The most common and flexible algorithm.</p>
+
+<h3>Leaky Bucket</h3>
+<p>Requests enter a FIFO queue (the "bucket") and are processed at a fixed rate. If the queue is full, new requests are rejected. Unlike token bucket, which controls the <em>input</em> rate, leaky bucket controls the <em>output</em> rate — smoothing out bursts into a steady flow.</p>
+<pre><code># pseudo: leaky bucket
+queue = []
+queue_max = 100
+leak_rate = 10  # requests per second
+
+def allow_request():
+    process_queue()  # drain at leak_rate
+    if len(queue) < queue_max:
+        queue.append(request)
+        return True
+    return False  # bucket full, reject
+</code></pre>
+<p><strong>Best for:</strong> Queue-based systems where you need a consistent processing rate (e.g., database write queues, job processing pipelines).</p>
+
+<h3>Fixed Window</h3>
+<p>A counter for a given client resets at the start of each time window (e.g., every minute). If the counter exceeds the limit within the window, requests are denied until the window resets.</p>
+<pre><code># pseudo: fixed window
+window_key = f"rate:{client_id}:{current_minute()}"
+count = redis.get(window_key) or 0
+if count >= 100:
+    return 429  # rate limited
+redis.incr(window_key, ex=60)  # auto-expire after 60s
+</code></pre>
+<p><strong>Problem:</strong> Burst at window boundaries. A client can send 100 requests at second 59 and 100 more at second 60 — effectively 200 requests in 2 seconds. Algorithm is simple but vulnerable to edge bursting.</p>
+
+<h3>Sliding Window Log</h3>
+<p>Maintains a sorted list of timestamps for each client's requests, typically using a sorted set in Redis. On each request, remove timestamps older than the window, then check if the remaining count exceeds the limit.</p>
+<pre><code># Redis: sliding window log
+key = f"rate:{client_id}:{endpoint}"
+now = current_timestamp()
+window_start = now - 60  # 60-second window
+
+# Remove old entries, count remaining
+redis.zremrangebyscore(key, 0, window_start)
+count = redis.zcard(key)
+
+if count >= 100:
+    return 429  # rate limited
+
+redis.zadd(key, now, now)     # add timestamp as score and member
+redis.expire(key, 60)         # auto-cleanup after 60s
+</code></pre>
+<p><strong>Pros:</strong> Accurate — no boundary bursting. <strong>Cons:</strong> Memory-heavy (stores timestamp per request). Expensive for high-traffic endpoints.</p>
+
+<h3>Sliding Window Counter</h3>
+<p>Approximates the sliding window using two fixed windows (current and previous). The estimate is a weighted average of the two counters, avoiding per-request timestamps. Efficient but approximate.</p>
+<pre><code># Redis: sliding window counter
+cur_key = f"rate:{client_id}:{current_minute()}"
+prev_key = f"rate:{client_id}:{current_minute() - 1}"
+
+cur_count = redis.get(cur_key) or 0
+prev_count = redis.get(prev_key) or 0
+
+# Weighted estimate
+weight = (current_time_seconds % 60) / 60.0
+estimated = prev_count * (1 - weight) + cur_count
+
+if estimated >= 100:
+    return 429
+
+redis.incr(cur_key)
+redis.expire(cur_key, 120)
+</code></pre>
+<p><strong>Best for:</strong> High-traffic systems that need sliding window behavior without the memory cost of the log approach.</p>
+</div>
+
+<div class="section">
+<h2>HTTP Response for Rate Limiting</h2>
+<pre><code>HTTP/1.1 429 Too Many Requests
+Content-Type: application/json
+Retry-After: 35
+X-RateLimit-Limit: 100
+X-RateLimit-Remaining: 0
+X-RateLimit-Reset: 1640995200
+
+{
+  "error": "rate_limit_exceeded",
+  "message": "API rate limit exceeded. Retry after 35 seconds."
+}
+</code></pre>
+<p>Standard headers: <code>X-RateLimit-Limit</code> (max per window), <code>X-RateLimit-Remaining</code> (remaining in current window), <code>X-RateLimit-Reset</code> (Unix timestamp when the limit resets). The <code>Retry-After</code> header tells the client exactly how long to wait.</p>
+</div>
+
+<div class="section">
+<h2>Where to Implement</h2>
+<table>
+<tr><th>Layer</th><th>Pros</th><th>Cons</th></tr>
+<tr><td><strong>In-memory (app level)</strong></td><td>Simple, no extra infra, lowest latency</td><td>Per-instance only — limits don't aggregate across replicas</td></tr>
+<tr><td><strong>Redis (distributed)</strong></td><td>Global counter, atomic INCR + EXPIRE, Lua scripting</td><td>Extra network hop, Redis is another service to manage</td></tr>
+<tr><td><strong>API Gateway</strong></td><td>Centralized, offloaded from app, often built-in</td><td>Less flexible for per-endpoint limits, vendor-specific config</td></tr>
+<tr><td><strong>Client side (browser/local)</strong></td><td>First line of defense, reduces server load</td><td>Easily bypassed — must be combined with server-side limits</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Rate Limit Dimensions</h2>
+<ul>
+<li><strong>Per-user:</strong> Limits tied to authenticated user identity. Most common for SaaS APIs. Allows different tiers (free: 100 req/min, premium: 10000 req/min).</li>
+<li><strong>Per-IP:</strong> Limits based on client IP address. Effective against anonymous abuse. Problematic behind NAT (multiple users share one IP).</li>
+<li><strong>Per-endpoint:</strong> Different limits for different API endpoints. Login endpoints get stricter limits than read-only endpoints.</li>
+<li><strong>Global:</strong> Total limit across all clients of the entire API. Protects the system as a whole from unexpected traffic surges.</li>
+<li><strong>Concurrency-based:</strong> Limit the number of simultaneous in-flight requests (not request rate). Useful for long-polling or WebSocket connections.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+<li><strong>Be generous with limits for well-behaved clients.</strong> Rate limiting should primarily catch abuse, not constrain legitimate usage. Set limits high enough to cover normal traffic patterns.</li>
+<li><strong>Always include clear rate limit headers</strong> in responses. Make it easy for developers building on your API to understand and handle limits programmatically.</li>
+<li><strong>Implement exponential backoff</strong> on the client side. If you get a 429, wait, then retry with progressively longer delays. Don't retry immediately — that turns one 429 into a DDoS against yourself.</li>
+<li><strong>Use rate limit tiers</strong> (free, pro, enterprise) to monetize access and give paying customers headroom. This is standard across all major API providers.</li>
+<li><strong>Handle the distributed edge case:</strong> With multiple rate limiter instances, you need coordination (Redis) or accept some drift between instances. The sliding window counter approximation is often "good enough."</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<ul>
+<li><strong>User experience friction:</strong> Legitimate users hitting rate limits can lead to frustration and churn. Monitor rate limit violation rates and tune thresholds.</li>
+<li><strong>Memory overhead (distributed):</strong> Redis-based rate limiting adds cost and operational complexity. Each rate-limited client consumes memory for counters or timestamps.</li>
+<li><strong>Algorithm selection matters:</strong> Fixed window is simple but allows bursts. Sliding window log is accurate but memory-heavy. Choose based on your traffic patterns and consistency requirements.</li>
+<li><strong>Clock drift:</strong> Distributed rate limiters relying on timestamps can drift out of sync, causing inconsistent enforcement across replicas.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="api-gateways.html">API Gateways</a></li>
+<li><a href="load-balancing.html">Load Balancing</a></li>
+<li><a href="reverse-proxies.html">Reverse Proxies</a></li>
+</ul>
+</div>
+
+</body>
+</html>

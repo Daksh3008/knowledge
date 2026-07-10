@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CDN (Content Delivery Network)</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>CDN (Content Delivery Network)</h1>
+<p>A Content Delivery Network (CDN) is a geographically distributed network of proxy servers and their data centers that serve content to users from the location closest to them, reducing latency and offloading origin servers.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>A CDN works by caching content at <em>edge nodes</em> (also called Points of Presence, or PoPs) around the world. When a user requests content, DNS resolves the request to the nearest PoP. If the PoP has a cached copy — a <em>cache hit</em> — it serves it immediately. If not — a <em>cache miss</em> — the PoP fetches from the <em>origin server</em>, caches it (for the duration specified by cache headers), and serves it to the user.</p>
+<p>CDNs are critical for global applications. Without one, a user in Tokyo requesting content from a server in Virginia would experience 150-300ms round-trip latency (plus slow connection speeds). With a CDN, the same content arrives in 10-40ms from a Tokyo PoP.</p>
+</div>
+
+<div class="section">
+<h2>How It Works</h2>
+<pre><code>User → DNS resolution → Nearest CDN PoP
+  ├── Cache hit?  → Serve cached content (fast)
+  └── Cache miss? → Fetch from origin → Cache → Serve
+</code></pre>
+<p>Key components:</p>
+<ul>
+<li><strong>Origin server:</strong> The authoritative source of content (your web server, S3 bucket, or application server).</li>
+<li><strong>Edge servers (PoPs):</strong> Distributed cache servers that store and serve content close to users.</li>
+<li><strong>DNS routing:</strong> Resolves user requests to the optimal PoP based on geography, network conditions, and server load.</li>
+<li><strong>Cache-control headers:</strong> HTTP headers that tell the CDN how long to cache content, whether to revalidate, and what to vary.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Push vs. Pull Zones</h2>
+<p><strong>Pull zone (origin pull):</strong> The CDN fetches content from the origin server on demand when a cache miss occurs. This is the default for most CDN setups. Easy to set up — just point the CDN at your origin URL. Content is cached automatically as users request it.</p>
+<pre><code># DNS: cdn.yourdomain.com → CDN provider
+# Origin: origin.yourdomain.com (your server)
+# On miss: CDN fetches from origin.yourdomain.com/assets/style.css</code></pre>
+<p><strong>Push zone:</strong> Content is pre-uploaded to the CDN's storage (e.g., via API or CLI). No origin pull needed. Useful for large files (video, software downloads) where you want to avoid the first-user latency penalty. Provides more predictable performance.</p>
+<pre><code># Upload assets before users request them:
+aws s3 cp ./dist/ s3://cdn-bucket/assets/ --recursive</code></pre>
+</div>
+
+<div class="section">
+<h2>Cache-Control Headers</h2>
+<p>CDN behavior is governed by HTTP cache headers returned by the origin:</p>
+<pre><code># Cache for 1 hour, allow CDN and browser caching
+Cache-Control: public, max-age=3600
+
+# Cache for 1 hour at CDN, but don't cache in browser
+Cache-Control: public, max-age=0, s-maxage=3600
+
+# Require revalidation before each use
+Cache-Control: no-cache
+
+# Never cache
+Cache-Control: no-store
+
+# Serve stale content while revalidating in background
+Cache-Control: stale-while-revalidate=86400
+</code></pre>
+<p><strong>ETag</strong> and <strong>Last-Modified</strong> headers allow the CDN to do conditional requests — asking the origin "has this changed?" without downloading the full payload on a 304 Not Modified response.</p>
+</div>
+
+<div class="section">
+<h2>Providers</h2>
+<table>
+<tr><th>Provider</th><th>Key Strength</th><th>Use Case</th></tr>
+<tr><td><strong>CloudFront</strong> (AWS)</td><td>Tight AWS integration, Lambda@Edge</td><td>AWS-native workloads, dynamic content</td></tr>
+<tr><td><strong>Cloudflare</strong></td><td>Global network (330+ cities), DDoS protection</td><td>All-in-one security + performance</td></tr>
+<tr><td><strong>Fastly</strong></td><td>Instant purging, VCL customization, Compute@Edge</td><td>Dynamic edge computing, high-traffic sites</td></tr>
+<tr><td><strong>Akamai</strong></td><td>Enterprise-grade, largest network, advanced rules</td><td>Large enterprise, video streaming, software downloads</td></tr>
+<tr><td><strong>KeyCDN</strong></td><td>Simple, affordable, transparent pricing</td><td>Small to medium sites, budget-conscious</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Use Cases</h2>
+<ul>
+<li><strong>Static assets:</strong> Images, CSS, JavaScript, fonts. The most common CDN use case. Reduces load on application servers dramatically.</li>
+<li><strong>Video streaming:</strong> HLS/DASH segments, video-on-demand. CDNs optimize for large file delivery with byte-range requests.</li>
+<li><strong>API response caching:</strong> Cache GET API responses at the edge for read-heavy APIs. Control with Cache-Control headers.</li>
+<li><strong>Software downloads:</strong> Large binary files (installers, packages, firmware). CDN handles traffic spikes from releases.</li>
+<li><strong>Whole-site acceleration:</strong> Dynamic content acceleration (DCA) routes traffic through the CDN's optimized network paths even when content isn't cacheable.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+<li><strong>Set appropriate Cache-Control headers</strong> for every response. Don't rely on CDN defaults.</li>
+<li><strong>Use versioned URLs</strong> for static assets (<code>style.v2.css</code>) so you can cache aggressively with long TTLs and "break cache" by changing the URL.</li>
+<li><strong>Purge selectively</strong> when content changes. Use the CDN's API for targeted purges, not blanket invalidations.</li>
+<li><strong>Monitor cache hit ratio.</strong> A ratio below 80% suggests misconfigured cache headers or non-cacheable content patterns.</li>
+<li><strong>Use origin shield</strong> (also called "parent cache" or "superPOP") to reduce load on your origin when many edge nodes need the same content.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<ul>
+<li><strong>Staleness:</strong> Cached content may be stale until TTL expires or cache is purged. Not suitable for highly dynamic content without smart invalidation.</li>
+<li><strong>Cost:</strong> CDN charges for data transfer and requests. High-traffic sites must monitor costs carefully (egress fees).</li>
+<li><strong>Complexity:</strong> Debugging issues is harder when traffic flows through an intermediate layer. Cache behavior can mask origin problems.</li>
+<li><strong>Geographic variance:</strong> Some regions may have fewer PoPs, leading to inconsistent performance.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="edge-caching.html">Edge Caching</a></li>
+<li><a href="caching-strategies.html">Caching Strategies</a></li>
+<li><a href="cache-invalidation.html">Cache Invalidation</a></li>
+</ul>
+</div>
+
+</body>
+</html>

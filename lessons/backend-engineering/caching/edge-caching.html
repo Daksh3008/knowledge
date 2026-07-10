@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Edge Caching</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Edge Caching</h1>
+<p>Edge caching extends traditional CDN caching by executing code at the network edge, enabling dynamic content personalization and computation at CDN points of presence (PoPs) — not just static asset delivery.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Traditional CDNs cache static files (images, CSS, JS) at edge locations. Edge caching — powered by edge computing platforms — goes further: it runs application logic at the edge, caches API responses, personalizes content per user, and dynamically assembles pages — all without hitting the origin server. This shifts computation closer to the user, dramatically reducing latency for dynamic content.</p>
+<p>Edge computing platforms like Cloudflare Workers, AWS Lambda@Edge, and Fastly Compute@Edge execute lightweight code in response to HTTP requests at the CDN node, before the request reaches your origin. They can read/write data in edge KV stores, make sub-requests to APIs, and return crafted responses — all within microseconds of the user's location.</p>
+</div>
+
+<div class="section">
+<h2>Use Cases</h2>
+
+<h3>Personalized Content at the Edge</h3>
+<p>Serve geolocation-aware content without a round-trip to the origin. The edge worker reads the user's country from the request's Cloudflare CF-IPCountry header (or similar) and customizes the response.</p>
+<pre><code>// Cloudflare Worker: geo-aware response
+addEventListener('fetch', event => {
+  const country = event.request.headers.get('CF-IPCountry')
+  const greeting = country === 'FR' ? 'Bonjour' : 'Hello'
+  return new Response(`&lt;h1&gt;${greeting}&lt;/h1&gt;`)
+})</code></pre>
+
+<h3>A/B Testing at the Edge</h3>
+<p>Route a percentage of traffic to variant B without the origin knowing. The edge worker assigns users to experiment groups via cookies or URL parameters and serves the appropriate version.</p>
+<pre><code>// Lambda@Edge: A/B test routing
+exports.handler = (event, context, callback) => {
+  const request = event.Records[0].cf.request
+  const cookie = request.headers.cookie?.[0]?.value || ''
+  if (!cookie.includes('experiment=')) {
+    const variant = Math.random() &lt; 0.5 ? 'A' : 'B'
+    request.headers.cookie = [{ key: 'Cookie', value: `experiment=${variant}` }]
+  }
+  callback(null, request)
+}</code></pre>
+
+<h3>API Response Aggregation</h3>
+<p>Compose responses from multiple backend APIs at the edge, reducing client-side requests and latency. The edge worker fetches from several microservices in parallel and assembles a unified response.</p>
+<pre><code>// Fastly Compute@Edge: aggregate APIs
+async function handleRequest(req) {
+  const [user, orders, recommendations] = await Promise.all([
+    fetch('https://api.example.com/user/' + req.params.id),
+    fetch('https://api.example.com/orders/' + req.params.id),
+    fetch('https://api.example.com/recommendations/' + req.params.id)
+  ])
+  return new Response(JSON.stringify({
+    user: await user.json(),
+    orders: await orders.json(),
+    recommendations: await recommendations.json()
+  }))
+}</code></pre>
+
+<h3>Image Optimization at the Edge</h3>
+<p>Resize, compress, and convert images on-the-fly at the edge. The worker inspects the request's Accept header (WebP vs AVIF vs JPEG), the device type (viewport width via User-Agent), and transforms the image before caching at the edge.</p>
+<pre><code># Request: /image.jpg?width=320&format=webp
+# Edge function resizes and caches result at PoP for future requests</code></pre>
+</div>
+
+<div class="section">
+<h2>Edge Computing Platforms</h2>
+<table>
+<tr><th>Platform</th><th>Runtime</th><th>KV Store</th><th>Limits</th></tr>
+<tr><td><strong>Cloudflare Workers</strong></td><td>V8 isolates (JavaScript/WASM)</td><td>Workers KV (global, eventually consistent)</td><td>128MB memory, 50ms CPU per request</td></tr>
+<tr><td><strong>Lambda@Edge</strong></td><td>Node.js, Python</td><td>DynamoDB (via sub-request)</td><td>5s execution, 50MB temp storage</td></tr>
+<tr><td><strong>Fastly Compute@Edge</strong></td><td>WASM (Rust, Go, JS, etc.)</td><td>Fastly KV Store</td><td>50ms CPU, 100MB heap</td></tr>
+<tr><td><strong>Deno Deploy</strong></td><td>V8 isolates (JavaScript/TS)</td><td>KV (global)</td><td>50ms CPU, soft</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Caching Strategies at the Edge</h2>
+<ul>
+<li><strong>Stale-while-revalidate:</strong> Serve stale content instantly while refreshing the cache in the background. Best for content that can tolerate brief staleness (news articles, product listings).</li>
+<li><strong>Cache tags (surrogate keys):</strong> Tag cached responses with categories (e.g., "user:42", "blog:post"). Purge by tag for granular invalidation without sweeping entire URLs.</li>
+<li><strong>Edge KV for distributed state:</strong> Store user sessions, feature flags, or configuration at the edge. Avoid needing a central Redis instance for every read.</li>
+<li><strong>Conditional requests:</strong> Use ETags and If-None-Match to validate cached content with lightweight 304 responses from the origin.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+<li><strong>Cache aggressively, invalidate precisely.</strong> Use stale-while-revalidate to serve fast while async revalidating. Use cache tags for granular purging.</li>
+<li><strong>Keep edge code small.</strong> Edge runtimes have execution time and memory limits. Offload heavy work to origin or background workers.</li>
+<li><strong>Design for cold starts.</strong> First request to a new edge function may be slower as the isolate spins up. Pre-warm by keeping the function active or using a warm-up request.</li>
+<li><strong>Use KV stores for reads, not writes.</strong> Edge KV stores are eventually consistent — don't rely on them for correctness-critical write operations.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<ul>
+<li><strong>Compute limits:</strong> Edge functions have tight CPU/memory/time budgets (50-100ms CPU, 128MB memory). Heavy computation must stay at the origin.</li>
+<li><strong>Cold starts:</strong> Infrequently accessed edge functions may experience delayed cold starts (~5-50ms extra latency).</li>
+<li><strong>Storage constraints:</strong> Edge KV stores are global but eventually consistent. Not suitable as a primary database.</li>
+<li><strong>Vendor lock-in:</strong> Each platform's APIs and runtimes differ. Porting edge code across providers requires significant rework.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="cdn.html">CDN</a></li>
+<li><a href="caching-strategies.html">Caching Strategies</a></li>
+<li><a href="cache-invalidation.html">Cache Invalidation</a></li>
+</ul>
+</div>
+
+</body>
+</html>

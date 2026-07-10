@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monitoring</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Monitoring</h1>
+<p>Monitoring is the practice of collecting, visualising, and alerting on predefined metrics to understand system health and detect known failure modes.</p>
+
+<div class="section">
+<h2>Four Golden Signals (Google SRE)</h2>
+<p>Google's SRE book defines four signals every distributed system should measure:</p>
+<table>
+<tr><th>Signal</th><th>What it measures</th><th>Example</th></tr>
+<tr><td><strong>Latency</strong></td><td>Time to serve a request</td><td>p99 latency &lt; 200ms</td></tr>
+<tr><td><strong>Traffic</strong></td><td>Demand on the system</td><td>Requests per second, active users</td></tr>
+<tr><td><strong>Errors</strong></td><td>Rate of failed requests</td><td>HTTP 5xx rate, exceptions thrown</td></tr>
+<tr><td><strong>Saturation</strong></td><td>How "full" the system is</td><td>CPU %, memory usage, queue depth</td></tr>
+</table>
+<p>Latency should be distinguished between success and failure latency — a slow error response often masks a different problem than a slow success response. Saturation is the most predictive signal of upcoming problems: as a resource approaches 100%, performance degrades non-linearly.</p>
+</div>
+
+<div class="section">
+<h2>USE Method (Resources)</h2>
+<p>For every infrastructure resource (CPU, memory, disk, network), measure:</p>
+<ul>
+<li><strong>Utilization</strong> — Percent of time the resource is busy. High utilisation (e.g., CPU > 90%) signals capacity pressure.</li>
+<li><strong>Saturation</strong> — Amount of queued work the resource cannot serve. Growing queues mean the resource is overloaded.</li>
+<li><strong>Errors</strong> — Count of failure events. Disk I/O errors, network packet drops, out-of-memory kills.</li>
+</ul>
+<p>The USE method is for resources (servers, disks, network links). For services, use the RED method.</p>
+</div>
+
+<div class="section">
+<h2>RED Method (Services)</h2>
+<p>For every microservice, measure:</p>
+<ul>
+<li><strong>Rate</strong> — Requests per second (ingress and egress).</li>
+<li><strong>Errors</strong> — Failed requests per second (5xx, exceptions, timeouts).</li>
+<li><strong>Duration</strong> — Latency distribution (average, p50, p95, p99).</li>
+</ul>
+<p>The RED method is deliberately simple — just three numbers per service. It provides enough information to detect problems and point to the likely culprit.</p>
+</div>
+
+<div class="section">
+<h2>Monitoring System Components</h2>
+<ul>
+<li><strong>Data collection agents:</strong> Run on each host (node_exporter, cAdvisor, OpenTelemetry Collector). Scrape OS and application metrics.</li>
+<li><strong>Time-series database:</strong> Prometheus, M3, TimescaleDB, VictoriaMetrics. Optimised for write-heavy, append-only metrics ingestion.</li>
+<li><strong>Visualization:</strong> Grafana. Build dashboards for different audiences: engineering (latency, error rates), leadership (SLO attainment, uptime).</li>
+<li><strong>Alerting:</strong> Alertmanager, PagerDuty. Route alerts to the right team and channel.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Monitoring Layers</h2>
+<ul>
+<li><strong>Infrastructure monitoring:</strong> CPU, memory, disk, network per host. Basic health — tells you if a machine is overloaded or failing.</li>
+<li><strong>Application monitoring:</strong> Request rate, error rate, latency per endpoint. Tells you if the service is performing correctly.</li>
+<li><strong>Business monitoring:</strong> Active users, conversion rate, revenue, sign-ups. Tells you if the product is healthy.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="observability.html">Observability</a></li>
+<li><a href="metrics.html">Metrics</a></li>
+<li><a href="alerting.html">Alerting</a></li>
+<li><a href="slos-slis-error-budgets.html">SLOs, SLIs & Error Budgets</a></li>
+</ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WAF — Web Application Firewall</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>WAF — Web Application Firewall</h1>
+<p>Filters and monitors HTTP traffic at the application layer (Layer 7) to block web attacks before they reach your application.</p>
+
+<div class="section">
+<h2>How WAF Works</h2>
+<p>A WAF sits between the client and your application server. It inspects every HTTP request and response, applying rules to detect and block malicious patterns. Unlike a network firewall (Layer 3-4), WAF understands HTTP semantics — headers, cookies, body content, query parameters.</p>
+</div>
+
+<div class="section">
+<h2>Detection Methods</h2>
+<table>
+<tr><th>Method</th><th>Description</th></tr>
+<tr><td><strong>Signature-based</strong></td><td>Match known attack patterns (SQL injection: <code>'.*OR.*=.*</code>, XSS: <code>&lt;script&gt;</code>)</td></tr>
+<tr><td><strong>Anomaly-based</strong></td><td>Detect deviations from normal traffic baseline (unusual request rates, parameters)</td></tr>
+<tr><td><strong>ML-based</strong></td><td>Machine learning models trained on attack traffic — detects novel/zero-day attacks</td></tr>
+<tr><td><strong>Rate-based</strong></td><td>Block IPs exceeding request thresholds (DDoS, brute force)</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>OWASP Core Rule Set (CRS)</h2>
+<p>The most widely used open-source WAF rule set. Developed and maintained by OWASP. Covers:</p>
+<ul>
+<li>SQL Injection (SQLi)</li>
+<li>Cross-Site Scripting (XSS)</li>
+<li>Remote File Inclusion (RFI)</li>
+<li>Local File Inclusion (LFI)</li>
+<li>Command Injection</li>
+<li>Path Traversal</li>
+<li>Protocol Violations</li>
+</ul>
+<p>CRS is used with ModSecurity (open-source WAF engine) behind NGINX or Apache.</p>
+</div>
+
+<div class="section">
+<h2>Deployment Options</h2>
+<table>
+<tr><th>Type</th><th>Examples</th><th>Pros</th><th>Cons</th></tr>
+<tr><td><strong>Reverse Proxy</strong></td><td>ModSecurity + NGINX</td><td>Full control, on-prem</td><td>Operational overhead</td></tr>
+<tr><td><strong>DNS-based (Edge)</strong></td><td>Cloudflare WAF</td><td>Global, DDoS mitigation, CDN</td><td>Vendor lock-in</td></tr>
+<tr><td><strong>Cloud LB</strong></td><td>AWS WAF, GCP Cloud Armor</td><td>Native cloud integration</td><td>Platform-specific</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Challenges</h2>
+<ul>
+<li><strong>False positives</strong> — legitimate traffic gets blocked. Test in log-only mode first.</li>
+<li><strong>Bypass techniques</strong> — encoding tricks (<code>%00</code>), case variations, parameter pollution, splitting payloads across multiple fields.</li>
+<li><strong>Rule maintenance</strong> — CRS needs regular updates as new attack vectors emerge.</li>
+<li><strong>Performance</strong> — deep inspection adds latency. WAFs are not suitable for serving static assets.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="xss.html">XSS</a> — WAF detects XSS payloads</li>
+<li><a href="sql-injection.html">SQL Injection</a> — CRS rules block SQLi</li>
+<li><a href="ddos-protection.html">DDoS Protection</a> — rate-based WAF rules</li>
+</ul>
+</div>
+</body>
+</html>

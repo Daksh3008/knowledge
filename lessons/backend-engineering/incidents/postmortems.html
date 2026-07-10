@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Postmortems</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Postmortems</h1>
+<p>A blameless analysis document written after an incident to understand what happened, why it happened, and how to prevent it from happening again. Postmortems turn failures into learning opportunities.</p>
+
+<div class="section">
+<h2>Blameless Culture</h2>
+<p>The most important rule of postmortems: <strong>never blame individuals.</strong> Complex systems fail because of multiple contributing factors — a subtle race condition, missing monitoring, an undocumented assumption — not because one person made a mistake. If a postmortem says "Engineer X ran the wrong command," that's a blameless failure: the question should be "Why was the command ambiguous? Why was there no runbook? Why was there no safety check?" Blameless culture assumes good intentions — the person at the center of the incident was trying to do the right thing. If you blame them, they will hide future mistakes, and you lose the opportunity to fix the systemic issues. Google's Site Reliability Engineering book popularized blameless postmortems. They are now standard practice across the industry. A blameless postmortem is also a psychological safety exercise — if your team can't write one without assigning blame, you have a culture problem.</p>
+</div>
+
+<div class="section">
+<h2>Postmortem Structure</h2>
+<pre><code># Postmortem: [Incident Title]
+Date: YYYY-MM-DD
+Severity: SEV-1
+Duration: 2 hours 15 minutes
+Author: [Name]
+
+## Timeline
+- 14:02 — Deployment of release v2.3.1 to prod (us-east-1)
+- 14:05 — Error rate spikes to 15% on /api/payments endpoint
+- 14:06 — PagerDuty alert fires, primary on-call acknowledges
+- 14:08 — On-call identifies rollback as fastest mitigation
+- 14:12 — Rollback initiated
+- 14:17 — Error rate back to baseline (0.1%)
+- 14:30 — Root cause investigation begins
+- 15:30 — Root cause identified (null pointer in new payment validation)
+- 16:00 — Fix PR created, reviewed, merged
+
+## Impact
+- 15% error rate on /api/payments for 10 minutes
+- 342 failed transactions (all automatically retried)
+- $12,000 in delayed revenue (no permanent loss)
+- 2,500 users saw an error page
+
+## Root Cause
+A null pointer exception in the new payment validation code. The
+validation function assumed that `payment.method.details` was always
+present, but for "wallet" payment method, `details` is null.
+
+## Contributing Factors
+1. Code review missed the null check (reviewer unfamiliar with wallet flow)
+2. Test coverage didn't include wallet payment method
+3. Existing monitoring didn't break down error rate by payment method
+4. Deployment was on Friday afternoon (rushed)
+
+## Action Items
+- [ ] P1: Add null check to payment validation (owner: Alice)
+- [ ] P1: Add tests for wallet payment method (owner: Alice)
+- [ ] P2: Break down error rate alerts by payment method (owner: Bob)
+- [ ] P3: Move production deployments to Tuesday-Thursday (owner: Manager)
+</code></pre>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<p>Write the postmortem within 48 hours of resolution — memory fades quickly. Share it company-wide — postmortems are learning tools, not secrets. Every action item must have an owner and be tracked to completion (ticketed in the issue tracker). Review action items in the next sprint planning. A postmortem with no action items or with action items that never get done is theater. The goal is not to write a document — it's to make the system more resilient. After implementing action items, verify them: did they actually prevent the issue? Sometimes the fix is wrong or introduces new problems.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="production-incidents.html">Production Incidents</a></li>
+<li><a href="on-call.html">On-Call</a></li>
+<li><a href="../../observability/observability.html">Observability</a></li>
+<li><a href="../../infrastructure/chaos-engineering.html">Chaos Engineering</a></li>
+</ul>
+</div>
+</body>
+</html>

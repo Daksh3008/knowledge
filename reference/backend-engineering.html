@@ -1,0 +1,467 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Backend Engineering &amp; System Design Reference</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+<style>
+  dt { font-weight:600; margin-top:1rem; color:var(--accent); }
+  dd { margin-left:1rem; margin-bottom:0.5rem; }
+  .section-desc { color:var(--muted); font-size:0.85rem; margin-top:-0.5rem; margin-bottom:1rem; }
+</style>
+</head>
+<body>
+
+<h1>Backend Engineering &amp; System Design Reference</h1>
+<p class="section-desc">Comprehensive reference covering ~100 topics across distributed systems, networking, databases, resilience, observability, CI/CD, security, and production ops.</p>
+<hr>
+
+<h2>1. Networking &amp; Protocols</h2>
+
+<dl>
+<dt>DNS (Domain Name System)</dt>
+<dd>Maps domain names to IP addresses. Hierarchical: root → TLD (.com, .org) → authoritative nameserver. Records: A (IPv4), AAAA (IPv6), CNAME (alias), MX (mail), TXT (verification). TTL controls caching. <code>dig example.com</code> to inspect.</dd>
+
+<dt>TCP vs UDP</dt>
+<dd><strong>TCP:</strong> Connection-oriented, guaranteed delivery, in-order, flow control, congestion control. Used for HTTP, SSH, databases. Higher latency due to handshake + ACKs. <strong>UDP:</strong> Connectionless, fire-and-forget, no ordering guarantees, lower overhead. Used for DNS, video streaming, gaming, QUIC (HTTP/3).</dd>
+
+<dt>HTTP/2</dt>
+<dd>Binary protocol (vs HTTP/1.1 text). Multiplexing — multiple streams over one TCP connection (solves head-of-line blocking). Server push. Header compression (HPACK). Requires TLS in practice.</dd>
+
+<dt>HTTP/3</dt>
+<dd>Runs over QUIC (UDP-based). Eliminates TCP head-of-line blocking (one lost packet doesn't block all streams). Faster connection establishment (0-RTT). Built-in encryption.</dd>
+
+<dt>HTTPX</dt>
+<dd>Ongoing evolution of HTTP. Focus areas: simpler API, streaming-first, better semantics for APIs, built-in caching.</dd>
+
+<dt>TLS (Transport Layer Security)</dt>
+<dd>Encrypts data in transit. Handshake: client hello → server cert + key exchange → session keys established. TLS 1.3 reduces round trips (1-RTT, 0-RTT for resumption). mTLS for mutual auth.</dd>
+
+<dt>CORS (Cross-Origin Resource Sharing)</dt>
+<dd>Browser security mechanism letting servers specify which origins can access resources. Headers: <code>Access-Control-Allow-Origin</code>, <code>Allow-Methods</code>, <code>Allow-Headers</code>. Preflight (OPTIONS) for non-simple requests.</dd>
+
+<dt>WebSockets</dt>
+<dd>Full-duplex over single TCP connection. Upgraded from HTTP via <code>101 Switching Protocols</code>. Persistent — no polling. Use: real-time chat, live feeds. Libraries: <code>ws</code>, <code>socket.io</code>, <code>websockets</code>.</dd>
+
+<dt>Long Polling</dt>
+<dd>Client sends request; server holds response until data available (or timeout). Client re-sends immediately. Simpler than WebSockets but higher latency, more connections.</dd>
+
+<dt>Server-Sent Events (SSE)</dt>
+<dd>Unidirectional (server → client) over one HTTP connection. Simpler than WebSockets for feeds. Built-in reconnection. <code>EventSource</code> API in browsers. Use: notifications, log streaming.</dd>
+
+<dt>gRPC</dt>
+<dd>High-performance RPC using Protocol Buffers (binary serialization) over HTTP/2. Supports streaming (unary, server/client-streaming, bidirectional). Strongly typed via <code>.proto</code> files. Use: microservice-to-microservice, low-latency internal APIs.</dd>
+
+<dt>Webhooks</dt>
+<dd>HTTP callbacks — server A sends POST to server B when event occurs. Async, event-driven. Requires public endpoint + secret verification. Retry with exponential backoff. Use: Stripe payments, GitHub push events.</dd>
+</dl>
+<hr>
+
+<h2>2. Caching</h2>
+
+<dl>
+<dt>Caching Strategies</dt>
+<dd><strong>Cache-aside:</strong> App checks cache first, on miss loads from DB and writes to cache. <strong>Read-through:</strong> Cache layer handles DB load. <strong>Write-through:</strong> Write to cache + DB synchronously. <strong>Write-behind:</strong> Write to cache, async write to DB. <strong>Refresh-ahead:</strong> Cache refreshes before TTL expiry.</dd>
+
+<dt>Cache Invalidation</dt>
+<dd>Hardest problem in caching. Strategies: <strong>TTL</strong> (simplest). <strong>Write-through</strong> (update cache on DB write). <strong>Event-driven</strong> (publish invalidation event). <strong>Versioned keys</strong> (<code>user:v3:42</code>). Never rely on TTL for correctness-critical data.</dd>
+
+<dt>CDN (Content Delivery Network)</dt>
+<dd>Distributed edge servers serving content from locations near users. Reduces latency, offloads origin. Cache static assets (images, JS, CSS). Providers: CloudFront, Cloudflare, Fastly, Akamai.</dd>
+
+<dt>Edge Caching</dt>
+<dd>Cache at CDN edge nodes close to users. Can cache API responses with <code>Cache-Control</code> and <code>ETag</code>. Edge compute (Cloudflare Workers, Lambda@Edge) runs code at edge for dynamic content.</dd>
+</dl>
+<hr>
+
+<h2>3. Traffic Management</h2>
+
+<dl>
+<dt>Load Balancing</dt>
+<dd>Distributes traffic across servers. Algorithms: round-robin, least connections, IP hash (sticky), weighted. <strong>Layer 4 (TCP/UDP):</strong> Fast, no content inspection. <strong>Layer 7 (HTTP):</strong> Route by URL, headers, cookies. Tools: NGINX, HAProxy, AWS ALB/NLB, Envoy.</dd>
+
+<dt>Reverse Proxies</dt>
+<dd>Sits in front of servers, forwards client requests. Provides: load balancing, SSL termination, caching, compression, access control, rate limiting. NGINX most common.</dd>
+
+<dt>API Gateways</dt>
+<dd>Single entry point for microservices. Handles: auth, rate limiting, routing, request/response transformation, caching, monitoring. Tools: Kong, NGINX Plus, AWS API Gateway, Apigee, Traefik.</dd>
+
+<dt>Rate Limiting</dt>
+<dd>Controls request frequency. <strong>Token Bucket:</strong> Tokens refill at fixed rate, burst up to bucket size. <strong>Leaky Bucket:</strong> Processes at fixed rate, queues excess. <strong>Sliding Window:</strong> Counts in recent window. <strong>Fixed Window:</strong> Counters per interval (can burst at boundaries). Return <code>429 Too Many Requests</code> with <code>Retry-After</code>. Redis for distributed rate limiting.</dd>
+</dl>
+<hr>
+
+<h2>4. Databases &amp; Storage</h2>
+
+<dl>
+<dt>Database Indexing</dt>
+<dd>Data structure improving read speed at cost of write speed. <strong>B-tree:</strong> Default in RDBMS, good for range queries. <strong>Hash:</strong> O(1) lookups, no range queries. <strong>GIN:</strong> For array/jsonb full-text search (PostgreSQL). <strong>Covering index:</strong> Includes all needed columns. <strong>Composite index:</strong> Column order matters — leftmost prefix rule.</dd>
+
+<dt>Query Optimization</dt>
+<dd>Use <code>EXPLAIN ANALYZE</code> to find full table scans, nested loops, sorts. Avoid <code>SELECT *</code>, use pagination, prefer JOINs over correlated subqueries.</dd>
+
+<dt>N+1 Queries</dt>
+<dd>One query for parents, N queries for children. ORM anti-pattern (Rails, Django). Fix: eager loading (<code>WHERE id IN (...)</code>), DataLoader (GraphQL), JOINs.</dd>
+
+<dt>Connection Pooling</dt>
+<dd>Reuses DB connections instead of open/close per request. Dramatically reduces overhead. PgBouncer, HikariCP, SQLAlchemy pool. Pool size ~ <code>core_count × 2 + disk_count</code> — too many causes contention.</dd>
+
+<dt>Read Replicas</dt>
+<dd>Copy of primary DB serving read-only queries. Offloads read traffic. Async replication (slight lag, eventual consistency). Use for reporting, dashboards, read-heavy workloads.</dd>
+
+<dt>Sharding</dt>
+<dd>Horizontal partitioning across databases. Each shard holds subset of data. Shard key: <code>user_id % N</code>. Challenges: resharding, distributed queries, cross-shard transactions. Use when single DB can't handle write throughput.</dd>
+
+<dt>Partitioning</dt>
+<dd>Dividing table into smaller physical pieces within same DB. <strong>Range:</strong> By date. <strong>List:</strong> By discrete values. <strong>Hash:</strong> By hash of column. Improves query performance (partition pruning), simplifies archiving (drop partitions).</dd>
+
+<dt>Replication</dt>
+<dd>Copying data between DBs. <strong>Single-leader:</strong> All writes to one node. <strong>Multi-leader:</strong> Multiple write nodes (conflict resolution needed). <strong>Leaderless:</strong> Any node accepts writes (Cassandra, DynamoDB).</dd>
+
+<dt>Leader Election</dt>
+<dd>Distributed systems need one coordinating node. Algorithms: <strong>Raft</strong> (voting, terms), <strong>Bully</strong> (highest-ID wins), <strong>Zab</strong> (ZooKeeper). Tools: etcd, ZooKeeper, Consul. Quorum for fault tolerance. Split-brain risk → fencing.</dd>
+
+<dt>Database Migrations</dt>
+<dd>Version-controlled schema changes. Tools: Alembic, Flyway, Prisma Migrate. Always: test on staging, reversible, no destructive changes before verification. Use <code>gh-ost</code> or <code>pt-online-schema-change</code> for zero-downtime.</dd>
+
+<dt>Schema Versioning</dt>
+<dd>Multiple schema versions coexisting for zero-downtime deploys. <strong>Expand-contract:</strong> add column → deploy → backfill → remove old column. Avoid renaming columns, changing types without <code>USING</code>.</dd>
+</dl>
+<hr>
+
+<h2>5. Distributed Systems</h2>
+
+<dl>
+<dt>CAP Theorem</dt>
+<dd>Can have at most 2 of 3: <strong>C</strong>onsistency, <strong>A</strong>vailability, <strong>P</strong>artition tolerance. Partitions inevitable, so choose CP or AP. <strong>CP:</strong> PostgreSQL, ZooKeeper, etcd. <strong>AP:</strong> Cassandra, DynamoDB, S3. Not binary — systems tune across spectrum.</dd>
+
+<dt>Eventual Consistency</dt>
+<dd>Given enough time without updates, all replicas converge. <strong>Read-your-writes:</strong> Always see own writes. <strong>Monotonic reads:</strong> Don't see older versions after newer. <strong>Causal consistency:</strong> Causally related ops seen in order. DynamoDB, Cassandra, DNS.</dd>
+
+<dt>Distributed Transactions</dt>
+<dd>Transactions spanning multiple services. <strong>2PC:</strong> Prepare + commit phases. Blocking — coordinator failure blocks participants. <strong>Saga:</strong> Local transactions + compensating rollbacks. No lock needed, eventual consistency only.</dd>
+
+<dt>Saga Pattern</dt>
+<dd>Each step publishes event triggering next. On failure, compensating transactions undo completed steps. <strong>Choreography:</strong> Services react to each other's events. <strong>Orchestration:</strong> Central coordinator. Use: order fulfillment, bookings.</dd>
+
+<dt>Distributed Locks</dt>
+<dd>Coordinate access across services. Redis <code>SET NX EX</code>, Redlock (controversial), ZooKeeper ephemeral nodes, etcd. Problems: lock expiry before work done, clock drift, GC pauses. Leases + fencing tokens for correctness.</dd>
+
+<dt>Clock Skews</dt>
+<dd>Clocks drift apart. NTP syncs but never perfect. Problems: incorrect ordering, expired leases too early/late. Solutions: logical clocks (Lamport, vector), HLCs, avoid wall-clock assumptions.</dd>
+
+<dt>Network Partitions</dt>
+<dd>Network failure splitting nodes. Detection: heartbeats, gossip protocol. Design systems for partition tolerance, not despite it.</dd>
+</dl>
+<hr>
+
+<h2>6. Concurrency &amp; Synchronization</h2>
+
+<dl>
+<dt>Race Conditions</dt>
+<dd>Behavior depends on timing of uncontrolled events. Classic: check-then-act without atomicity. Fix: atomic operations, locks, transactions, compare-and-swap.</dd>
+
+<dt>Deadlocks</dt>
+<dd>Operations each waiting for other to release resource. Conditions: mutual exclusion, hold-and-wait, no preemption, circular wait. Prevention: consistent lock ordering, timeout, lock escalation.</dd>
+
+<dt>Optimistic Locking</dt>
+<dd>Assume no conflict, check at write time. Version column (<code>UPDATE ... WHERE version = N</code>). On mismatch retry. Best: low contention, read-heavy. No held locks — better performance.</dd>
+
+<dt>Pessimistic Locking</dt>
+<dd>Lock before accessing. <code>SELECT ... FOR UPDATE</code>. Others wait. Best: high contention, conflicts expensive. Risk: deadlocks, reduced concurrency. Use sparingly.</dd>
+
+<dt>Thread Safety</dt>
+<dd>Code works correctly with multiple threads. Techniques: immutability, thread-local storage, mutex/semaphore/barrier, atomics, lock-free structures.</dd>
+
+<dt>Multithreading</dt>
+<dd>Multiple threads in same process sharing memory. <strong>CPU-bound:</strong> GIL-limited in CPython — use multiprocessing. <strong>I/O-bound:</strong> Threads effective (async I/O better). Go goroutines, Java threads. Pitfalls: races, deadlocks, false sharing.</dd>
+</dl>
+<hr>
+
+<h2>7. Resilience &amp; Fault Tolerance</h2>
+
+<dl>
+<dt>Circuit Breaker</dt>
+<dd>Stops calling failing service to prevent cascading failure. States: <strong>Closed</strong> (normal), <strong>Open</strong> (fail fast), <strong>Half-Open</strong> (test recovery). Thresholds configurable. Libraries: resilience4j, Hystrix, circuitbreaker (Python).</dd>
+
+<dt>Timeouts</dt>
+<dd>Limit how long operation waits. Types: connection, read, write timeout. Set per-service, not global. No timeout = resource leak. Use <code>context.WithTimeout</code> (Go), <code>asyncio.wait_for</code> (Python).</dd>
+
+<dt>Retries</dt>
+<dd>Re-attempt failed operations. Must be idempotent — use <strong>Idempotency-Key</strong> header. <strong>Retry-After:</strong> server-suggested wait. <strong>Max retries:</strong> limit to prevent overload. Tools: tenacity (Python).</dd>
+
+<dt>Exponential Backoff</dt>
+<dd>Double delay between retries: 1s, 2s, 4s, 8s... + jitter (randomization) prevents thundering herd. Formula: <code>min(base × 2^n, max_delay) + random(0, jitter)</code>. AWS SDKs implement by default.</dd>
+
+<dt>Health Checks</dt>
+<dd>Endpoints reporting service status. <code>/health</code> returns 200 if service can handle requests. Should check: DB connectivity, downstream deps, disk, memory. Monitored externally.</dd>
+
+<dt>Liveness &amp; Readiness Probes</dt>
+<dd>Kubernetes probes. <strong>Liveness:</strong> Restart container if deadlocked. <strong>Readiness:</strong> Remove from Service if not ready. <strong>Startup probe:</strong> For slow-starting containers.</dd>
+
+<dt>Back Pressure</dt>
+<dd>Component signals upstream to slow down. Patterns: bounded queues (reject if full), HTTP 429, gRPC RESOURCE_EXHAUSTED, TCP flow control. Without it: OOM, cascading failures.</dd>
+</dl>
+<hr>
+
+<h2>8. Messaging &amp; Event-Driven Architecture</h2>
+
+<dl>
+<dt>Message Queues</dt>
+<dd>Decouple producers from consumers. <strong>Point-to-point:</strong> One message, one consumer. <strong>Pub/Sub:</strong> One message, many subscribers. Tools: RabbitMQ (routing), Kafka (log-based, replay), SQS (managed, at-least-once), Redis Streams.</dd>
+
+<dt>Pub/Sub</dt>
+<dd>Publishers send to topics; subscribers receive all messages. Decouples both sides. Google Pub/Sub, Redis Pub/Sub, Kafka consumer groups. Fan-out pattern.</dd>
+
+<dt>Event-Driven Architecture</dt>
+<dd>Components communicate via events (async). Patterns: event sourcing (events as truth), CQRS (separate read/write models), saga orchestration. Pros: decoupling, scale. Cons: eventual consistency, debugging complexity.</dd>
+
+<dt>Dead Letter Queues (DLQ)</dt>
+<dd>Queue for unprocessable messages (exhausted retries, malformed). Prevents queue blockage. Monitor DLQ size. Process: replay, inspect, fix, discard. AWS SQS DLQ, RabbitMQ DLX.</dd>
+
+<dt>Stream Processing</dt>
+<dd>Continuous processing of unbounded data. Kafka Streams, Flink (stateful, exactly-once), Spark Streaming (micro-batch). Concepts: event time vs processing time, watermarks, windowing.</dd>
+
+<dt>Cron Jobs</dt>
+<dd>Scheduled tasks at fixed times. <code>crontab</code> syntax. Production: use scheduler service (EventBridge + Lambda, CronJob, Celery Beat). Avoid single-server cron (SPOF). Handle: idempotency, alerts, overlap prevention.</dd>
+</dl>
+<hr>
+
+<h2>9. Observability</h2>
+
+<dl>
+<dt>Observability</dt>
+<dd>Understanding system internals from external outputs. Three pillars: logs, metrics, traces. Maturity: monitoring (known unknowns) → observability (unknown unknowns). Answers "why is this happening?" without redeploying.</dd>
+
+<dt>Monitoring</dt>
+<dd>Collecting and alerting on predefined metrics. System: CPU, memory, disk, network. Application: request rate, error rate, latency. Business: active users, conversion. Tools: Prometheus + Grafana, Datadog, New Relic.</dd>
+
+<dt>Logging</dt>
+<dd>Structured event records. Best: structured (JSON), log levels (DEBUG→ERROR), correlation IDs across services, central aggregation (ELK, Loki). Avoid: PII, excessive logging (cost), logging in hot paths.</dd>
+
+<dt>Metrics</dt>
+<dd>Numeric measurements. Types: <strong>Counter</strong> (increases only), <strong>Gauge</strong> (up/down), <strong>Histogram</strong> (latency distribution — p50, p95, p99), <strong>Summary</strong> (pre-computed quantiles). USE method for resources.</dd>
+
+<dt>Distributed Tracing</dt>
+<dd>Track request across services. Trace = tree of spans (operation, timing, tags, parent). Tools: Jaeger, Zipkin, OpenTelemetry (vendor-neutral), AWS X-Ray. Key: propagate trace context via headers.</dd>
+
+<dt>Alerting</dt>
+<dd>Notify when metrics exceed thresholds. <strong>Rate-based:</strong> Error rate >1% for 5 min. <strong>Latency:</strong> P99 >500ms. Best: actionable, no fatigue, runbooks, on-call rotation. Tools: Alertmanager, PagerDuty.</dd>
+
+<dt>SLOs / SLIs / Error Budgets</dt>
+<dd><strong>SLO:</strong> Target reliability (99.9% under 200ms over 30 days). <strong>SLI:</strong> Actual metric. <strong>Error budget:</strong> 100% - SLO (e.g., 99.9% = 0.1% budget = ~8.6h downtime/month). Burn rate alerts for budget depletion speed.</dd>
+</dl>
+<hr>
+
+<h2>10. CI/CD &amp; Deployment</h2>
+
+<dl>
+<dt>CI/CD</dt>
+<dd><strong>CI:</strong> Build + test on every push. <strong>CD:</strong> Auto-deploy after CI passes. Pipeline: lint → test → build → stage → integration → production. Tools: GitHub Actions, GitLab CI, CircleCI, ArgoCD.</dd>
+
+<dt>Blue-Green Deployments</dt>
+<dd>Two identical envs (blue=current, green=new). Switch traffic instantly. Instant rollback (switch back). Requires 2x capacity during switch. DB must be backward-compatible.</dd>
+
+<dt>Canary Releases</dt>
+<dd>Route small % traffic (e.g., 2%) to new version. Gradually increase while monitoring. Auto-rollback on degradation. Requires traffic splitting + robust monitoring. Tools: Istio, Flagger.</dd>
+
+<dt>Rolling Deployments</dt>
+<dd>Update instances gradually (replace few at a time). Zero downtime with health checks + graceful shutdown. Slower but no extra capacity. Common in Kubernetes.</dd>
+
+<dt>Rollbacks</dt>
+<dd>Revert to previous version on failure. <strong>Automated:</strong> Pipeline detects failure and reverts. <strong>Manual:</strong> Operator initiates. Key: DB changes must be reversible (expand-contract pattern).</dd>
+
+<dt>Feature Flags</dt>
+<dd>Toggle features on/off without deployment. Use: gradual rollout, A/B tests, kill switches, trunk-based dev. Tools: LaunchDarkly, Unleash, Flagsmith. Risk: flag tech debt.</dd>
+</dl>
+<hr>
+
+<h2>11. Containers &amp; Orchestration</h2>
+
+<dl>
+<dt>Docker</dt>
+<dd>Container runtime — package app + deps into portable image. Dockerfile defines build. Layer caching speeds builds. Multi-stage builds, minimal base images (Alpine, distroless), non-root user. <code>docker-compose</code> for local multi-container.</dd>
+
+<dt>Kubernetes</dt>
+<dd>Container orchestration: scheduling, scaling, networking, rolling updates. Core: <strong>Pod</strong>, <strong>Deployment</strong>, <strong>Service</strong>, <strong>Ingress</strong>, <strong>ConfigMap/Secret</strong>. Control plane: API server, scheduler, controller manager, etcd. Data plane: kubelet, kube-proxy.</dd>
+
+<dt>Helm Charts</dt>
+<dd>Kubernetes package manager. Chart = template + values.yaml + dependencies. <code>helm install/upgrade</code>. Parameterize deployments without raw YAML. Kustomize is simpler alternative (no templates).</dd>
+
+<dt>Service Discovery</dt>
+<dd>Services finding each other. <strong>DNS-based:</strong> SRV records (Kubernetes, Consul DNS). <strong>Registry-based:</strong> Services register with etcd/ZooKeeper/Consul. <strong>Client-side:</strong> Client queries registry, load balances. <strong>Server-side:</strong> Load balancer handles (Envoy).</dd>
+
+<dt>Autoscaling</dt>
+<dd>Auto-adjust capacity. <strong>HPA:</strong> Scale pods by CPU/memory/custom metrics. <strong>VPA:</strong> Adjust pod resource requests. <strong>Cluster Autoscaler:</strong> Add/remove nodes. Set cooldowns to avoid thrashing.</dd>
+
+<dt>Horizontal Scaling</dt>
+<dd>Add more machines — primary scaling strategy for distributed systems. Requires: stateless app (or externalized state), load balancing. Opposite of vertical scaling (bigger machines, has limits).</dd>
+</dl>
+<hr>
+
+<h2>12. Security</h2>
+
+<dl>
+<dt>IAM</dt>
+<dd>Identity and Access Management. Core: users, groups, roles, policies. <strong>Least privilege:</strong> minimum permissions. <strong>RBAC:</strong> role-based (most common). <strong>ABAC:</strong> attribute-based (fine-grained). AWS IAM, GCP IAM, Azure AD.</dd>
+
+<dt>OAuth 2.0</dt>
+<dd>Authorization framework. Grants: <strong>Authorization Code</strong> (server-side), <strong>PKCE</strong> (mobile/SPA), <strong>Client Credentials</strong> (service-to-service), <strong>Refresh Token</strong>. OpenID Connect adds auth layer on top.</dd>
+
+<dt>JWT &amp; Rotation</dt>
+<dd>Self-contained token (<code>header.payload.signature</code>). Stateless — no server sessions. <strong>Rotation:</strong> Short-lived access tokens (15 min) + refresh tokens. Rotate signing keys periodically. Store in httpOnly cookies, not localStorage.</dd>
+
+<dt>CSRF</dt>
+<dd>Cross-Site Request Forgery — malicious site makes authenticated request to your app. Prevention: anti-CSRF tokens, SameSite cookies (Strict/Lax), custom headers (<code>X-Requested-By</code>).</dd>
+
+<dt>XSS</dt>
+<dd>Cross-Site Scripting — attacker injects scripts. Types: Stored (in DB), Reflected (URL), DOM-based (client). Prevention: output encoding, CSP headers, input validation, HttpOnly cookies.</dd>
+
+<dt>WAF</dt>
+<dd>Web Application Firewall — filters HTTP at edge. Blocks SQL injection, XSS, path traversal, DDoS. Rule-based (OWASP CRS) + ML. Providers: Cloudflare, AWS WAF, ModSecurity. False positive risk — test before enforcing.</dd>
+
+<dt>SSRF</dt>
+<dd>Server-Side Request Forgery — attacker makes server fetch internal resources. Exploits: <code>file:///etc/passwd</code>, cloud metadata (<code>http://169.254.169.254/</code>). Prevention: URL allowlists, disable dangerous protocols, network segmentation.</dd>
+
+<dt>SQL Injection</dt>
+<dd>Attacker injects SQL via input. Classic: <code>' OR '1'='1</code>. Prevention: <strong>parameterized queries always</strong>, ORM, input validation, least-privilege DB users. Never concatenate input into SQL.</dd>
+
+<dt>Encryption at Rest</dt>
+<dd>Data encrypted on disk. DB-level: TDE. Application-level: encrypt sensitive fields before writing. Key management: KMS, Vault. AES-256 standard. Consider: key rotation, access audit, backup encryption.</dd>
+
+<dt>Encryption in Transit</dt>
+<dd>Data encrypted during network transmission. TLS 1.2+ for all external. mTLS for internal microservices. Cert management: cert-manager, Let's Encrypt. HSTS header. Disable SSL/TLS below 1.2.</dd>
+
+<dt>DDoS Protection</dt>
+<dd>Mitigate distributed denial-of-service. <strong>Volumetric:</strong> Absorb at edge (Cloudflare, AWS Shield). <strong>Application-layer:</strong> Rate limiting, WAF, CAPTCHA. <strong>Protocol:</strong> SYN cookies, connection limits.</dd>
+
+<dt>Secrets Management</dt>
+<dd>Storing sensitive values (API keys, DB passwords). Never: hardcode, commit to git, log. Tools: HashiCorp Vault, AWS Secrets Manager, GCP Secret Manager, K8s Secrets. Rotate + audit access.</dd>
+</dl>
+<hr>
+
+<h2>13. Infrastructure &amp; Operations</h2>
+
+<dl>
+<dt>Infrastructure as Code (IaC)</dt>
+<dd>Manage infra via config files, not manual commands. Declarative (Terraform) or imperative (CDK). Benefits: version control, reproducibility, reviewable changes. State tracking critical — Terraform state = real-world resources.</dd>
+
+<dt>Terraform</dt>
+<dd>HashiCorp IaC tool. HCL to define resources. <code>init → plan → apply</code> workflow. Providers: AWS, GCP, Azure, K8s. State: remote (S3 + DynamoDB locking). Modules for reusable components.</dd>
+
+<dt>Serverless &amp; Cold Starts</dt>
+<dd>Run code without managing servers (Lambda, Cloud Functions). <strong>Cold start:</strong> initial invocation latency (1-10s in VPC). Mitigations: provisioned concurrency, SnapStart, warmers, minimal deployment package.</dd>
+
+<dt>Serverless Limits</dt>
+<dd>Lambda: 15 min timeout, 10 GB memory, 250 MB package, 1000 concurrency. API Gateway: 30s timeout, 10 MB payload. Design for these: async processing for long ops, compute-optimized for memory-bound tasks.</dd>
+
+<dt>Multi-Region Deployments</dt>
+<dd>Deploy to multiple regions for lower latency + DR. <strong>Active-active:</strong> traffic to all regions (global LB + cross-region replication). <strong>Active-passive:</strong> one active, failover on disaster. Challenges: cost (2x+), data consistency.</dd>
+
+<dt>Disaster Recovery</dt>
+<dd>Plan for catastrophic failure. <strong>RTO:</strong> time to restore. <strong>RPO:</strong> acceptable data loss. Strategies: backup &amp; restore (hours), pilot light (minutes), warm standby (seconds), active-active (~0).</dd>
+
+<dt>Backups</dt>
+<dd>Regular data copies. Strategies: full, incremental, differential. 3-2-1 rule: 3 copies, 2 media, 1 offsite. <strong>Test restores regularly</strong> — untested backup = no backup.</dd>
+
+<dt>Failover</dt>
+<dd>Automatic switch to standby on failure. <strong>Cold:</strong> not running (cheap, slow). <strong>Warm:</strong> running but inactive. <strong>Hot:</strong> serving reads, can take writes. DNS change, LB health checks, DB failover (Patroni, RDS Multi-AZ).</dd>
+
+<dt>Chaos Engineering</dt>
+<dd>Proactively test resilience by injecting failures. Principles: define steady state, hypothesize it holds, introduce failures, verify. Tools: Chaos Monkey, Gremlin, Litmus, Chaos Mesh.</dd>
+
+<dt>Cost Optimization</dt>
+<dd>Reduce cloud spend. Strategies: right-sizing, reserved instances (30-60% savings), spot instances, auto-scaling, lifecycle policies (cold storage), eliminate idle resources.</dd>
+
+<dt>Dependency Hell</dt>
+<dd>Transitive dependency conflicts. Mitigations: lockfiles (lock.json, poetry.lock), minimal deps, SemVer compliance, automated updates (Dependabot, Renovate).</dd>
+</dl>
+<hr>
+
+<h2>14. API Design &amp; Versioning</h2>
+
+<dl>
+<dt>API Versioning</dt>
+<dd>Strategies: <strong>URL</strong> (<code>/v1/users</code> — simple, clutters URLs), <strong>Header</strong> (<code>Accept: version=2</code> — clean URLs), <strong>Query param</strong> (<code>?version=2</code> — easy to cache). Version from day 1, deprecate with timeline.</dd>
+
+<dt>Semantic Versioning</dt>
+<dd><code>MAJOR.MINOR.PATCH</code>: MAJOR = breaking, MINOR = new features (backward-compatible), PATCH = bug fixes. Pre-release: <code>1.0.0-alpha.1</code>. Breaking changes must increment MAJOR.</dd>
+
+<dt>Idempotency</dt>
+<dd>Same request applied multiple times = same result. Essential for retries. Implementation: <code>Idempotency-Key</code> header, server stores key + response for dedup. POST/PUT/PATCH should be idempotent. GET/DELETE inherently are.</dd>
+</dl>
+<hr>
+
+<h2>15. Production Incidents &amp; On-Call</h2>
+
+<dl>
+<dt>Production Incidents</dt>
+<dd>Unexpected degradation or outage. Severity: SEV1 (major outage), SEV2 (partial), SEV3 (minor). Response: detect → acknowledge → assess → mitigate → resolve → postmortem. Communicate: status page, slack, stakeholders.</dd>
+
+<dt>On-Call</dt>
+<dd>Scheduled incident response rotation. Best: clear escalation, runbooks, follow-the-sun, no PTO on-call, alert only when actionable. Avoid: alert fatigue, hero culture. Tools: PagerDuty, OpsGenie.</dd>
+
+<dt>Postmortems</dt>
+<dd>Blameless analysis after incidents. Structure: timeline, root cause, impact, action items. Blameless = psychological safety. Write within 48h. Track action items to completion.</dd>
+</dl>
+<hr>
+
+<h2>16. Architecture &amp; Design Principles</h2>
+
+<dl>
+<dt>SOLID</dt>
+<dd><strong>S</strong>ingle Responsibility — one class, one reason to change. <strong>O</strong>pen-Closed — open for extension, closed for modification. <strong>L</strong>iskov Substitution — subtypes substitutable for base types. <strong>I</strong>nterface Segregation — small, focused interfaces. <strong>D</strong>ependency Inversion — depend on abstractions, not concretions.</dd>
+
+<dt>Coding Principles</dt>
+<dd><strong>DRY:</strong> Don't repeat yourself (but not at cost of coupling). <strong>KISS:</strong> Keep it simple. <strong>YAGNI:</strong> You ain't gonna need it — don't build for speculation. <strong>Separation of Concerns.</strong> <strong>Law of Demeter:</strong> talk only to immediate friends.</dd>
+
+<dt>Design Patterns</dt>
+<dd><strong>Singleton:</strong> One global instance. Risk: coupling, testing difficulty. <strong>Factory:</strong> Create objects without specifying exact class. <strong>Observer:</strong> Subject notifies observers of changes. <strong>Decorator:</strong> Add behavior dynamically. <strong>Strategy:</strong> Swap algorithms at runtime. <strong>Adapter:</strong> Make incompatible interfaces work together.</dd>
+
+<dt>Immutability</dt>
+<dd>Objects that can't change after creation. Benefits: thread safety, no hidden mutations, easier reasoning. Trade-off: more allocations. Use: domain events, config, value objects.</dd>
+
+<dt>TDD</dt>
+<dd>Red-Green-Refactor: write failing test → minimal code to pass → refactor. Benefits: design feedback, regression safety. Best for: business logic. Integration tests for services.</dd>
+</dl>
+<hr>
+
+<h2>17. Performance &amp; Latency</h2>
+
+<dl>
+<dt>Latency</dt>
+<dd>Time for single request/operation. <strong>P50:</strong> median (typical user). <strong>P99:</strong> worst 1% (user experience). <strong>Tail latency:</strong> high-percentile latency — hardest to optimize. Causes: GC pauses, queue buildup, resource contention, network variability.</dd>
+
+<dt>Throughput</dt>
+<dd>Operations per second (RPS, QPS, TPS). Related to latency via Little's Law: <code>L = λ × W</code> (concurrency = throughput × latency). Maximizing throughput often increases latency — balance.</dd>
+
+<dt>Memory Leaks</dt>
+<dd>Memory no longer needed but not released. Eventually OOM. Languages with GC still leak (forgotten references, listeners not unregistered). Tools: heap profilers, memory snapshots, leak detectors.</dd>
+
+<dt>Garbage Collection</dt>
+<dd>Automatic memory reclamation. <strong>Young/Old gen:</strong> most objects die young. <strong>Stop-the-world:</strong> pauses all threads during collection. <strong>Concurrent GC:</strong> parallel collection reduces pauses (but CPU overhead). Tuning: heap size, GC algorithm selection.</dd>
+
+<dt>Cold Starts</dt>
+<dd>See Infrastructure &amp; Operations section. First invocation latency in serverless — runtime setup, dependency loading.</dd>
+</dl>
+
+<hr>
+
+<h2>18. Additional Topics</h2>
+
+<dl>
+<dt>Idempotency</dt>
+<dd>See API Design section. Same input → same output regardless of how many times executed. Required for reliable retries in distributed systems.</dd>
+
+<dt>Garbage Collection</dt>
+<dd>See Performance section. Automatic memory management. Key JVM GCs: G1 (default, low-pause), ZGC (sub-millisecond pauses), Shenandoah. Python: reference counting + generational GC.</dd>
+
+<dt>Memory Leaks</dt>
+<dd>See Performance section. Unreachable-but-not-collected memory. Fix: proper resource cleanup, weak references for caches, avoid long-lived listeners.</dd>
+</dl>
+
+<p class="section-desc" style="margin-top:2rem;"><em>Created to cover backend engineering topics not present in the existing AI-focused lessons. See also: <a href="../lessons/software-engineering/02-system-design-general.html">General System Design</a>, <a href="../lessons/software-engineering/04-design-patterns-for-ai.html">Design Patterns</a>, <a href="../lessons/system-design/01-intro-to-system-design.html">System Design Intro</a>.</em></p>
+
+</body>
+</html>

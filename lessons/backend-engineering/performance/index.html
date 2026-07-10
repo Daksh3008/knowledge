@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Performance — Backend Engineering</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Performance</h1>
+<p>Understanding and optimizing system performance — latency, throughput, and resource utilization.</p>
+
+<div class="section">
+<h2>Topics</h2>
+<table>
+<tr><th>Topic</th><th>Description</th></tr>
+<tr><td><a href="latency.html">Latency</a></td><td>Percentiles (p50, p95, p99), causes of high latency, optimization approaches</td></tr>
+<tr><td><a href="throughput.html">Throughput</a></td><td>Little's Law, bottlenecks, measuring and increasing throughput</td></tr>
+<tr><td><a href="p99-latency.html">P99 Latency</a></td><td>Tail latency at scale, why it matters, mitigation strategies</td></tr>
+<tr><td><a href="tail-latency.html">Tail Latency</a></td><td>Amplification effect, causes, hedging, retries, jitter</td></tr>
+<tr><td><a href="memory-leaks.html">Memory Leaks</a></td><td>Patterns in GC languages, detection tools, prevention</td></tr>
+<tr><td><a href="garbage-collection.html">Garbage Collection</a></td><td>Generational hypothesis, JVM algorithms, GC tuning</td></tr>
+<tr><td><a href="cold-starts.html">Cold Starts</a></td><td>Serverless cold start latency (link to Infrastructure section)</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="../caching/caching-strategies.html">Caching Strategies</a></li>
+<li><a href="../databases/query-optimization.html">Query Optimization</a></li>
+<li><a href="../databases/connection-pooling.html">Connection Pooling</a></li>
+<li><a href="../observability/metrics.html">Metrics</a></li>
+<li><a href="../architecture/index.html">Architecture</a></li>
+</ul>
+</div>
+</body>
+</html>

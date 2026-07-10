@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pub/Sub (Publish/Subscribe)</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+</style>
+</head>
+<body class="content">
+<h1>Pub/Sub (Publish/Subscribe)</h1>
+<p>Messaging pattern where publishers send messages to topics without knowing subscribers. Subscribers express interest in topics and receive all messages published to them — a complete decoupling of producers and consumers.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Pub/Sub has three components: publishers (emit messages), topics (channels that collect messages), and subscribers (receive all messages on subscribed topics). Unlike message queues where a consumer registers to pull from a queue, in Pub/Sub the system pushes messages to all interested subscribers. A single message can fan out to multiple independent consumers.</p>
+</div>
+
+<div class="section">
+<h2>Pub/Sub vs Message Queues</h2>
+<p>In a message queue, one message goes to one consumer (competition). In Pub/Sub, one message goes to all subscribers (broadcast). Queues are for distributing work; Pub/Sub is for notifying independent systems. Some systems blur the line — Kafka consumer groups act like queues (each message goes to one consumer in the group), while topics without groups act like Pub/Sub (each consumer gets all messages).</p>
+</div>
+
+<div class="section">
+<h2>Tools</h2>
+<p><strong>Google Cloud Pub/Sub:</strong> Fully managed, global, offers exactly-once delivery (in-order and duplicate-free). Auto-scales to millions of messages per second. Ideal for serverless event-driven architectures. <strong>Redis Pub/Sub:</strong> Lightweight, in-memory, fire-and-forget. No persistence (messages are lost if no subscriber is listening). Great for real-time features within a cluster (chat, notifications). <strong>Kafka:</strong> Persistent, replayable, durable. Each consumer group gets every message once (like Pub/Sub), and members within a group share partitions (like a queue). This dual nature makes Kafka flexible for both patterns.</p>
+</div>
+
+<div class="section">
+<h2>Fan-Out Pattern</h2>
+<p>The classic Pub/Sub use case: one event triggers multiple independent actions. Example: an "order placed" event published to an <code>orders</code> topic fans out to: notification service (send order confirmation email), inventory service (update stock levels), analytics service (record the event), shipping service (trigger fulfillment). Each subscriber acts independently — if one fails, the others still process their messages.</p>
+</div>
+
+<div class="section">
+<h2>Dead Letter Topics</h2>
+<p>Messages that can't be processed by a subscriber after exhausting retries should be moved to a dead letter topic. This prevents a single bad message from blocking the subscription while keeping it available for analysis. The DLQ subscriber can inspect, fix, and replay the message later.</p>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<p>Design subscribers to be idempotent — at-least-once delivery means duplicate messages are possible. Set appropriate message retention (how long a message stays in the topic if no subscriber is available). Monitor subscription backlog (lag) to detect slow or failing subscribers. Use schema registry or versioned message formats for topic evolution. Consider ordering guarantees (does each subscriber need messages in order?).</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="message-queues.html">Message Queues</a></li>
+<li><a href="event-driven-architecture.html">Event-Driven Architecture</a></li>
+<li><a href="dead-letter-queues.html">Dead Letter Queues</a></li>
+<li><a href="stream-processing.html">Stream Processing</a></li>
+</ul>
+</div>
+</body>
+</html>

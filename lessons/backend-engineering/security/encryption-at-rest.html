@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Encryption at Rest</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Encryption at Rest</h1>
+<p>Protecting data stored on disk by encrypting it so that unauthorized access to physical storage doesn't expose the data.</p>
+
+<div class="section">
+<h2>Layers of Encryption at Rest</h2>
+<table>
+<tr><th>Layer</th><th>What It Protects</th><th>Example</th></tr>
+<tr><td><strong>Full-Disk Encryption</strong></td><td>Entire storage volume — protects against physical theft of server/disk</td><td>LUKS (Linux), BitLocker (Windows), FileVault (macOS)</td></tr>
+<tr><td><strong>Database TDE</strong></td><td>Database files on disk — decrypted when read into memory</td><td>SQL Server TDE, Oracle TDE, MySQL Enterprise</td></tr>
+<tr><td><strong>Application-Level</strong></td><td>Specific fields/columns — data encrypted before reaching DB</td><td>AES-256-GCM on SSN, credit card numbers</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Application-Level Encryption</h2>
+<pre><code>from cryptography.fernet import Fernet
+
+# Generate a key (store securely in KMS/Vault)
+key = Fernet.generate_key()
+cipher = Fernet(key)
+
+# Encrypt before storing
+encrypted_ssn = cipher.encrypt(b"123-45-6789")
+db.execute("INSERT INTO users (ssn) VALUES (?)", (encrypted_ssn,))
+
+# Decrypt when reading
+row = db.execute("SELECT ssn FROM users WHERE id = ?", (user_id,))
+plaintext_ssn = cipher.decrypt(row[0])</code></pre>
+<p>AES-256-GCM is the standard choice — it provides authenticated encryption (detects tampering). Never use ECB mode or unauthenticated CBC.</p>
+</div>
+
+<div class="section">
+<h2>Key Management</h2>
+<table>
+<tr><th>Solution</th><th>Best For</th></tr>
+<tr><td><strong>AWS KMS / GCP Cloud KMS</strong></td><td>Managed HSM, automatic key rotation, access auditing, integrates with cloud services</td></tr>
+<tr><td><strong>HashiCorp Vault</strong></td><td>Transit engine for encrypt/decrypt API, dynamic secrets, multi-cloud</td></tr>
+<tr><td><strong>Cloud HSM</strong></td><td>FIPS 140-2 Level 3 compliance, highest security</td></tr>
+</table>
+<p><strong>Envelope encryption</strong>: A Key Encryption Key (KEK) stored in KMS encrypts Data Encryption Keys (DEKs). Application uses DEK to encrypt data. If a DEK is compromised, only one data set is exposed — the KEK remains safe in KMS.</p>
+</div>
+
+<div class="section">
+<h2>Considerations</h2>
+<ul>
+<li><strong>Key rotation</strong> — regularly rotate encryption keys. Re-encrypt data with new keys on schedule.</li>
+<li><strong>Access audit</strong> — log all encryption/decryption operations. Who accessed which key, when.</li>
+<li><strong>Backup encryption</strong> — ensure backups are also encrypted. A backup tape is the same risk as a stolen disk.</li>
+<li><strong>Performance overhead</strong> — encryption/decryption adds CPU cost. Application-level encryption impacts query throughput.</li>
+<li><strong>Searching encrypted data</strong> — you can't search encrypted fields without decrypting. Consider deterministic encryption for searchable fields (with trade-offs).</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="encryption-in-transit.html">Encryption in Transit</a> — TLS/mTLS for data in motion</li>
+<li><a href="secrets-management.html">Secrets Management</a> — storing encryption keys</li>
+<li><a href="iam.html">IAM</a> — access control for keys</li>
+</ul>
+</div>
+</body>
+</html>

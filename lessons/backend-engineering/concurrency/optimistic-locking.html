@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Optimistic Locking</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Optimistic Locking</h1>
+<p>Assume conflicts are rare — no locks are held during reads; conflicts are detected and resolved at write time using version checks.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Optimistic locking (also called optimistic concurrency control) is a strategy where the system assumes conflicts between concurrent transactions are rare. Instead of locking rows during reads (which reduces concurrency), each record carries a version number or timestamp. When a write occurs, the system checks whether the version has changed since the read — if it has, another transaction modified the data, and the current transaction must retry.</p>
+</div>
+
+<div class="section">
+<h2>How It Works</h2>
+<pre>
+-- Step 1: Read data (no lock held)
+SELECT id, quantity, version
+FROM inventory
+WHERE product_id = 1;
+-- Result: id=1, quantity=10, version=5
+
+-- Step 2: Update with optimistic check
+UPDATE inventory
+SET quantity = 9, version = 6
+WHERE product_id = 1 AND version = 5;
+-- If rows_affected == 0 → version changed → retry from step 1
+-- If rows_affected == 1 → success
+</pre>
+<p>The <code>WHERE version = 5</code> clause is the guard. If another transaction updated this row between your SELECT and UPDATE, the version would no longer be 5. The UPDATE affects 0 rows, and the application detects this and retries.</p>
+</div>
+
+<div class="section">
+<h2>Python/SQLAlchemy Example</h2>
+<pre>
+from sqlalchemy import Column, Integer, String
+from sqlalchemy.orm import Session
+
+class Product(Base):
+    __tablename__ = 'products'
+    id = Column(Integer, primary_key=True)
+    name = Column(String)
+    quantity = Column(Integer)
+    version = Column(Integer, default=1)  # Optimistic lock
+
+def decrement_stock(session: Session, product_id: int, amount: int):
+    for attempt in range(3):  # Retry loop
+        product = session.get(Product, product_id)
+        if product.quantity &lt; amount:
+            raise InsufficientStock()
+
+        rows = session.execute(
+            "UPDATE products SET quantity = quantity - :amt, "
+            "version = version + 1 "
+            "WHERE id = :id AND version = :ver",
+            {"amt": amount, "id": product_id, "ver": product.version}
+        ).rowcount
+
+        if rows == 1:
+            session.commit()
+            return
+        # Conflict detected — retry
+        session.rollback()
+
+    raise MaxRetriesExceeded()
+</pre>
+</div>
+
+<div class="section">
+<h2>Advantages</h2>
+<ul>
+<li><strong>Higher concurrency:</strong> No locks held during reads — multiple readers never block each other.</li>
+<li><strong>No deadlocks:</strong> Because no locks are held during the read phase, the circular-wait condition for deadlocks cannot form. Conflicts are resolved by retry, not by locking.</li>
+<li><strong>Better performance under low contention:</strong> No lock acquisition overhead. Works well when most transactions don't conflict.</li>
+<li><strong>No lock escalation:</strong> Table-level lock escalation doesn't happen because row-level locks aren't held.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Disadvantages</h2>
+<ul>
+<li><strong>Retry overhead:</strong> Under high contention, many transactions conflict and retry, wasting work. At extreme contention, throughput collapses (thundering herd of retries).</li>
+<li><strong>Stale reads:</strong> Between read and write, another transaction could have modified the data. The current transaction is working with stale state until the failed write forces a retry.</li>
+<li><strong>Not suitable for long-running operations:</strong> If the gap between read and write is large, conflicts become likely and retries become expensive.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>When to Use</h2>
+<table>
+<thead><tr><th>Good Fit</th><th>Poor Fit</th></tr></thead>
+<tbody>
+<tr><td>Read-heavy workloads</td><td>High write contention</td></tr>
+<tr><td>Low probability of conflicting writes</td><td>Hotspot records updated by many concurrent requests</td></tr>
+<tr><td>User-facing optimistic flows (e.g., editing a wiki page)</td><td>High-frequency trading / inventory</td></tr>
+<tr><td>Short read-to-write windows</td><td>Long-running transactions with human think time</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>Comparison: Optimistic vs Pessimistic</h2>
+<table>
+<thead><tr><th>Feature</th><th>Optimistic</th><th>Pessimistic</th></tr></thead>
+<tbody>
+<tr><td>Locks held during read</td><td>No</td><td>Yes</td></tr>
+<tr><td>Deadlock risk</td><td>Very low</td><td>Yes</td></tr>
+<tr><td>Concurrency</td><td>High</td><td>Lower</td></tr>
+<tr><td>Contention overhead</td><td>Retries (wasted work)</td><td>Blocking (wasted time)</td></tr>
+<tr><td>Implementation complexity</td><td>Retry loop</td><td>Lock management</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="pessimistic-locking.html">Pessimistic Locking</a></li>
+<li><a href="race-conditions.html">Race Conditions</a></li>
+<li><a href="deadlocks.html">Deadlocks</a></li>
+<li><a href="../distributed-systems/distributed-locks.html">Distributed Locks</a></li>
+</ul>
+</div>
+</body>
+</html>

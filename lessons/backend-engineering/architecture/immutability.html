@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Immutability</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Immutability</h1>
+<p>Objects that cannot be changed after creation. Immutability is a cornerstone of functional programming and a powerful tool for building reliable concurrent systems.</p>
+
+<div class="section">
+<h2>Why Immutability Matters</h2>
+<p><strong>Thread safety:</strong> Immutable objects require no synchronization — race conditions cannot occur when no thread can modify shared state.</p>
+<p><strong>Predictable behavior:</strong> Function output depends only on input. No hidden mutations means functions are referentially transparent — calling the same function twice with the same arguments always produces the same result.</p>
+<p><strong>Safe sharing:</strong> Immutable data can be freely shared across threads, caches, and modules without defensive copies. No risk of one component corrupting another's state.</p>
+<p><strong>Failure atomicity:</strong> If an operation fails partway through, the original immutable data is still intact. No partial state to recover from.</p>
+</div>
+
+<div class="section">
+<h2>Mutable vs Immutable</h2>
+<pre><code>// Mutable — caller's object is silently modified
+function addDiscount(prices) {
+  for (let i = 0; i &lt; prices.length; i++) {
+    prices[i] = prices[i] * 0.9;  // Mutates the input array!
+  }
+  return prices;
+}
+
+// Immutable — original is preserved, new array returned
+function addDiscount(prices) {
+  return prices.map(p =&gt; p * 0.9);  // Original unchanged
+}
+
+const original = [100, 200, 300];
+const discounted = addDiscount(original);
+// original is still [100, 200, 300]</code></pre>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<p><strong>Memory pressure:</strong> Creating new objects instead of modifying in place increases allocation rate and GC load. Mitigations: structural sharing (persistent data structures share most of their memory with previous versions), copy-on-write (only copy when modification is requested).</p>
+<p><strong>Performance:</strong> Immutable operations can be slower for frequent small mutations. The trade-off is usually acceptable because correctness is more important than micro-optimization, and modern runtimes optimize short-lived objects well.</p>
+</div>
+
+<div class="section">
+<h2>Immutability in Practice</h2>
+<pre><code>// Python — frozen dataclass
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Money:
+    amount: float
+    currency: str
+
+# Java — record (immutable by design)
+public record Money(BigDecimal amount, String currency) {}
+
+// TypeScript — readonly modifier + spread
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+function move(p: Point, dx: number, dy: number): Point {
+  return { x: p.x + dx, y: p.y + dy };  // New object
+}</code></pre>
+<p><strong>Languages with strong immutability support:</strong> Rust (ownership + borrowing — exclusive mutability), Clojure (persistent data structures by default), Haskell (everything is immutable).</p>
+</div>
+
+<div class="section">
+<h2>Common Use Cases</h2>
+<ul>
+<li><strong>Value objects:</strong> Money, DateRange, Email — objects defined by their data, not identity</li>
+<li><strong>Configuration objects:</strong> Loaded once, shared across threads</li>
+<li><strong>Event sourcing:</strong> Events are immutable facts — they happened and cannot be changed</li>
+<li><strong>Functional programming:</strong> Pure functions operate on immutable data</li>
+<li><strong>Caching:</strong> Immutable objects can be safely cached and hashed</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="../concurrency/race-conditions.html">Race Conditions</a></li>
+<li><a href="../concurrency/deadlocks.html">Deadlocks</a></li>
+<li><a href="../messaging/event-driven-architecture.html">Event-Driven Architecture</a></li>
+<li><a href="index.html">Architecture Index</a></li>
+</ul>
+</div>
+</body>
+</html>

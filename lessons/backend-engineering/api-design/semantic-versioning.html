@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Semantic Versioning (SemVer)</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Semantic Versioning (SemVer)</h1>
+<p>A versioning scheme — <code>MAJOR.MINOR.PATCH</code> — that communicates the nature of changes through the version number alone. SemVer tells consumers whether upgrading will break their code, add features, or just fix bugs.</p>
+
+<div class="section">
+<h2>The Rules</h2>
+<p><strong>MAJOR:</strong> Breaking changes. An incompatible API change — removed a function, changed a parameter type, renamed a public method. Upgrade at your own risk; expect to modify consuming code. <strong>MINOR:</strong> New features, backward-compatible. Adding a new function, a new parameter with a default, a new endpoint. Consuming code should work without changes. <strong>PATCH:</strong> Bug fixes, backward-compatible. A fix that doesn't change the public API. Upgrade safely. <strong>Pre-release labels:</strong> <code>1.0.0-alpha.1</code>, <code>2.0.0-beta.3</code>, <code>1.2.3-rc.1</code>. These indicate unstable versions that don't satisfy normal version constraints. <code>alpha</code> is early and incomplete, <code>beta</code> is feature-complete but may have bugs, <code>rc</code> (release candidate) is the final version unless critical bugs are found.</p>
+</div>
+
+<div class="section">
+<h2>Dependency Ranges</h2>
+<pre><code># npm (package.json)
+"dependencies": {
+  "express": "^4.18.2",       # Compatible with 4.x (>=4.18.2, &lt;5.0.0)
+  "lodash": "~4.17.21",       # Compatible with 4.17.x (>=4.17.21, &lt;4.18.0)
+  "react": "18.2.0",          # Exact version only
+  "next": ">=13.0.0 &lt;14.0.0"  # Manual range
+}
+
+# Python (PEP 440, pip)
+# requirements.txt or pyproject.toml
+# requests>=2.28.0, &lt;3.0.0
+# pydantic~=2.0  # Compatible with 2.x
+# django==4.2.0  # Exact
+
+# Rust (Cargo.toml)
+# [dependencies]
+# serde = { version = "1", features = ["derive"] }
+# tokio = { version = "1.25", features = ["full"] }
+</code></pre>
+<p>The <code>^</code> (caret) range allows changes at the leftmost non-zero position. <code>^1.2.3</code> means >=1.2.3, &lt;2.0.0. <code>^0.2.3</code> means >=0.2.3, &lt;0.3.0 (because the major is 0, the minor binds as the leftmost non-zero). The <code>~</code> (tilde) range allows only patch changes. <code>~1.2.3</code> means >=1.2.3, &lt;1.3.0.</p>
+</div>
+
+<div class="section">
+<h2>Pitfalls</h2>
+<p>SemVer is a convention, not a contract enforced by the package manager. Many libraries unintentionally break backward compatibility in minor versions — they change internal behavior that consumers depended on. The only reliable protection is comprehensive automated tests. <strong>Zero-versioning (0.x):</strong> When a library is at 0.x, SemVer explicitly states "anything may change at any time." The public API is unstable. Many projects stay at 0.x for years, giving themselves permission to make breaking changes. Consume 0.x packages with caution and pin exact versions. <strong>API vs library versioning:</strong> For a REST API, the software version (your service) is separate from the API version (/v1/users). The API version bumps only when the public contract changes. Internal refactors and bug fixes change the software version but not the API version. Don't expose your internal package version in your REST API URLs — bump /v2 when you actually break the contract.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="api-versioning.html">API Versioning</a></li>
+<li><a href="idempotency.html">Idempotency</a></li>
+<li><a href="../../infrastructure/dependency-hell.html">Dependency Hell</a></li>
+</ul>
+</div>
+</body>
+</html>

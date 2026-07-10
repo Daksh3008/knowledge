@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Network Partitions</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Network Partitions</h1>
+<p>A split in a distributed system where nodes lose the ability to communicate with each other, forming isolated groups.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>A network partition occurs when a network failure prevents some nodes from communicating with others, but each group continues operating internally. Partitions are the "P" in the CAP theorem — they are inevitable in any distributed system that spans multiple machines, racks, or datacenters.</p>
+<p>Common causes: switch failure, network cable cut, firewall misconfiguration, overloaded network interface, DNS failure, or simply a node being too slow to respond (asynchronous partition — the node is alive but appears dead).</p>
+</div>
+
+<div class="section">
+<h2>Detection Mechanisms</h2>
+<h3>Heartbeats</h3>
+<p>The simplest approach: nodes periodically ping each other. If N heartbeats are missed, the node is presumed dead. Fixed timeout — brittle. Too short causes false positives, too long delays failure detection.</p>
+<pre>
+# Heartbeat protocol
+Node A sends "ping" to Node B every 1 second.
+If Node A receives no response for 3 seconds → Node B is suspected dead.
+</pre>
+
+<h3>Gossip Protocol</h3>
+<p>Each node periodically exchanges state with a random peer. Information spreads exponentially (converges in O(log N) rounds). Used by Cassandra, Consul, Redis Cluster.</p>
+<pre>
+# Gossip membership
+Every 1 second, pick a random peer and exchange membership lists.
+Each entry: (node_id, incarnation, status: {alive, suspect, dead}).
+If a node is suspected by a majority, it's marked dead.
+</pre>
+
+<h3>Phi Accrual Failure Detector</h3>
+<p>Instead of a fixed timeout, compute a suspicion level (phi) based on the historical distribution of heartbeat inter-arrival times:</p>
+<pre>
+phi = -log10(P(likelihood of current gap given historical distribution))
+
+phi = 1   → roughly 10% chance the node is dead (low suspicion)
+phi = 8   → roughly 1 in 100M chance this gap is normal (high suspicion)
+</pre>
+<p>Adaptive: if the network is slow, the timeout automatically extends. If the network is fast, failures are detected more quickly. Used in Cassandra and Akka.</p>
+</div>
+
+<div class="section">
+<h2>What Happens During a Partition</h2>
+<table>
+<thead><tr><th>System Type</th><th>Behavior</th></tr></thead>
+<tbody>
+<tr><td><strong>CP system</strong> (e.g., ZooKeeper)</td><td>Minority side stops accepting writes. Reads may also block or return errors. System is "unavailable" on the minority side.</td></tr>
+<tr><td><strong>AP system</strong> (e.g., Cassandra)</td><td>Both sides continue accepting writes. Data diverges. On recovery, conflicts must be resolved.</td></tr>
+<tr><td><strong>Single-leader replication</strong></td><td>If leader is on minority side, majority elects new leader. Old leader might continue accepting writes (split-brain) if not detected.</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>Recovery and Reconciliation</h2>
+<ul>
+<li><strong>Read repair:</strong> When reading, fetch from multiple replicas. Return the latest version, update stale replicas in the background.</li>
+<li><strong>Hinted handoff:</strong> While a node is down, other nodes store hints (writes intended for it). When it comes back, replay the hints.</li>
+<li><strong>Merkle trees:</strong> Each node maintains a Merkle tree of its data (hash tree). To compare replicas, exchange tree roots — traverse down to find differing branches. Efficient anti-entropy mechanism used by Cassandra and Dynamo.</li>
+<li><strong>Conflict resolution:</strong> Vector clocks detect concurrent writes. Application-level merge (CRDTs, LWW, custom logic) produces the final value.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Mitigations</h2>
+<ul>
+<li><strong>Redundant network paths:</strong> Multiple network interfaces, diverse physical paths (different cable routes).</li>
+<li><strong>Cross-AZ/region deployments:</strong> Spread across availability zones so a single switch/rack failure doesn't partition the system.</li>
+<li><strong>Circuit breakers:</strong> Detect cascading failures early. Fail fast rather than retrying endlessly.</li>
+<li><strong>Timeouts:</strong> Use deadlines (absolute time) not timeouts (relative duration). Clients set deadlines: "I'll wait at most 5s for a response."</li>
+</ul>
+<pre>
+# ponytail: global circuit breaker — per-service breakers if topology grows
+class CircuitBreaker:
+    def __init__(self, threshold=5, recovery_timeout=30):
+        self.failures = 0
+        self.threshold = threshold
+        self.state = "closed"
+
+    def call(self, fn):
+        if self.state == "open":
+            raise CircuitBreakerOpen()
+        try:
+            result = fn()
+            self.failures = 0
+            return result
+        except:
+            self.failures += 1
+            if self.failures >= self.threshold:
+                self.state = "open"
+            raise
+</pre>
+</div>
+
+<div class="section">
+<h2>Design Principle</h2>
+<p>Always ask: <em>what happens if the network breaks?</em> This is the most common failure mode in distributed systems — not hardware faults, but network issues. Design for partition tolerance first, then decide how to trade consistency vs availability.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="cap-theorem.html">CAP Theorem</a></li>
+<li><a href="eventual-consistency.html">Eventual Consistency</a></li>
+<li><a href="clock-skews.html">Clock Skews</a></li>
+</ul>
+</div>
+</body>
+</html>

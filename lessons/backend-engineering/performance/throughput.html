@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Throughput</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Throughput</h1>
+<p>The number of operations a system can successfully process per unit of time — typically requests per second (RPS), queries per second (QPS), or transactions per second (TPS).</p>
+
+<div class="section">
+<h2>Little's Law</h2>
+<p>Throughput, concurrency, and latency are related by a fundamental law of queueing theory: <strong>L = λ × W</strong> where L = concurrency (in-flight requests), λ = throughput, W = latency. Rearranged: <strong>λ = L / W</strong>.</p>
+<pre><code>// At steady state:
+// Concurrency = Throughput × Latency
+// Throughput = Concurrency / Latency
+
+// Example: 50 concurrent connections, 200ms latency
+// Throughput = 50 / 0.2 = 250 RPS
+
+// Implications:
+// - Reducing latency increases throughput for the same concurrency
+// - Increasing concurrency (more connections) increases throughput
+//   up to the system's capacity limit</code></pre>
+<p><strong>Key insight:</strong> Throughput and latency are coupled. As throughput approaches a system's capacity, queues form and latency increases non-linearly.</p>
+</div>
+
+<div class="section">
+<h2>Bottlenecks</h2>
+<table>
+<tr><th>Resource</th><th>Signs</th><th>Mitigation</th></tr>
+<tr><td>CPU</td><td>High utilization, run queue grows</td><td>Optimize algorithms, add workers, cache results</td></tr>
+<tr><td>Memory</td><td>GC pressure, swapping, OOM kills</td><td>Reduce allocation rate, increase heap, tune GC</td></tr>
+<tr><td>Disk I/O</td><td>High iowait, queue depth</td><td>Use SSDs, add caching, batch writes</td></tr>
+<tr><td>Network</td><td>Connection pool exhaustion, bandwidth saturation</td><td>Connection pooling, compression, reduce payload size</td></tr>
+<tr><td>Database</td><td>Slow queries, lock waits, connection limits</td><td>Indexes, read replicas, query optimization</td></tr>
+<tr><td>External APIs</td><td>Rate limiting, timeouts</td><td>Circuit breakers, caching, async processing</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Measuring Throughput</h2>
+<p>Load testing tools simulate concurrent users and measure throughput under various loads:</p>
+<pre><code># k6 example
+import http from 'k6/http';
+import { check } from 'k6';
+
+export const options = {
+  stages: [
+    { duration: '1m', target: 100 },  // Ramp up
+    { duration: '3m', target: 100 },  // Steady state
+    { duration: '1m', target: 0 },    // Ramp down
+  ],
+};
+
+export default function () {
+  const res = http.get('https://api.example.com/users');
+  check(res, { 'status is 200': (r) =&gt; r.status === 200 });
+}</code></pre>
+<p><strong>Important:</strong> Throughput vs bandwidth — throughput is the rate of <em>successful message processing</em>, while bandwidth is the maximum theoretical rate. Don't confuse the two.</p>
+</div>
+
+<div class="section">
+<h2>Increasing Throughput</h2>
+<ul>
+<li><strong>Horizontal scaling:</strong> Add more instances behind a load balancer</li>
+<li><strong>Caching:</strong> Serve repeated requests from cache instead of processing each one</li>
+<li><strong>Batching:</strong> Process multiple operations in a single pass (reduces per-op overhead)</li>
+<li><strong>Async processing:</strong> Accept requests immediately, process in background workers</li>
+<li><strong>Connection pooling:</strong> Reuse connections instead of creating new ones per request</li>
+<li><strong>Optimize hot paths:</strong> Profile to find most-called code paths and optimize those</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="latency.html">Latency</a></li>
+<li><a href="p99-latency.html">P99 Latency</a></li>
+<li><a href="../caching/caching-strategies.html">Caching Strategies</a></li>
+<li><a href="../databases/connection-pooling.html">Connection Pooling</a></li>
+<li><a href="../containers/horizontal-scaling.html">Horizontal Scaling</a></li>
+</ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dependency Hell</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Dependency Hell</h1>
+<p>Conflicts arising when transitive dependencies require incompatible versions of the same package. A common and painful problem in any ecosystem with package managers.</p>
+
+<div class="section">
+<h2>Symptoms</h2>
+<p>In JavaScript: <code>npm install</code> fails with "unable to resolve dependency tree" or "conflicting peer dependency." In Python: <code>pip install</code> says "Cannot install X because these package versions have conflicting dependencies." In Java: you get <code>ClassNotFoundException</code> or <code>NoSuchMethodError</code> at runtime because two JARs include different versions of the same class. In Go: the build fails because two modules depend on different major versions of the same package. These errors are notoriously hard to debug — the error message points to the leaf dependency, but the root cause is often several levels up in the dependency tree.</p>
+</div>
+
+<div class="section">
+<h2>The Diamond Dependency Problem</h2>
+<pre><code># Diamond dependency: A depends on B@1 and C, which depends on B@2
+A → B@1      # A needs feature from B@1
+A → C → B@2  # C needs a different feature from B@2
+# Conflict: which version of B satisfies both?
+
+# In npm: npm install yields ERESOLVE
+# npm ERR! Could not resolve dependency:
+# npm ERR! peer typescript@"^4.0.0" from ts-pattern@5.0.0
+
+# In pip:
+# ERROR: Cannot install package-x==2.0 because
+# these package versions have conflicting dependencies.</code></pre>
+<p>Package managers handle this differently. npm installs nested versions (B@1 and B@2 both exist in the tree). pip fails by default (no nested installs). Go requires all modules to agree on a single version and uses MVS (Minimum Version Selection). Cargo (Rust) uses a similar approach — it picks the highest compatible version. The problem is worse at scale: a project with 100 direct dependencies might have 1,000+ transitive deps, and the probability of conflicts grows combinatorially.</p>
+</div>
+
+<div class="section">
+<h2>Mitigations</h2>
+<p><strong>Lockfiles:</strong> package-lock.json (npm), yarn.lock, Cargo.lock, Gemfile.lock, poetry.lock. Lockfiles pin every dependency (direct and transitive) to exact versions. They ensure deterministic installs across environments. Always commit lockfiles to version control. <strong>Minimal dependencies:</strong> Every new dependency is a risk. Before adding a library, ask: "Can I write this in 20 lines of code?" The left-pad incident (11 lines of code, 17,000+ packages broke when it was unpublished) is a cautionary tale. <strong>SemVer compliance:</strong> Most ecosystems promise that MAJOR version bumps are breaking, MINOR is additive, PATCH is fixes. In practice, many libraries break things in minor versions. Automated tests are your only protection. <strong>Automated dependency updates:</strong> Dependabot and Renovate create PRs for version bumps, run CI, and if tests pass, the update is merged. This prevents the "we're stuck on version 1.2.3 because upgrading feels risky" problem. <strong>Containerization:</strong> Docker bundles all dependencies per service. Different services can use different versions of the same library without conflict. This is often the most practical solution for complex dependency trees.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="semantic-versioning.html">Semantic Versioning</a></li>
+<li><a href="../../containers/docker.html">Docker</a></li>
+<li><a href="../../containers/kubernetes.html">Kubernetes</a></li>
+</ul>
+</div>
+</body>
+</html>

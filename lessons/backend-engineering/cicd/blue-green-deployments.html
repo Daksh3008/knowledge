@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blue-Green Deployments</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Blue-Green Deployments</h1>
+<p>Blue-green deployment runs two identical environments (Blue and Green) side by side. One serves production traffic while the other runs the new version — switching traffic atomically when ready.</p>
+
+<div class="section">
+<h2>How It Works</h2>
+<ol>
+<li><strong>Blue</strong> is running the current production version, serving all traffic.</li>
+<li><strong>Green</strong> is idle — same infrastructure, same configuration, but no traffic.</li>
+<li>Deploy the new version to <strong>Green</strong> and run smoke tests against it.</li>
+<li>Switch the load balancer/router from <strong>Blue</strong> to <strong>Green</strong>.</li>
+<li>Traffic now flows to <strong>Green</strong>. <strong>Blue</strong> remains idle as the rollback target.</li>
+</ol>
+<p>The switch can be done via:</p>
+<ul>
+<li><strong>Load balancer update:</strong> Change the target group or upstream from Blue to Green.</li>
+<li><strong>DNS change:</strong> Swap the A record or CNAME (slow — TTL delay makes this less common).</li>
+<li><strong>Kubernetes service selector update:</strong> Change the label selector to point at the Green deployment.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Advantages</h2>
+<ul>
+<li><strong>Instant rollback:</strong> Switch traffic back to Blue — takes seconds, no redeploy.</li>
+<li><strong>Zero downtime:</strong> The traffic switch is atomic. No period where both old and new serve requests.</li>
+<li><strong>Full staging environment:</strong> Green is a production-scale test environment you can validate with real traffic before switching.</li>
+<li><strong>No version mixing:</strong> Traffic doesn't split between versions — all users see the same version.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Disadvantages</h2>
+<ul>
+<li><strong>2x infrastructure cost:</strong> You maintain two full production environments during the switch. Auto-scaling can mitigate this if you decommission Blue after the switch.</li>
+<li><strong>Database backward compatibility:</strong> Both versions must work against the same database during the switch window. Schema changes must be backward-compatible — use the expand-contract pattern.</li>
+<li><strong>Stateful services:</strong> If the service maintains in-memory state, switching loses that state unless it's externalised (Redis, DB).</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Expand-Contract Pattern for Databases</h2>
+<pre><code>// 1. Expand: Add new columns (old code ignores them)
+ALTER TABLE users ADD COLUMN display_name VARCHAR(255);
+
+// 2. Deploy new version (reads/writes display_name, still writes name)
+// 3. Backfill data for existing rows
+UPDATE users SET display_name = name WHERE display_name IS NULL;
+
+// 4. Remove old column (after Blue is decommissioned)
+ALTER TABLE users DROP COLUMN name;
+// Note: this step can wait days/weeks — schema cleanup is separate from deployment</code></pre>
+</div>
+
+<div class="section">
+<h2>Kubernetes Example</h2>
+<pre><code># Create two deployments with different labels
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-green
+  labels: { app: myapp, version: green }
+spec:
+  replicas: 5
+  template:
+    metadata:
+      labels: { app: myapp, version: green }
+    spec:
+      containers:
+        - image: myapp:v2
+
+# Service switches by updating selector
+apiVersion: v1
+kind: Service
+metadata:
+  name: myapp
+spec:
+  selector:
+    app: myapp
+    version: green  # change to "blue" to rollback</code></pre>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="ci-cd.html">CI/CD</a></li>
+<li><a href="canary-releases.html">Canary Releases</a></li>
+<li><a href="rolling-deployments.html">Rolling Deployments</a></li>
+<li><a href="rollbacks.html">Rollbacks</a></li>
+</ul>
+</div>
+</body>
+</html>

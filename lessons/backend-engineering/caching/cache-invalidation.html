@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cache Invalidation</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Cache Invalidation</h1>
+<p>"There are only two hard things in computer science: cache invalidation and naming things." — Phil Karlton. Cache invalidation is the problem of ensuring cached data stays consistent with the source of truth after writes occur.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Caching works because reads outnumber writes for most data. But when a write does happen, the cached copy becomes stale. Invalidation is the mechanism — or set of mechanisms — for detecting and handling that staleness. The choice of invalidation strategy directly impacts data freshness, system complexity, and read performance.</p>
+<p>Core principle: <strong>the cache is a performance layer, not a source of truth.</strong> Never rely on cache TTLs for correctness-critical data. Invalidation exists because TTLs alone are too coarse for write-heavy workloads.</p>
+</div>
+
+<div class="section">
+<h2>Key Invalidation Strategies</h2>
+
+<h3>TTL / Time-Based</h3>
+<p>Each cache entry has a time-to-live (TTL). After the TTL expires, the entry is evicted and the next read hits the source of truth. This is the simplest strategy — no explicit invalidation logic is needed.</p>
+<pre><code>cache.set("user:42", data, ttl=3600)  # expires in 1 hour</code></pre>
+<p><strong>Pros:</strong> Zero invalidation code. No coordination needed. Works well for data that changes slowly or where slight staleness is acceptable (e.g., user bios, blog post content). <strong>Cons:</strong> No control over freshness. If data changes at second 0 and TTL is 3600, users see stale data for an hour. Setting TTL too short defeats caching.</p>
+
+<h3>Write-Through Invalidation</h3>
+<p>When the application writes to the database, it also synchronously updates the cache. The cache always reflects the latest write. No manual delete needed — just update the cached value alongside the DB write.</p>
+<pre><code>function updateUser(id, data):
+    db.updateUser(id, data)
+    cache.set("user:" + id, data)  # update cache with new value</code></pre>
+<p><strong>Pros:</strong> Cache is always fresh. Simple mental model. <strong>Cons:</strong> Write latency increases (must wait for both systems). Write amplification. Cache may store data no one reads (wasted memory).</p>
+
+<h3>Write-Invalidate (Lazy Invalidation)</h3>
+<p>On a write, delete the cache entry instead of updating it. The next read triggers a cache miss, loads the fresh data from the database, and repopulates the cache lazily. This is the most common pattern, often paired with cache-aside reading.</p>
+<pre><code>function updateUser(id, data):
+    db.updateUser(id, data)
+    cache.del("user:" + id)  # delete, don't update
+
+function getUser(id):
+    data = cache.get("user:" + id)
+    if not data:
+        data = db.loadUser(id)
+        cache.set("user:" + id, data)
+    return data</code></pre>
+<p><strong>Pros:</strong> Cache only stores what's actually read. No wasted memory for data that's written but never accessed. <strong>Cons:</strong> A read immediately after a write incurs a cache miss (with DB load). Thundering herd possible if many reads arrive right after invalidation.</p>
+
+<h3>Event-Driven Invalidation</h3>
+<p>When data changes, the system publishes an invalidation event to a message queue (e.g., Kafka, RabbitMQ, Redis Pub/Sub). Any cache node subscribed to the event can delete or refresh the relevant keys. This decouples cache invalidation from the write path.</p>
+<pre><code># On write:
+function updateUser(id, data):
+    db.updateUser(id, data)
+    queue.publish("cache.invalidate", {"key": "user:" + id})
+
+# Cache worker:
+queue.subscribe("cache.invalidate", event =>
+    cache.del(event.key)
+)</code></pre>
+<p><strong>Pros:</strong> Decoupled — the write path is not blocked by cache operations. Works across distributed cache nodes. Can batch invalidations. <strong>Cons:</strong> Added infrastructure (message broker). Eventual consistency. Race condition risk: a read may fetch stale data before the invalidation event is processed.</p>
+
+<h3>Versioned Keys</h3>
+<p>Instead of mutating a cache entry, each new version of the data is written to a new cache key. The application stores a version counter (or timestamp) alongside the data and references the current version on reads.</p>
+<pre><code>cache.set("user:v1:42", data)  # initial version
+cache.set("user:v2:42", data)  # after update
+# app tracks which version is current:
+appState.set("user:current_version", "v2")</code></pre>
+<p><strong>Pros:</strong> No invalidation needed — old versions naturally expire via TTL. Can serve historical data if needed. No race conditions between reads and writes. <strong>Cons:</strong> More complex key management. Must manage version state separately. Storage overhead for old versions.</p>
+</div>
+
+<div class="section">
+<h2>The Stale Cache Problem</h2>
+<p>Consider a comment counter on a blog post:</p>
+<pre><code>// Thread A: reads count (10), adds 1, writes 11
+// Thread B: reads count (10), adds 1, writes 11 OVERWRITES A's work
+// Cache still shows 10 or 11, actual DB has 12 after both writes
+</code></pre>
+<p>This classic race condition shows why mutating cached values is dangerous. The fix: either invalidate on write (so next read gets the true count), or use a distributed lock around the read-modify-write cycle. Cache invalidation isn't just about freshness — it's about <strong>correctness under concurrency</strong>.</p>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+<li><strong>Default to write-invalidate</strong> over write-through or TTL alone. It wastes the least memory and avoids most consistency pitfalls.</li>
+<li><strong>Set TTLs as safety nets</strong> even with explicit invalidation. If an invalidation event is lost, the TTL provides a bound on how stale data can get.</li>
+<li><strong>Use cache versioning or etags</strong> for API responses to let clients validate freshness without requiring explicit invalidation.</li>
+<li><strong>Test invalidation under concurrency.</strong> Spin up multiple threads writing and reading the same key. Race conditions often appear only under load.</li>
+<li><strong>Monitor invalidation rate.</strong> A sudden spike may indicate a bug triggering excessive invalidations, which degrades cache effectiveness.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<table>
+<tr><th>Strategy</th><th>Freshness</th><th>Write Latency</th><th>Infra Complexity</th><th>Memory Waste</th></tr>
+<tr><td>TTL</td><td>Bounded staleness</td><td>None</td><td>None</td><td>Low</td></tr>
+<tr><td>Write-Through</td><td>Immediate</td><td>High</td><td>Low</td><td>High (unused entries)</td></tr>
+<tr><td>Write-Invalidate</td><td>Next read fresh</td><td>Low</td><td>Low</td><td>Low</td></tr>
+<tr><td>Event-Driven</td><td>Near-immediate</td><td>Low</td><td>High</td><td>Low</td></tr>
+<tr><td>Versioned Keys</td><td>Immediate</td><td>Low</td><td>Medium</td><td>Medium</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="caching-strategies.html">Caching Strategies</a></li>
+<li><a href="cdn.html">CDN</a></li>
+</ul>
+</div>
+
+</body>
+</html>

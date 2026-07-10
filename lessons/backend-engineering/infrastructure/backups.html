@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Backups</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Backups</h1>
+<p>Regular copies of data to enable recovery from data loss, corruption, accidental deletion, or malicious activity. Backups are the most basic protection against data loss.</p>
+
+<div class="section">
+<h2>Backup Types</h2>
+<p><strong>Full backup:</strong> A complete copy of all data. Simplest to restore — just copy the full backup back. Slowest to create (all data read and written each time) and most storage-intensive. <strong>Incremental backup:</strong> Only data changed since the last backup (full or incremental). Fast to create, small storage footprint, but complex restore — you need the last full backup plus every incremental in sequence. <strong>Differential backup:</strong> Only data changed since the last full backup. Medium in all dimensions — faster to create than full, faster to restore than incremental (just need last full + last differential). Most backup strategies combine all three: weekly full, daily differential, hourly incremental. This balances storage cost, backup speed, and restore complexity.</p>
+</div>
+
+<div class="section">
+<h2>The 3-2-1 Rule</h2>
+<p>The industry standard for backup safety: <strong>3 copies</strong> of your data (the primary plus two backups), on <strong>2 different media types</strong> (e.g., local disk and cloud storage), with <strong>1 copy offsite</strong> (different geographic location). The offsite requirement protects against site-level disasters — fire, flood, or data center outage. On-premise setups might have primary on SSD, backup on tape in the same building, and another backup in S3. Cloud-native setups might have RDS automated backups (same region), cross-region snapshot copies (different region), and Glacier archival. The 3-2-1 rule is a minimum — critical systems often exceed it.</p>
+</div>
+
+<div class="section">
+<h2>Database Backups</h2>
+<p><strong>Logical backups:</strong> Database dump using pg_dump or mysqldump — produces SQL statements that recreate the schema and data. Portable across minor versions, but slow for large databases (hours for multi-TB databases). <strong>Physical backups:</strong> Snapshots of the underlying storage (EBS snapshots, RDS snapshots). Extremely fast (seconds, regardless of database size), block-level, but can only be restored to the same database engine/version. <strong>Continuous archiving (WAL):</strong> PostgreSQL's Point-In-Time Recovery streams WAL (Write-Ahead Log) segments to S3 or NFS. You can restore to any point in time, down to the second. This provides the best RPO (seconds of potential data loss) and is the standard for production PostgreSQL. Testing restores is critical — a backup that has never been restored is not a backup. Run automated restore tests regularly.</p>
+</div>
+
+<div class="section">
+<h2>Retention Policy</h2>
+<pre><code>Retention schedule (recommended):
+  Daily backups:   keep for 7 days
+  Weekly backups:  keep for 4 weeks
+  Monthly backups: keep for 12 months
+  Yearly backups:  keep for 7 years (compliance)
+
+Automation (AWS RDS example):
+  resource "aws_db_instance" "db" {
+    # ...
+    backup_retention_period = 30
+    backup_window           = "03:00-04:00"
+    copy_tags_to_snapshot   = true
+    
+    # Final snapshot on deletion
+    final_snapshot_identifier = "my-db-final-${formatdate("YYYY-MM-DD", timestamp())}"
+  }
+</code></pre>
+<p>Retention policy balances storage cost against recovery needs. Most data loss events are discovered within days, so short-term retention is high. Long-term retention (months/years) covers compliance, audits, and "need to restore data from 6 months ago" scenarios.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="disaster-recovery.html">Disaster Recovery</a></li>
+<li><a href="../../databases/replication.html">Replication</a></li>
+</ul>
+</div>
+</body>
+</html>

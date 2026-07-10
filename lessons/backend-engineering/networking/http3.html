@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HTTP/3</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>HTTP/3</h1>
+<p>HTTP/3 is the latest HTTP version, running over QUIC (Quick UDP Internet Connections) instead of TCP, eliminating head-of-line blocking and reducing connection establishment latency.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>HTTP/3 addresses the fundamental limitation of HTTP/2: TCP-level head-of-line blocking. Because HTTP/2 multiplexes all streams over a single TCP connection, a lost packet blocks <em>all</em> streams during retransmission. HTTP/3 runs over QUIC, which uses UDP and implements multiplexed streams natively — a lost packet only affects the stream it belongs to. QUIC also integrates TLS 1.3 into the transport layer for built-in encryption.</p>
+</div>
+
+<div class="section">
+<h2>How It Works</h2>
+<p>QUIC was originally designed by Google and is now standardized as RFC 9000. Key mechanics:</p>
+<pre><code>// HTTP/3 connection establishment (compared to TCP + TLS)
+//
+// TCP + TLS 1.3:        2 round trips (1-RTT handshake + 1-RTT TLS)
+// QUIC/HTTP/3:          1 round trip (handshake + TLS combined)
+// QUIC 0-RTT:           0 round trips (resumed session)
+
+// Libraries
+// Cloudflare quiche:    https://github.com/cloudflare/quiche
+// Microsoft msquic:     https://github.com/microsoft/msquic
+// Python aioquic:       https://github.com/aiortc/aioquic</code></pre>
+<p><strong>Connection migration:</strong> QUIC connections are identified by a Connection ID (not by IP:port). If a client switches from WiFi to cellular, the connection survives — the server associates the Connection ID with the new IP. This is critical for mobile applications.</p>
+<p><strong>0-RTT:</strong> If a client has previously connected to a server, it can send data immediately in the first packet (0-RTT). The server uses cached session state from the prior connection. This is a major improvement over TCP+TLS 1.3's 1-2 round trip minimum.</p>
+</div>
+
+<div class="section">
+<h2>Key Concepts</h2>
+<ul>
+<li><strong>QUIC streams:</strong> Lightweight, ordered byte streams within a QUIC connection (not TCP sub-streams — truly independent)</li>
+<li><strong>Connection migration:</strong> Survives IP address changes without reconnection</li>
+<li><strong>Built-in encryption:</strong> QUIC always encrypts all packets (except a few handshake bytes)</li>
+<li><strong>Faster handshake:</strong> 1-RTT (or 0-RTT) vs TCP+TLS 1.3's 1-2 RTT</li>
+</ul>
+<p>Adoption is growing rapidly — Google, YouTube, Facebook, Cloudflare, and Fastly all use HTTP/3. As of 2025, approximately one-third of all web traffic uses HTTP/3.</p>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<p><strong>Pros:</strong> No TCP head-of-line blocking, 0-RTT connection establishment, connection migration for mobile, built-in encryption (no cleartext option), better performance on lossy networks.</p>
+<p><strong>Cons:</strong> UDP can be blocked by enterprise firewalls/NATs, requires application-layer congestion control implementation (QUIC reimplements TCP's algorithms), more CPU overhead than TCP in some cases, some middleboxes still handle UDP poorly, and fewer CDN/proxy edges support it compared to HTTP/2.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="http2.html">HTTP/2</a></li>
+<li><a href="tcp-vs-udp.html">TCP vs UDP</a></li>
+<li><a href="tls.html">TLS</a></li>
+<li><a href="httpx.html">HTTPX</a></li>
+</ul>
+</div>
+
+</body>
+</html>

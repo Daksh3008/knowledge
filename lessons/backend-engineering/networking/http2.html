@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HTTP/2</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>HTTP/2</h1>
+<p>HTTP/2 is a major revision of the HTTP protocol that replaces HTTP/1.1's text format with a binary protocol and introduces multiplexing, stream prioritization, and server push.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>HTTP/1.1 suffered from head-of-line blocking at the application layer — browsers could only send 6 concurrent connections per origin, and each connection could only process one request at a time. HTTP/2 solves this by multiplexing multiple streams over a single TCP connection, dramatically improving page load performance for modern websites that load hundreds of resources.</p>
+</div>
+
+<div class="section">
+<h2>How It Works</h2>
+<p>HTTP/2 is a <strong>binary protocol</strong> (not text like HTTP/1.1). It breaks messages into frames and multiplexes them over a single TCP connection:</p>
+<pre><code>// Key frame types
+DATA        - carries request/response body
+HEADERS     - carries HTTP headers
+PRIORITY    - specifies stream priority
+RST_STREAM  - terminates a stream
+SETTINGS    - connection-level configuration
+PUSH_PROMISE - server intends to push a resource
+GOAWAY      - graceful shutdown of connection</code></pre>
+<p><strong>Multiplexing:</strong> Multiple streams interleave their frames over one TCP connection. A large CSS file doesn't block a small API response — both are sent in parallel. This solves HTTP/1.1's application-layer head-of-line blocking.</p>
+<p><strong>HPACK compression:</strong> HTTP header metadata can be large (cookies, authorization tokens). HTTP/2 compresses headers using HPACK (Huffman coding + static/dynamic tables), reducing overhead significantly — often 85-90% reduction on repeated requests.</p>
+<p><strong>Server push:</strong> The server can proactively send resources (CSS, JS, images) that it knows the client will need before the client requests them. In practice, server push proved hard to use correctly and browsers are deprecating support in favor of 103 Early Hints.</p>
+</div>
+
+<div class="section">
+<h2>Key Concepts</h2>
+<ul>
+<li><strong>Stream:</strong> A bidirectional sequence of frames within a connection (identified by stream ID)</li>
+<li><strong>Frame:</strong> The smallest unit of communication (type + length + flags + stream ID + payload)</li>
+<li><strong>Connection:</strong> A single TCP connection carrying multiple interleaved streams</li>
+<li><strong>Flow control:</strong> Per-stream and per-connection flow control (not the same as TCP flow control)</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<p><strong>Pros:</strong> Multiplexing eliminates HTTP/1.1 head-of-line blocking, HPACK compression reduces overhead significantly, single connection reduces TLS handshake overhead, stream prioritization allows fine-grained loading optimization.</p>
+<p><strong>Cons:</strong> Still has <strong>TCP-level HOL blocking</strong> — one lost packet blocks <em>all</em> streams on that connection (a key motivator for HTTP/3). Requires TLS in practice (browsers only support HTTP/2 over TLS). Server push complexity. Not all proxies and CDNs handle it well.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="http3.html">HTTP/3</a></li>
+<li><a href="httpx.html">HTTPX</a></li>
+<li><a href="tcp-vs-udp.html">TCP vs UDP</a></li>
+<li><a href="tls.html">TLS</a></li>
+</ul>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thread Safety</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Thread Safety</h1>
+<p>Code that behaves correctly when multiple threads execute simultaneously, without race conditions or data corruption.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>A piece of code is thread-safe if it functions correctly during simultaneous execution by multiple threads. Thread safety problems arise when threads share mutable state (data that can change) and access it without proper synchronization. The fundamental issue is that read and write operations on shared data are not atomic at the hardware level — a read can interleave with a write from another thread, producing inconsistent results.</p>
+</div>
+
+<div class="section">
+<h2>Techniques for Thread Safety</h2>
+
+<h3>1. Immutability</h3>
+<p>The simplest approach: don't change state after creation. Immutable objects are inherently thread-safe.</p>
+<pre>
+# Immutable — always thread-safe
+class Point:
+    def __init__(self, x, y):
+        self._x = x
+        self._y = y
+
+    @property
+    def x(self):
+        return self._x
+
+# No setter — state never changes
+</pre>
+
+<h3>2. Thread Confinement</h3>
+<p>Data is only accessed by one thread. Common patterns:</p>
+<pre>
+# Thread-local storage — each thread gets its own copy
+import threading
+
+thread_local = threading.local()
+
+def process_request():
+    # Each thread has its own db_session
+    thread_local.db_session = create_session()
+    # No synchronization needed
+    thread_local.db_session.query(...)
+</pre>
+
+<h3>3. Synchronization Primitives</h3>
+<pre>
+import threading
+
+mutex = threading.Lock()      # Mutual exclusion (basic lock)
+rlock = threading.RLock()     # Reentrant lock (same thread can re-acquire)
+sem = threading.Semaphore(3)  # Limit concurrent access to 3 threads
+barrier = threading.Barrier(5) # Wait until 5 threads reach this point
+
+# Mutex example
+shared_counter = 0
+mutex = threading.Lock()
+
+def increment():
+    global shared_counter
+    with mutex:
+        # Only one thread at a time
+        shared_counter += 1
+</pre>
+
+<h3>4. Atomic Operations</h3>
+<pre>
+# Compare-and-Swap (CAS) — hardware-level atomicity
+import threading
+
+class AtomicCounter:
+    def __init__(self, initial=0):
+        self._value = initial
+        self._lock = threading.Lock()
+
+    def increment(self):
+        with self._lock:
+            self._value += 1
+            return self._value
+
+# Lock-free: Python doesn't have native CAS for custom objects
+# but for simple cases, use queue.Queue or atomics library
+</pre>
+
+<h3>5. Lock-Free Data Structures</h3>
+<pre>
+# Python's queue.Queue — thread-safe, uses internal locks
+from queue import Queue
+
+q = Queue(maxsize=100)
+
+# Producer thread
+def producer():
+    for item in range(1000):
+        q.put(item)  # Thread-safe
+
+# Consumer thread
+def consumer():
+    while True:
+        item = q.get()  # Thread-safe, blocks if empty
+        process(item)
+</pre>
+</div>
+
+<div class="section">
+<h2>Language-Specific Notes</h2>
+<table>
+<thead><tr><th>Language</th><th>Thread Safety Mechanisms</th></tr></thead>
+<tbody>
+<tr><td><strong>Python</strong></td><td>GIL protects individual bytecode ops but not multi-op sequences. Use <code>threading.Lock</code>, <code>threading.RLock</code>, <code>queue.Queue</code>. For CPU-bound work, use <code>multiprocessing</code> instead (separate processes, no GIL).</td></tr>
+<tr><td><strong>Go</strong></td><td>Channels: "share memory by communicating, don't communicate by sharing memory." Goroutines + channels are the preferred approach. Traditional mutex is also available (<code>sync.Mutex</code>).</td></tr>
+<tr><td><strong>Rust</strong></td><td>Ownership and borrow checker enforce thread safety at compile time. <code>Send</code> trait (type can be transferred across threads) and <code>Sync</code> trait (type can be shared via reference). The compiler rejects thread-unsafe code.</td></tr>
+<tr><td><strong>Java</strong></td><td><code>synchronized</code> keyword, <code>ReentrantLock</code>, <code>AtomicInteger</code>, <code>ConcurrentHashMap</code>, <code>CopyOnWriteArrayList</code>. The Java Memory Model (JMM) defines visibility guarantees.</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>Common Pitfalls</h2>
+<ul>
+<li><strong>Compound operations:</strong> <code>x += 1</code> looks atomic but is read → modify → write. Needs synchronization.</li>
+<li><strong>Visibility:</strong> One thread writes a value, another thread may never see it without proper synchronization (memory barrier).</li>
+<li><strong>Reordering:</strong> The compiler/CPU can reorder instructions. Synchronization primitives act as memory barriers, preventing problematic reorderings.</li>
+<li><strong>False sharing:</strong> When threads modify variables on the same cache line, the CPU cache coherence protocol forces expensive invalidations even though the variables are independent.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="race-conditions.html">Race Conditions</a></li>
+<li><a href="deadlocks.html">Deadlocks</a></li>
+<li><a href="multithreading.html">Multithreading</a></li>
+</ul>
+</div>
+</body>
+</html>

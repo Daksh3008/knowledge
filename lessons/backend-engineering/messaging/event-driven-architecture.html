@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Event-Driven Architecture</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+</style>
+</head>
+<body class="content">
+<h1>Event-Driven Architecture</h1>
+<p>Components communicate via asynchronous events. When something happens, a service emits an event; other services react. This decouples services completely — they don't know each other exist.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>In an event-driven system, services emit events (factual records of something that happened) and consume events emitted by others. There's no direct service-to-service call — all communication flows through an event backbone (Kafka, EventBridge, RabbitMQ, NATS). This enables loose coupling, independent deployability, and natural audit trails.</p>
+</div>
+
+<div class="section">
+<h2>Event Sourcing</h2>
+<p>Store state changes as a sequence of events. The events are the source of truth — the current state of any entity is derived by replaying all events for that entity. Benefits: complete audit trail (every change is recorded), temporal query (reconstruct state at any point in time), natural event stream for other consumers. Challenges: event schema evolution, performance for entities with many events (snapshotting needed), eventual consistency for read models. Often paired with CQRS.</p>
+</div>
+
+<div class="section">
+<h2>CQRS (Command Query Responsibility Segregation)</h2>
+<p>Separate the write model (commands) from the read model (queries). Commands change state, queries read state. They use different data models and often different data stores. The write side emits events; the read side consumes them to build denormalized read models optimized for query patterns. Benefits: optimized reads (no joins), independent scaling of reads and writes, natural fit with event sourcing. Costs: eventual consistency between read and write models, additional infrastructure complexity.</p>
+</div>
+
+<div class="section">
+<h2>Saga Orchestration</h2>
+<p>For distributed transactions spanning multiple services. A saga is a sequence of local transactions — each step emits an event that triggers the next step. If a step fails, compensating events undo previous steps. Unlike distributed transactions (2PC), sagas are eventually consistent and don't hold locks. The choreography approach has services react to each other's events; the orchestration approach uses a central coordinator that sends commands and handles failures.</p>
+</div>
+
+<div class="section">
+<h2>Benefits and Challenges</h2>
+<p><strong>Benefits:</strong> Loose coupling (services don't know each other's addresses or interfaces), scalability (async processing lets services scale independently), auditability (event log is a complete history of state changes). <strong>Challenges:</strong> Eventual consistency (no distributed transactions), debugging complexity (can't follow a linear request flow across services), event schema evolution (events are persistent contracts), duplicate events (idempotency required).</p>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<p>Evolve event schemas with backward compatibility (add optional fields, never remove required ones). Use a schema registry to validate events at the producer and consumer boundaries. Name events in past tense (OrderPlaced, PaymentReceived) as factual records. Monitor event latency and consumer lag. Design all consumers to handle duplicates. Start with a single event stream and expand as the pattern proves itself.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="message-queues.html">Message Queues</a></li>
+<li><a href="pub-sub.html">Pub/Sub</a></li>
+<li><a href="stream-processing.html">Stream Processing</a></li>
+<li><a href="../databases/cqrs.html">CQRS &amp; Event Sourcing</a></li>
+</ul>
+</div>
+</body>
+</html>

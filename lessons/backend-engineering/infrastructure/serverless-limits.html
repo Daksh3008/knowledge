@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Serverless Limits</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Serverless Limits</h1>
+<p>Hard constraints imposed by serverless platforms that shape how you design and architect functions. Understanding these limits is critical before committing to a serverless architecture.</p>
+
+<div class="section">
+<h2>AWS Lambda Limits</h2>
+<table>
+<tr><th>Limit</th><th>Value</th><th>Impact</th></tr>
+<tr><td>Execution timeout</td><td>15 minutes</td><td>Long-running tasks need Step Functions or ECS</td></tr>
+<tr><td>Memory</td><td>128–10,240 MB (1 MB increments)</td><td>CPU scales with memory — more memory = faster compute</td></tr>
+<tr><td>Deployment package</td><td>250 MB (50 MB zipped)</td><td>Large dependencies may exceed limit → use layers or containers</td></tr>
+<tr><td>Concurrent executions</td><td>1,000 (soft limit)</td><td>Traffic spikes can throttle; request increase or use async patterns</td></tr>
+<tr><td>Request payload</td><td>6 MB</td><td>Large payloads need S3 presigned URLs or streaming</td></tr>
+<tr><td>Response payload</td><td>6 MB</td><td>Large responses need pagination or S3 redirect</td></tr>
+<tr><td>/tmp storage</td><td>512 MB</td><td>Scratch space for file processing; not persistent across invocations</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>AWS API Gateway Limits</h2>
+<p>REST APIs have a 30-second timeout; HTTP APIs have 29 seconds. Maximum payload is 10 MB. If your function takes longer or returns more, API Gateway will return a timeout or truncation error. Solutions: use presigned S3 URLs for large payloads, WebSocket API for real-time streaming, or switch to an ALB (Application Load Balancer) which has no timeout limit but no API Gateway features like throttling or API keys.</p>
+</div>
+
+<div class="section">
+<h2>Other Provider Limits</h2>
+<p><strong>GCP Cloud Functions:</strong> 9-minute timeout, 2 GB memory, 1 GB network throughput per function. Gen 2 functions (Cloud Run-based) have 60-minute timeout and up to 16 GB memory. <strong>Azure Functions:</strong> 10-minute timeout on Consumption plan (60 minutes on Premium plan), 1.5 GB memory on Consumption, 14 GB on Premium. <strong>Cloudflare Workers:</strong> 50ms CPU time on free plan, 30s on bunded. 128 MB memory. No cold start issue (uses V8 isolates instead of containers).</p>
+</div>
+
+<div class="section">
+<h2>Working Within Limits</h2>
+<p>Design functions for short execution. If a task takes more than a few minutes, split it into smaller steps and use Step Functions (AWS) or Workflows (GCP) to orchestrate. For the 6 MB response limit, paginate API responses or redirect clients to presigned S3 URLs. For concurrent execution limits, use async invocations with SQS or EventBridge to buffer traffic spikes — the queue absorbs bursts and Lambda processes at its own pace. For deployment package limits, use Lambda Layers or container images (up to 10 GB for container packaged functions).</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="cold-starts.html">Serverless Cold Starts</a></li>
+<li><a href="../../messaging/message-queues.html">Message Queues</a></li>
+<li><a href="../../messaging/event-driven-architecture.html">Event-Driven Architecture</a></li>
+</ul>
+</div>
+</body>
+</html>

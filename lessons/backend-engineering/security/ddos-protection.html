@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DDoS Protection</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>DDoS Protection</h1>
+<p>Mitigating Distributed Denial-of-Service attacks that aim to overwhelm your infrastructure with malicious traffic.</p>
+
+<div class="section">
+<h2>Attack Types and Mitigations</h2>
+
+<table>
+<tr><th>Category</th><th>Attack Type</th><th>Mechanism</th><th>Mitigation</th></tr>
+<tr><td rowspan="2"><strong>Volumetric</strong></td><td>UDP Flood</td><td>Send large UDP packets to random ports</td><td>Edge scrubbing, rate limiting</td></tr>
+<tr><td>Amplification</td><td>Small queries to DNS/NTP servers → large responses to victim (up to 100x amplification)</td><td>Block amplification protocols at edge, source IP validation</td></tr>
+<tr><td rowspan="2"><strong>Protocol</strong></td><td>SYN Flood</td><td>Send many TCP SYN packets without completing handshake — exhausts connection table</td><td>SYN cookies, connection rate limits, larger backlog</td></tr>
+<tr><td>Smurf</td><td>ICMP echo request to broadcast address with spoofed source</td><td>Disable directed broadcast, ICMP rate limiting</td></tr>
+<tr><td rowspan="2"><strong>Application</strong></td><td>HTTP Flood</td><td>High volume of legitimate-looking HTTP requests</td><td>WAF, rate limiting, CAPTCHA, CDN offloading</td></tr>
+<tr><td>Slowloris</td><td>Open many connections and send headers slowly — never complete request</td><td>Request timeout, connection limits per IP</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Defense in Depth Strategy</h2>
+<ol>
+<li><strong>Edge Mitigation</strong> — Cloudflare (unmetered DDoS), AWS Shield Advanced, Akamai. Absorbs volumetric attacks at globally distributed PoPs.</li>
+<li><strong>Infrastructure</strong> — autoscaling (absorb traffic by scaling out), connection limits, anycast DNS</li>
+<li><strong>Application</strong> — rate limiting per IP/user, WAF (filter attack patterns), CAPTCHA for bots</li>
+</ol>
+</div>
+
+<div class="section">
+<h2>Rate Limiting Patterns</h2>
+<pre><code># Pseudocode: Token bucket rate limiter
+def is_rate_limited(user_id):
+    bucket = get_bucket(user_id)    # Redis: key=user_id, value=tokens
+    if bucket.tokens > 0:
+        bucket.tokens -= 1
+        return False                # Request allowed
+    else:
+        return True                 # Rate limited (429 Too Many Requests)</code></pre>
+<p>Common limits: 100 requests/minute per IP, 1000 requests/minute per authenticated user. Return <code>429 Too Many Requests</code> with <code>Retry-After</code> header.</p>
+</div>
+
+<div class="section">
+<h2>SYN Cookies</h2>
+<p>When SYN queue is full, the server encodes connection state in the SYN-ACK sequence number instead of allocating memory. If the client ACKs, the connection is recreated. This prevents SYN flood from exhausting resources.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="waf.html">WAF</a> — filters application-layer attack traffic</li>
+<li><a href="autoscaling.html">Autoscaling</a> — absorbs traffic spikes</li>
+<li><a href="horizontal-scaling.html">Horizontal Scaling</a> — capacity planning</li>
+</ul>
+</div>
+</body>
+</html>

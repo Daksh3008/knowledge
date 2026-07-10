@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rolling Deployments</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Rolling Deployments</h1>
+<p>Rolling deployments update instances gradually — new pods replace old ones in batches, keeping the service running throughout.</p>
+
+<div class="section">
+<h2>How It Works</h2>
+<p>Instead of switching traffic atomically (blue-green) or splitting by percentage (canary), a rolling deployment incrementally replaces running instances. Kubernetes uses this as its default deployment strategy.</p>
+<pre><code>1. New ReplicaSet is created with desired replicas = 0
+2. One new pod is created and enters the target ReplicaSet
+3. Once the new pod passes readiness probes, one old pod is terminated
+4. Repeat until all old pods are replaced</code></pre>
+<p>The process continues incrementally until all instances run the new version. At each step, both old and new versions serve traffic.</p>
+</div>
+
+<div class="section">
+<h2>Kubernetes Configuration</h2>
+<pre><code>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: myapp
+spec:
+  replicas: 10
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 2         # 2 extra pods above desired 10
+      maxUnavailable: 1   # max 1 pod down at a time
+  template:
+    metadata:
+      labels:
+        app: myapp
+    spec:
+      containers:
+        - name: app
+          image: myapp:v2
+          readinessProbe:
+            httpGet:
+              path: /healthz
+            initialDelaySeconds: 5
+            periodSeconds: 10</code></pre>
+<table>
+<tr><th>Parameter</th><th>Description</th><th>Example</th></tr>
+<tr><td><code>maxSurge</code></td><td>Extra pods above desired count</td><td>25% or 2 (absolute)</td></tr>
+<tr><td><code>maxUnavailable</code></td><td>Pods allowed to be down</td><td>25% or 1 (absolute)</td></tr>
+</table>
+<p><code>maxSurge: 2, maxUnavailable: 1</code> means: at most 12 total pods (10 + 2), at most 1 pod unavailable at any time.</p>
+</div>
+
+<div class="section">
+<h2>Advantages</h2>
+<ul>
+<li><strong>Zero downtime:</strong> Health checks ensure each new pod is ready before the old one is terminated.</li>
+<li><strong>No extra capacity:</strong> Unlike blue-green, no duplicate environment needed — uses <code>maxSurge</code> only for a small buffer.</li>
+<li><strong>Simple:</strong> Kubernetes default — no special configuration needed.</li>
+<li><strong>Gradual:</strong> Problems affect a limited number of users before the rollout is paused.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Disadvantages</h2>
+<ul>
+<li><strong>Version mixing:</strong> During rollout, both old and new code serve requests simultaneously. API contracts must be backward-compatible.</li>
+<li><strong>Slower than blue-green:</strong> Each batch waits for readiness probes and health checks to pass.</li>
+<li><strong>Harder to rollback:</strong> If the new version has a bug, you must wait for the rolling rollback to complete — slower than a blue-green switch.</li>
+<li><strong>DB schema must be backward-compatible:</strong> Since old and new code run at the same time, any schema change must work with both.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Zero-Downtime Requirements</h2>
+<p>A rolling deployment only achieves zero downtime if:</p>
+<ul>
+<li><strong>Readiness probe is correctly configured:</strong> Returns 200 only when the pod can serve traffic. Not the same as a liveness probe (which checks if the process is alive).</li>
+<li><strong>Graceful shutdown:</strong> Pod handles SIGTERM by finishing in-flight requests and closing connections cleanly (draining).</li>
+<li><strong>Connection draining:</strong> The load balancer stops sending new requests to a terminating pod before the shutdown completes.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="ci-cd.html">CI/CD</a></li>
+<li><a href="blue-green-deployments.html">Blue-Green Deployments</a></li>
+<li><a href="canary-releases.html">Canary Releases</a></li>
+<li><a href="rollbacks.html">Rollbacks</a></li>
+</ul>
+</div>
+</body>
+</html>

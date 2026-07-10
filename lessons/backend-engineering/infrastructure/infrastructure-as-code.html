@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Infrastructure as Code (IaC)</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Infrastructure as Code (IaC)</h1>
+<p>Managing infrastructure — servers, networks, databases — through configuration files rather than manual CLI commands. IaC brings software engineering practices (version control, code review, automated testing) to infrastructure management.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>IaC treats infrastructure provisioning and configuration as software. Instead of SSHing into a server to install packages or clicking through a cloud console to create resources, you write declarative or imperative configuration files that can be stored in Git, reviewed, tested, and applied automatically. This eliminates the drift between environments that plagues manual setups. The two main approaches are declarative (you describe the desired end state and the tool figures out the changes needed — Terraform, CloudFormation, Pulumi) and imperative (you write step-by-step instructions for what to do — Ansible, Chef, Puppet, CDK). Declarative wins for infrastructure state; imperative is better for configuration management and software installation on existing servers.</p>
+</div>
+
+<div class="section">
+<h2>Key Concepts</h2>
+<p><strong>Idempotency:</strong> Running the same config multiple times produces the same result. If a resource already exists, IaC tools skip or update it rather than creating a duplicate. <strong>Drift detection:</strong> When someone manually changes a resource outside of IaC, the tool detects the difference between the real infrastructure and the config. Terraform plans show drift; you decide whether to fix the config to match reality or reapply to restore the desired state. <strong>State management:</strong> Declarative tools track the relationship between config files and real resources in a state file (terraform.tfstate). This file is critical — losing it means the tool doesn't know what it manages. Backends like S3 + DynamoDB provide remote state with locking. <strong>Modules:</strong> Reusable packages of infrastructure config. The Terraform Registry has thousands of community modules for common patterns (VPC, EKS cluster, RDS instance). Modules accept input variables and produce outputs, making them composable building blocks.</p>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<p><strong>Separate config from code:</strong> Infrastructure config lives in its own repository (or at least its own directory) with its own CI pipeline. <strong>Use modules:</strong> Package reusable patterns into modules with clear inputs and outputs. A VPC module, a database module, a compute module — compose them for each environment. <strong>Parameterize environments:</strong> Use variables (not copy-paste) for dev/staging/prod differences. Terraform workspaces or separate tfvars files keep environments distinct. <strong>Store state remotely:</strong> S3 + DynamoDB locking prevents state corruption when multiple team members apply simultaneously. <strong>Avoid manual changes:</strong> Every infrastructure change goes through IaC. Use drift detection tools (Terraform plan, CloudFormation drift detection) to catch violations. <strong>Validate in CI:</strong> Run terraform plan or cfn-lint in CI/CD pipelines to catch errors before apply. Use terraform validate and checkov for security scanning.</p>
+</div>
+
+<div class="section">
+<h2>Terraform Example: S3 Bucket + DynamoDB</h2>
+<pre><code># Configure the AWS provider
+provider "aws" {
+  region = "us-east-1"
+}
+
+# Create an S3 bucket for the application
+resource "aws_s3_bucket" "app_data" {
+  bucket = "my-app-data-${var.environment}"
+  tags = {
+    Environment = var.environment
+    ManagedBy   = "Terraform"
+  }
+}
+
+# Enable versioning for the S3 bucket
+resource "aws_s3_bucket_versioning" "app_data" {
+  bucket = aws_s3_bucket.app_data.id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+# DynamoDB table for application state
+resource "aws_dynamodb_table" "app_state" {
+  name         = "app-state-${var.environment}"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "id"
+
+  attribute {
+    name = "id"
+    type = "S"
+  }
+
+  tags = {
+    Environment = var.environment
+  }
+}
+
+variable "environment" {
+  description = "Deployment environment"
+  type        = string
+  default     = "dev"
+}
+</code></pre>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="terraform.html">Terraform</a></li>
+<li><a href="cold-starts.html">Serverless Cold Starts</a></li>
+<li><a href="../../containers/docker.html">Docker</a></li>
+<li><a href="../../containers/kubernetes.html">Kubernetes</a></li>
+</ul>
+</div>
+</body>
+</html>

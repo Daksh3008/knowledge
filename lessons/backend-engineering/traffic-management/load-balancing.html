@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Load Balancing</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Load Balancing</h1>
+<p>Load balancing distributes incoming network traffic across multiple backend servers to ensure no single server is overwhelmed, improving application availability, fault tolerance, and responsiveness.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>A load balancer sits between clients and servers, acting as a traffic cop. It receives requests and forwards them to a selected backend server based on a scheduling algorithm. Load balancers operate at different layers of the OSI model — most commonly Layer 4 (transport) and Layer 7 (application). Because any load balancer is itself a potential single point of failure, production deployments typically run them in active-passive or active-active pairs.</p>
+</div>
+
+<div class="section">
+<h2>Load Balancing Algorithms</h2>
+
+<h3>Round Robin</h3>
+<p>Requests are distributed sequentially across the server pool: server A, then B, then C, then back to A. Simple and predictable. Works well when servers have identical capacity and request load is uniform. Fails if servers have different specs or sessions vary in cost.</p>
+<pre><code># pseudo: round robin
+servers = [server1, server2, server3]
+index = (index + 1) % len(servers)  # cycles through 0,1,2,0,1,2...
+forward(request, servers[index])
+</code></pre>
+
+<h3>Least Connections</h3>
+<p>Directs traffic to the server with the fewest active connections at the time of the request. More intelligent than round robin — naturally adapts to varying request durations. A server processing a slow, long-lived WebSocket connection won't be flooded with new requests.</p>
+<pre><code># pseudo: least connections
+best = min(servers, key=lambda s: s.active_connections)
+forward(request, best)
+</code></pre>
+
+<h3>IP Hash (Sticky Sessions)</h3>
+<p>Hashes the client's IP address to deterministically map it to a server. Ensures the same client always reaches the same backend — useful when session state is stored locally on the server (though this is an anti-pattern; prefer external session stores).</p>
+<pre><code># pseudo: IP hash
+server_index = hash(client_ip) % len(servers)
+forward(request, servers[server_index])
+</code></pre>
+
+<h3>Weighted Distribution</h3>
+<p>Assigns weights to servers reflecting their capacity — a server with weight 50 handles twice as many requests as one with weight 25. Useful in heterogeneous environments (e.g., during a migration where old and new instances coexist).</p>
+<pre><code># NGINX config: weighted round robin
+upstream backend {
+    server server1 weight=5;  # handles 50% of traffic
+    server server2 weight=3;  # handles 30%
+    server server3 weight=2;  # handles 20%
+}
+</code></pre>
+</div>
+
+<div class="section">
+<h2>Layer 4 vs. Layer 7</h2>
+<table>
+<tr><th></th><th>Layer 4 (Transport)</th><th>Layer 7 (Application)</th></tr>
+<tr><td><strong>Operates at</strong></td><td>TCP/UDP</td><td>HTTP/HTTPS/gRPC</td></tr>
+<tr><td><strong>Routing basis</strong></td><td>IP + port</td><td>URL path, headers, cookies, body</td></tr>
+<tr><td><strong>Content inspection</strong></td><td>No</td><td>Yes (reads HTTP headers and bodies)</td></tr>
+<tr><td><strong>Performance</strong></td><td>Faster, less CPU overhead</td><td>Slower, more resource intensive</td></tr>
+<tr><td><strong>Tools</strong></td><td>HAProxy (TCP mode), AWS NLB</td><td>NGINX, HAProxy (HTTP mode), AWS ALB</td></tr>
+</table>
+<p>Layer 7 load balancers can route requests based on URL path (<code>/api/v1/*</code> → service A, <code>/api/v2/*</code> → service B), Host header (<code>api.example.com</code> vs <code>web.example.com</code>), or cookie values. This enables sophisticated traffic splitting for canary deployments and A/B tests.</p>
+</div>
+
+<div class="section">
+<h2>Health Checks</h2>
+<p>Load balancers must detect and route away from unhealthy servers. Two types:</p>
+<ul>
+<li><strong>Passive health checks:</strong> Monitor actual request success rates. If a server returns 5xx errors for N consecutive requests, it's marked as unhealthy. No extra traffic needed. Less proactive.</li>
+<li><strong>Active health checks:</strong> Periodically send synthetic requests (e.g., GET /health) to each server at a fixed interval (e.g., every 5 seconds). A server failing to respond or returning non-2xx is removed from rotation. More reliable but adds load.</li>
+</ul>
+<pre><code># HAProxy active health check config
+backend servers
+    option httpchk GET /health
+    server app1 10.0.0.1:3000 check inter 5000 fall 3 rise 2
+    server app2 10.0.0.2:3000 check inter 5000 fall 3 rise 2
+</code></pre>
+</div>
+
+<div class="section">
+<h2>Tools</h2>
+<table>
+<tr><th>Tool</th><th>Type</th><th>Key Strength</th></tr>
+<tr><td><strong>NGINX</strong></td><td>L7 reverse proxy / LB</td><td>Event-driven, high concurrency, also serves static files</td></tr>
+<tr><td><strong>HAProxy</strong></td><td>L4 + L7 LB</td><td>Extremely high performance, TCP expertise, detailed metrics</td></tr>
+<tr><td><strong>AWS ALB</strong></td><td>Managed L7 LB</td><td>Tight AWS integration, WebSocket support, native SSL</td></tr>
+<tr><td><strong>AWS NLB</strong></td><td>Managed L4 LB</td><td>Ultra-low latency, handles millions of requests/sec, static IPs</td></tr>
+<tr><td><strong>Envoy</strong></td><td>L7 proxy / LB</td><td>Service mesh native, rich observability, dynamic config via xDS</td></tr>
+<tr><td><strong>Traefik</strong></td><td>L7 reverse proxy</td><td>Auto-service discovery (Docker, K8s), automatic TLS, cloud-native</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Common Patterns</h2>
+<ul>
+<li><strong>Round-robin DNS:</strong> A simple form of load balancing where a DNS name resolves to multiple IP addresses in a rotating order. No health checking — if one IP goes down, clients still try it. Not recommended for production.</li>
+<li><strong>Anycast routing:</strong> Multiple servers announce the same IP address via BGP. Routers send traffic to the nearest (topologically) server. Used by DNS root servers, Cloudflare, and Google Public DNS.</li>
+<li><strong>Global Server Load Balancing (GSLB):</strong> Distributes traffic across multiple geographic regions or data centers. DNS-based (route to nearest datacenter) or anycast-based. Essential for multi-region active-active deployments.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+<li><strong>Always run load balancers in HA pairs</strong> (active-passive or active-active) with a floating VIP or DNS failover.</li>
+<li><strong>Set appropriate timeouts</strong> for client-side and server-side connections. Too short kills long-running requests. Too long leaves zombie connections.</li>
+<li><strong>Use connection draining</strong> (also called "graceful shutdown") so servers can finish in-flight requests before being taken offline for deployment.</li>
+<li><strong>Monitor at the load balancer level.</strong> It sees all traffic — it's the ideal observability vantage point for request rates, error rates, and latency distributions.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<ul>
+<li><strong>Adds complexity and a potential SPOF</strong> if not deployed as an HA pair.</li>
+<li><strong>Introduces a small latency overhead</strong> (typically sub-millisecond for L4, a few milliseconds for L7 with content inspection).</li>
+<li><strong>Layer 7 load balancers</strong> are CPU-intensive under high traffic — make sure they are scaled appropriately.</li>
+<li><strong>Sticky sessions</strong> impede even distribution and hinder failover. Prefer stateless designs.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="reverse-proxies.html">Reverse Proxies</a></li>
+<li><a href="api-gateways.html">API Gateways</a></li>
+<li><a href="rate-limiting.html">Rate Limiting</a></li>
+</ul>
+</div>
+
+</body>
+</html>

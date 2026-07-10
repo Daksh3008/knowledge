@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Read Replicas</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Read Replicas</h1>
+<p>A read replica is a read-only copy of the primary database. The primary handles all writes; replicas handle read traffic. This pattern offloads read-heavy workloads and improves overall system throughput.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Most applications have a read-to-write ratio of 10:1 or higher. Offloading reads to replicas frees the primary's CPU, memory, and I/O for write operations. Replicas also provide:</p>
+<ul>
+  <li><strong>Read scalability</strong> — add replicas to handle more read traffic.</li>
+  <li><strong>Geographic distribution</strong> — place replicas closer to users in different regions.</li>
+  <li><strong>High availability</strong> — promote a replica to primary if the primary fails.</li>
+  <li><strong>Isolation for heavy workloads</strong> — run reports, analytics, and ETL on replicas without impacting production.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Replication Modes</h2>
+
+<h3>Synchronous Replication</h3>
+<p>The primary waits for at least one replica to confirm a write before acknowledging the client. This guarantees zero data loss (in the event of a primary crash, all committed data is on the replica). The trade-off is higher write latency — the client must wait for the network round-trip to the replica.</p>
+
+<h3>Asynchronous Replication</h3>
+<p>The primary sends changes to replicas without waiting for confirmation. Writes to the primary are fast, but replicas may lag behind. If the primary crashes before a replica receives the latest writes, those writes are lost. This is the default for most replication setups.</p>
+
+<table>
+  <tr><th>Mode</th><th>Write Latency</th><th>Data Loss Risk</th><th>Use Case</th></tr>
+  <tr><td>Synchronous</td><td>Higher (wait for replica ack)</td><td>None</td><td>Financial data, critical systems</td></tr>
+  <tr><td>Asynchronous</td><td>Lower (primary-only ack)</td><td>Small window</td><td>Most web applications</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Setting Up Replication</h2>
+
+<h3>PostgreSQL Streaming Replication</h3>
+<pre>
+-- On primary (postgresql.conf):
+wal_level = replica
+max_wal_senders = 5
+wal_keep_size = 1024   # MB
+
+-- On primary (pg_hba.conf): allow replica to connect
+host replication replicator 192.168.1.10/32 md5
+
+-- Create replication slot on primary:
+SELECT * FROM pg_create_physical_replication_slot('replica_1_slot');
+
+-- On replica (standby):
+pg_basebackup -h primary_ip -D /var/lib/postgresql/data -U replicator -P -v --slot=replica_1_slot
+
+-- On replica (postgresql.conf):
+primary_conninfo = 'host=primary_ip port=5432 user=replicator password=xxx'
+primary_slot_name = 'replica_1_slot'
+hot_standby = on
+</pre>
+
+<h3>MySQL Replication</h3>
+<pre>
+-- On primary (my.cnf):
+server-id = 1
+log_bin = /var/log/mysql/mysql-bin.log
+binlog_do_db = myapp
+
+-- Create replication user on primary:
+CREATE USER 'replicator'@'%' IDENTIFIED BY 'password';
+GRANT REPLICATION SLAVE ON *.* TO 'replicator'@'%';
+FLUSH PRIVILEGES;
+
+-- On replica (my.cnf):
+server-id = 2
+relay-log = /var/log/mysql/mysql-relay-bin.log
+log_bin = /var/log/mysql/mysql-bin.log
+binlog_do_db = myapp
+
+-- On replica: start replication
+CHANGE MASTER TO
+  MASTER_HOST='primary_ip',
+  MASTER_USER='replicator',
+  MASTER_PASSWORD='password',
+  MASTER_LOG_FILE='mysql-bin.000001',
+  MASTER_LOG_POS=0;
+START SLAVE;
+
+-- Check replica status:
+SHOW SLAVE STATUS\G
+</pre>
+</div>
+
+<div class="section">
+<h2>Connection Routing</h2>
+<p>The application must send writes to the primary and reads to replicas. This routing can happen at several levels:</p>
+
+<h3>Application-level routing</h3>
+<pre>
+# Python example: separate read/write connections
+import psycopg2
+
+class DatabaseRouter:
+    def __init__(self):
+        self.primary = psycopg2.connect("host=primary.db.example.com dbname=app")
+        self.replicas = [
+            psycopg2.connect("host=replica-1.db.example.com dbname=app"),
+            psycopg2.connect("host=replica-2.db.example.com dbname=app"),
+        ]
+        self._rr_index = 0
+
+    def write(self, query, params=None):
+        with self.primary.cursor() as cur:
+            cur.execute(query, params)
+            self.primary.commit()
+
+    def read(self, query, params=None):
+        conn = self.replicas[self._rr_index % len(self.replicas)]
+        self._rr_index += 1
+        with conn.cursor() as cur:
+            cur.execute(query, params)
+            return cur.fetchall()
+</pre>
+
+<h3>Middleware routing (PgBouncer, ProxySQL)</h3>
+<p>Dedicated proxy tools can route queries based on statement type (SELECT vs INSERT/UPDATE/DELETE). ProxySQL also supports query rewriting and caching.</p>
+
+<h3>Read-your-writes consistency</h3>
+<p>After a write (e.g., creating a post), the user's next read must see that write. With async replication, the replica may lag. Solutions:</p>
+<ul>
+  <li><strong>Read-after-write:</strong> read from the primary for the same user for a few seconds after a write.</li>
+  <li><strong>Session stickiness:</strong> pin a session to the primary if it performed a write.</li>
+  <li><strong>Version numbers:</strong> include a monotonic version in responses; replicas must catch up before serving stale data.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Considerations and Caveats</h2>
+<ul>
+  <li><strong>Replication lag</strong> — monitor <code>pg_stat_replication</code> (PostgreSQL) or <code>SHOW SLAVE STATUS</code> (MySQL) for lag in bytes or seconds. Lag spikes can serve stale data to users.</li>
+  <li><strong>Failover</strong> — if the primary fails, promote a replica. Tools: Patroni (PostgreSQL), Orchestrator (MySQL), AWS RDS Multi-AZ (automatic).</li>
+  <li><strong>DDL on primary replicates</strong> — schema changes on the primary affect all replicas. Large DDL (e.g., adding a column with DEFAULT) can cause replica lag.</li>
+  <li><strong>Cost</strong> — replicas are full database instances. Each adds compute and storage cost.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+  <li><strong>Monitor replication lag</strong> — set alerts for lag exceeding your tolerance (e.g., 5 seconds for async).</li>
+  <li><strong>Test failover</strong> — regularly promote a replica to verify the process works.</li>
+  <li><strong>Use connection pooling</strong> — PgBouncer or ProxySQL in front of primary + replicas simplifies routing.</li>
+  <li><strong>Offload non-critical reads</strong> — analytics, reporting, and batch jobs should target replicas.</li>
+  <li><strong>Handle replica failure gracefully</strong> — if all replicas are down, route reads to the primary as a fallback.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+  <li><a href="replication.html">Database Replication</a></li>
+  <li><a href="connection-pooling.html">Connection Pooling</a></li>
+  <li><a href="leader-election.html">Leader Election</a></li>
+</ul>
+</div>
+</body>
+</html>

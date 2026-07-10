@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Circuit Breaker</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+</style>
+</head>
+<body class="content">
+<h1>Circuit Breaker</h1>
+<p>Stops calling a failing service to prevent cascading failure. Inspired by electrical circuit breakers, this pattern detects failures and short-circuits calls until recovery is likely.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>A circuit breaker wraps calls to an external service and monitors for failures. When failures exceed a threshold, the circuit "opens" and subsequent calls fail immediately without reaching the service. After a timeout, it transitions to "half-open" to probe for recovery. This prevents wasted resources on doomed calls and gives downstream services time to recover.</p>
+</div>
+
+<div class="section">
+<h2>Three States</h2>
+<p><strong>Closed (normal):</strong> Requests pass through to the service. A failure counter tracks recent failures (often within a sliding time window, e.g., 10 seconds). If the failure threshold is exceeded, the breaker trips to Open.</p>
+<p><strong>Open (fail fast):</strong> Requests are rejected immediately without calling the service. A timer starts counting down the cooldown period (e.g., 30 seconds). This gives the downstream service time to recover.</p>
+<p><strong>Half-Open (test recovery):</strong> After the cooldown expires, a limited number of probe requests are allowed through. If they succeed, the breaker resets to Closed. If they fail, it goes back to Open and the cooldown restarts.</p>
+</div>
+
+<div class="section">
+<h2>Key Concepts</h2>
+<p><strong>Failure threshold:</strong> How many failures trigger the open state (e.g., 5 failures in a 10-second window). <strong>Success threshold:</strong> How many consecutive successes in half-open state before closing (e.g., 3). <strong>Timeout:</strong> How long to wait before transitioning from open to half-open (e.g., 30s).</p>
+</div>
+
+<div class="section">
+<h2>Libraries</h2>
+<p><strong>Resilience4j (Java):</strong> Lightweight, modular fault-tolerance library with circuit breaker, rate limiter, retry, bulkhead, and time limiter. Uses functional composition and decorators. <strong>Hystrix (Java):</strong> Netflix's pioneering library (now in maintenance mode). Influenced most modern implementations. <strong>Circuitbreaker (Python):</strong> Simple decorator-based library for Python. <strong>Opossum (Node.js):</strong> Promise-based circuit breaker for Node applications, inspired by Hystrix.</p>
+</div>
+
+<div class="section">
+<h2>Code Example</h2>
+<pre><code>from circuitbreaker import circuitbreaker
+import requests
+
+@circuitbreaker(failure_threshold=3, recovery_timeout=30)
+def fetch_user(user_id: str) -> dict:
+    resp = requests.get(f"http://users-service/users/{user_id}", timeout=5)
+    resp.raise_for_status()
+    return resp.json()
+
+# If fetch_user fails 3 times in a row,
+# subsequent calls raise CircuitBreakerError immediately
+# without sending an HTTP request.
+# After 30 seconds, one probe request is allowed through.
+</code></pre>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<p>Set the failure threshold based on typical error rates — too low causes false positives, too high defeats the purpose. Configure the timeout based on estimated recovery time (database restarts, connection pool refills). Use separate circuit breakers per downstream service, not one global breaker. Always log circuit state transitions for debugging. Monitor open-circuit duration to detect chronic downstream issues.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="retries.html">Retries</a></li>
+<li><a href="timeouts.html">Timeouts</a></li>
+<li><a href="exponential-backoff.html">Exponential Backoff</a></li>
+<li><a href="back-pressure.html">Back Pressure</a></li>
+</ul>
+</div>
+</body>
+</html>

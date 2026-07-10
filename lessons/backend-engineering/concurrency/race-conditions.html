@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Race Conditions</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Race Conditions</h1>
+<p>A race condition occurs when the behavior of a system depends on the relative timing of uncontrolled events, such as thread scheduling order.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>A race condition is a flaw where the output or result of a process depends on the sequence or timing of uncontrollable events. In concurrent programming, this typically happens when multiple threads access shared mutable state without proper synchronization, and the thread scheduling order affects the outcome.</p>
+<p>The window between checking a condition and acting on it — when another thread can change the shared state — is called a <em>critical race window</em>.</p>
+</div>
+
+<div class="section">
+<h2>Classic Example: Check-Then-Act</h2>
+<pre>
+import threading
+
+balance = 100
+
+def withdraw(amount):
+    global balance
+    # Race window starts here
+    if balance >= amount:           # CHECK
+        # Thread switch can happen HERE
+        balance -= amount           # ACT
+    # Race window ends here
+
+# Two threads execute simultaneously:
+t1 = threading.Thread(target=withdraw, args=(50,))
+t2 = threading.Thread(target=withdraw, args=(50,))
+t1.start(); t2.start()
+
+# Expected: balance = 0
+# Possible result: balance = 50 (both passed the check)
+</pre>
+<p>Execution interleaving that causes the bug:</p>
+<pre>
+Thread A: reads balance → 100
+Thread B: reads balance → 100
+Thread A: 100 &gt;= 50 → true, balance = 100 - 50 = 50
+Thread B: 100 &gt;= 50 → true, balance = 100 - 50 = 50
+</pre>
+<p>Both threads saw the initial balance of 100. Both passed the check. Balance ends at 50 instead of 0.</p>
+</div>
+
+<div class="section">
+<h2>Types of Race Conditions</h2>
+<table>
+<thead><tr><th>Type</th><th>Pattern</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><strong>Read-Modify-Write</strong></td><td>Read value → modify in memory → write back (non-atomic)</td><td><code>x += 1</code> without synchronization</td></tr>
+<tr><td><strong>Check-Then-Act</strong></td><td>Check condition → perform action based on result</td><td>Balance check before withdrawal</td></tr>
+<tr><td><strong>TOCTOU</strong> (Time of Check to Time of Use)</td><td>Check permission → use resource</td><td>File access check before opening a file</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>Database Race Conditions</h2>
+<pre>
+-- Race: two concurrent requests decrement inventory
+-- Transaction 1:
+SELECT quantity FROM inventory WHERE product_id = 1;  -- 5
+-- Transaction 2:
+SELECT quantity FROM inventory WHERE product_id = 1;  -- 5
+-- Transaction 1:
+UPDATE inventory SET quantity = 4 WHERE product_id = 1;
+-- Transaction 2:
+UPDATE inventory SET quantity = 4 WHERE product_id = 1;
+-- Both set to 4 instead of 3!
+</pre>
+</div>
+
+<div class="section">
+<h2>Fixes</h2>
+<h3>Atomic Operations</h3>
+<pre>
+import threading
+
+counter = threading.AtomicInteger(0)
+counter.increment()  # No race — hardware-level CAS
+</pre>
+
+<h3>Locks (Mutex)</h3>
+<pre>
+lock = threading.Lock()
+balance = 100
+
+def withdraw(amount):
+    global balance
+    with lock:  # Only one thread at a time
+        if balance >= amount:
+            balance -= amount
+</pre>
+
+<h3>Database: Atomic Update</h3>
+<pre>
+UPDATE inventory
+SET quantity = quantity - 1
+WHERE product_id = 1 AND quantity &gt; 0;
+-- Atomic: no check-then-act window
+</pre>
+
+<h3>Optimistic Locking</h3>
+<pre>
+UPDATE inventory
+SET quantity = quantity - 1, version = version + 1
+WHERE product_id = 1 AND version = 5;
+-- If version doesn't match, retry
+</pre>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<ul>
+<li><strong>Locks:</strong> Simple to understand, but reduce concurrency and risk deadlocks.</li>
+<li><strong>Atomic operations:</strong> Fast, no deadlocks, but limited to simple operations.</li>
+<li><strong>Database transactions:</strong> Strong guarantees, but slower; require SERIALIZABLE isolation for race-free behavior.</li>
+<li><strong>Optimistic locking:</strong> Good for low contention, retries waste work under high contention.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="deadlocks.html">Deadlocks</a></li>
+<li><a href="optimistic-locking.html">Optimistic Locking</a></li>
+<li><a href="pessimistic-locking.html">Pessimistic Locking</a></li>
+<li><a href="thread-safety.html">Thread Safety</a></li>
+</ul>
+</div>
+</body>
+</html>

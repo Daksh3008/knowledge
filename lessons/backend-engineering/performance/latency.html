@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Latency</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Latency</h1>
+<p>The time taken for a single operation or request to complete from start to finish. Latency directly impacts user experience and is a critical performance metric for any service.</p>
+
+<div class="section">
+<h2>Key Metrics: Percentiles</h2>
+<p>Average latency is misleading — request distributions are typically multimodal (different request types or subgraphs have different latencies). Always use percentiles:</p>
+<table>
+<tr><th>Metric</th><th>Meaning</th><th>User Impact</th></tr>
+<tr><td>p50 (median)</td><td>Half of requests are faster than this</td><td>Typical user experience</td></tr>
+<tr><td>p95</td><td>95% of requests are faster than this</td><td>Slow, but most users experience this or better</td></tr>
+<tr><td>p99</td><td>99% of requests are faster than this</td><td>Very slow — worst 1%, hardest to optimize</td></tr>
+<tr><td>p999</td><td>99.9% of requests are faster</td><td>Extreme outliers — one in a thousand</td></tr>
+</table>
+
+<pre><code>// Computing percentiles from histogram data
+function percentile(buckets, p) {
+  const total = buckets.reduce((s, b) =&gt; s + b.count, 0);
+  const target = total * (p / 100);
+  let cumulative = 0;
+
+  for (const bucket of buckets) {
+    cumulative += bucket.count;
+    if (cumulative &gt;= target) {
+      return bucket.le;  // Upper bound of this bucket
+    }
+  }
+  return buckets[buckets.length - 1].le;
+}</code></pre>
+</div>
+
+<div class="section">
+<h2>Common Causes of High Latency</h2>
+<ul>
+<li><strong>Network round trips:</strong> Each network hop adds RTT. N+1 request patterns multiply this.</li>
+<li><strong>Disk I/O:</strong> Random disk seeks (~10ms HDD, ~0.1ms SSD) vs in-memory operations (~100ns).</li>
+<li><strong>Database queries without indexes:</strong> Full table scans grow linearly with data size.</li>
+<li><strong>Serialization/deserialization:</strong> JSON parsing, object mapping for large payloads.</li>
+<li><strong>GC pauses:</strong> Stop-the-world garbage collection freezes application threads.</li>
+<li><strong>Lock contention:</strong> Threads waiting for shared resources block progress.</li>
+<li><strong>Queue buildup:</strong> When arrival rate exceeds processing rate, queues grow and wait time increases.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Optimization Approaches</h2>
+<p><strong>Profile first, don't guess.</strong> Use flame graphs, distributed tracing, and CPU profiling to identify the actual bottleneck. Optimizing the wrong thing wastes effort.</p>
+<p><strong>Optimize p99, not p50.</strong> The median is easy to improve but users notice the slow requests most. Optimizations that reduce tail latency have the highest user-perceptible impact.</p>
+<table>
+<tr><th>Technique</th><th>Impact</th><th>Effort</th></tr>
+<tr><td>Caching (in-memory, CDN)</td><td>High — avoids origin processing entirely</td><td>Medium</td></tr>
+<tr><td>Async processing</td><td>Medium — moves slow ops out of request path</td><td>Low</td></tr>
+<tr><td>Connection pooling</td><td>Medium — reduces connection setup overhead</td><td>Low</td></tr>
+<tr><td>Parallel fan-out</td><td>High — concurrent requests reduce sequential wait</td><td>Medium</td></tr>
+<tr><td>Precomputation</td><td>High — compute at write time, read at read time</td><td>High</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="throughput.html">Throughput</a></li>
+<li><a href="p99-latency.html">P99 Latency</a></li>
+<li><a href="tail-latency.html">Tail Latency</a></li>
+<li><a href="../caching/caching-strategies.html">Caching Strategies</a></li>
+<li><a href="../resilience/timeouts.html">Timeouts</a></li>
+</ul>
+</div>
+</body>
+</html>

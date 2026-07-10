@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>API Versioning</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>API Versioning</h1>
+<p>Strategies for evolving an API without breaking existing clients. Once an API is in production with real consumers, every change risks breaking someone's integration.</p>
+
+<div class="section">
+<h2>Versioning Strategies</h2>
+<table>
+<tr><th>Strategy</th><th>Example</th><th>Pros</th><th>Cons</th></tr>
+<tr><td>URL path</td><td><code>/v1/users</code>, <code>/v2/users</code></td><td>Simple, visible in logs, easy to route</td><td>Clutters URLs, violates REST principle (stable resource URIs)</td></tr>
+<tr><td>Header</td><td><code>Accept: application/vnd.myapp.v2+json</code></td><td>Clean URLs, proper content negotiation</td><td>Hard to test in browser, less discoverable</td></tr>
+<tr><td>Query param</td><td><code>/users?version=2</code></td><td>Easy to cache by URL, simple</td><td>Mixes version into business logic, pollutes query space</td></tr>
+</table>
+<p>URL versioning is the most common because it's the simplest and most visible. Header versioning is technically cleaner (the resource URI stays stable), but it's harder to debug and test. Query parameter versioning is easy to implement but least recommended — it encourages ad-hoc version handling in business logic.</p>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<p><strong>Version from day one:</strong> Even if you only have v1, prefix URLs with <code>/v1/</code>. Adding a version later is a breaking change. <strong>Support old versions for a defined period:</strong> Give clients time to migrate — 6 months is common. Announce the deprecation and the sunset date in the response headers. <strong>Use deprecation headers:</strong> <code>Sunset: Sat, 31 Dec 2025 23:59:59 GMT</code> and <code>Deprecation: true</code> signal to clients that the version is going away. Tools like the Deprecation header specification (IETF draft) make this standardized. <strong>Maintain old versions alongside new:</strong> The backend can share code between versions (same database, same business logic), but the version-specific handler translates between the old schema and the new. This prevents duplicating business logic. <strong>Version your schema:</strong> Internal events and messages should also be versioned (<code>UserCreatedV2</code> schema). When you change the database schema or event format, old API versions can still produce the expected response by transforming the data.</p>
+</div>
+
+<div class="section">
+<h2>Implementation Example (Express.js)</h2>
+<pre><code>// Versioned route handlers
+const express = require('express');
+const app = express();
+
+// v1 endpoint — returns flat user object
+app.get('/v1/users/:id', (req, res) => {
+  const user = db.findUser(req.params.id);
+  res.json({
+    id: user.id,
+    name: user.name,
+    email: user.email,
+  });
+});
+
+// v2 endpoint — returns nested profile
+app.get('/v2/users/:id', (req, res) => {
+  const user = db.findUser(req.params.id);
+  res.json({
+    id: user.id,
+    name: user.name,
+    profile: {
+      email: user.email,
+      avatar: user.avatar_url,
+      joinedAt: user.created_at,
+    },
+  });
+});
+
+// Deprecation middleware for v1
+app.use('/v1', (req, res, next) => {
+  res.set('Deprecation', 'true');
+  res.set('Sunset', 'Sat, 31 Dec 2025 23:59:59 GMT');
+  next();
+});
+
+app.listen(3000);
+</code></pre>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="semantic-versioning.html">Semantic Versioning</a></li>
+<li><a href="idempotency.html">Idempotency</a></li>
+</ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Database Migrations</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Database Migrations</h1>
+<p>Database migrations are version-controlled, ordered scripts that evolve a database schema over time. Instead of manually running ALTER TABLE commands, each schema change is captured in a migration file that can be applied, rolled back, and audited.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>As an application evolves, its database schema must change too — adding columns, creating indexes, introducing new tables, or renaming fields. Migration systems manage this process in a disciplined way. Each migration is a small, reversible change (or a pair of changes: up and down). Migrations are applied in sequence, and the current schema state is the result of applying all migrations up to a given version.</p>
+<p>Without migrations, teams resort to manual SQL scripts, schema drift accumulates, and deployments become risky. With migrations, schema changes are code — reviewed, tested, and deployed alongside application code.</p>
+</div>
+
+<div class="section">
+<h2>Migration Tools</h2>
+
+<h3>Alembic (Python / SQLAlchemy)</h3>
+<pre>
+# migrations/versions/20240601_add_user_status.py
+"""add status column to users
+
+Revision ID: a1b2c3d4e5f6
+Revises: 000000000000
+Create Date: 2024-06-01 10:30:00
+"""
+from alembic import op
+import sqlalchemy as sa
+
+def upgrade():
+    op.add_column('users', sa.Column('status', sa.String(20), nullable=False, server_default='active'))
+
+def downgrade():
+    op.drop_column('users', 'status')
+
+# Run: alembic upgrade head
+# Rollback: alembic downgrade -1
+</pre>
+
+<h3>Flyway (Java / SQL-based)</h3>
+<pre>
+-- V1__create_users.sql
+CREATE TABLE users (
+    id BIGSERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT UNIQUE NOT NULL
+);
+
+-- V2__add_status.sql
+ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active';
+
+-- Run: flyway migrate
+-- Rollback: flyway undo (Flyway Teams/Pro only; community requires manual undo)
+</pre>
+
+<h3>Prisma Migrate (Node / Declarative)</h3>
+<pre>
+// schema.prisma — declarative schema
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  status    String   @default("active")
+  createdAt DateTime @default(now())
+}
+
+// Generate migration: npx prisma migrate dev --name add_status
+// This auto-generates the SQL migration and applies it
+</pre>
+
+<h3>Django Migrations (Python / Auto-detected)</h3>
+<pre>
+# models.py
+class User(models.Model):
+    name = models.CharField(max_length=100)
+    email = models.EmailField(unique=True)
+    status = models.CharField(max_length=20, default='active')
+
+# Detect changes: python manage.py makemigrations
+# Apply: python manage.py migrate
+# Rollback: python manage.py migrate app 0002_previous_migration
+</pre>
+</div>
+
+<div class="section">
+<h2>Migration File Structure</h2>
+<p>A typical migration has:</p>
+<ul>
+  <li><strong>Up function</strong> — the forward change (e.g., ADD COLUMN)</li>
+  <li><strong>Down function</strong> — the reversal (e.g., DROP COLUMN)</li>
+  <li><strong>Revision ID</strong> — unique identifier (often a hash or timestamp)</li>
+  <li><strong>Dependency</strong> — reference to the previous migration (ensures ordering)</li>
+</ul>
+
+<pre>
+-- SQL migration example:
+-- V3__add_orders_table.sql
+
+-- up
+CREATE TABLE orders (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id),
+    total NUMERIC(10, 2) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_orders_user_id ON orders (user_id);
+
+-- down
+DROP TABLE IF EXISTS orders;
+</pre>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+
+<h3>Always Test on Staging First</h3>
+<p>A migration that works on a 100-row local database may lock a 10-million-row production table for hours. Always run migrations against a staging copy of production data before deploying.</p>
+
+<h3>Make Migrations Reversible</h3>
+<p>Always write a down migration. The down migration doesn't need to restore data (though that's ideal), but it must at least reverse the schema change so the system can be rolled back.</p>
+
+<h3>No Destructive Changes Before Verification</h3>
+<p>Never drop a column or table in the same deploy that removes the code referencing it. Old application instances (during a rolling deploy) may still query the column. Use the expand-contract pattern instead (see Schema Versioning).</p>
+
+<pre>
+-- BAD: drop column in migration while old code still runs
+ALTER TABLE users DROP COLUMN old_name;  -- crashes old app instances
+
+-- GOOD: wait until all code references are removed, then drop
+-- migration (in a later deploy)
+ALTER TABLE users DROP COLUMN old_name;
+</pre>
+
+<h3>Use Lock Timeouts</h3>
+<p>Large ALTER TABLE statements acquire ACCESS EXCLUSIVE locks, blocking all other queries. Set a lock timeout to fail the migration instead of blocking production traffic indefinitely.</p>
+
+<pre>
+-- PostgreSQL: set lock timeout before running migration
+SET lock_timeout = '5s';
+ALTER TABLE users ADD COLUMN status TEXT;
+
+-- Or per-session:
+BEGIN;
+SET LOCAL lock_timeout = '5000';
+ALTER TABLE users ADD COLUMN status TEXT;
+COMMIT;
+</pre>
+
+<h3>Batch Large Data Migrations</h3>
+<pre>
+-- Batched backfill: update 1000 rows at a time
+WITH batch AS (
+  SELECT id FROM users
+  WHERE status IS NULL
+  LIMIT 1000
+  FOR UPDATE SKIP LOCKED
+)
+UPDATE users SET status = 'active'
+FROM batch
+WHERE users.id = batch.id;
+</pre>
+</div>
+
+<div class="section">
+<h2>Zero-Downtime Migrations</h2>
+<p>For large tables (millions of rows), standard ALTER TABLE blocks writes for the duration of the operation. Tools like <strong>pt-online-schema-change</strong> (Percona) and <strong>gh-ost</strong> (GitHub) work around this by:</p>
+<ol>
+  <li>Creating a shadow table with the new schema</li>
+  <li>Syncing data incrementally (triggers or binary log replay)</li>
+  <li>Swapping the tables atomically (RENAME TABLE)</li>
+</ol>
+
+<pre>
+# gh-ost: zero-downtime ALTER on MySQL
+gh-ost \
+  --host=127.0.0.1 \
+  --database=myapp \
+  --table=orders \
+  --alter="ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'pending'" \
+  --execute
+
+# pt-online-schema-change (Percona Toolkit):
+pt-online-schema-change \
+  --alter "ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'pending'" \
+  D=myapp,t=orders \
+  --execute
+</pre>
+</div>
+
+<div class="section">
+<h2>Best Practices Summary</h2>
+<ul>
+  <li><strong>Commit migrations with application code</strong> — they are versioned together in source control.</li>
+  <li><strong>One schema change per migration</strong> — makes rollbacks simpler and reduces risk.</li>
+  <li><strong>Use transaction-wrapped migrations</strong> — if possible, wrap in BEGIN/COMMIT so a failed migration rolls back fully.</li>
+  <li><strong>Automate migration execution in CI/CD</strong> — run <code>migrate up</code> as part of the deploy pipeline.</li>
+  <li><strong>Monitor migration duration</strong> — a migration taking longer than expected may be blocking queries. Have a kill switch.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+  <li><a href="schema-versioning.html">Schema Versioning</a></li>
+  <li><a href="query-optimization.html">Query Optimization</a></li>
+</ul>
+</div>
+</body>
+</html>

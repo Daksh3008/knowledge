@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SLOs, SLIs & Error Budgets</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>SLOs, SLIs & Error Budgets</h1>
+<p>SLOs, SLIs, and error budgets form the reliability framework pioneered by Google SRE. They align engineering velocity with reliability — you deploy fast during budget surplus and slow down during deficit.</p>
+
+<div class="section">
+<h2>Definitions</h2>
+<table>
+<tr><th>Term</th><th>Definition</th><th>Example</th></tr>
+<tr><td><strong>SLI</strong> (Service Level Indicator)</td><td>An actual measured metric</td><td>p99 request latency, error rate, uptime percentage</td></tr>
+<tr><td><strong>SLO</strong> (Service Level Objective)</td><td>Target value for an SLI</td><td>"99.9% of requests complete in under 200ms over 30 days"</td></tr>
+<tr><td><strong>SLA</strong> (Service Level Agreement)</td><td>Contractual commitment to customers</td><td>"99.95% uptime guarantee, 10% credit if broken"</td></tr>
+<tr><td><strong>Error Budget</strong></td><td>1 - SLO (acceptable failure window)</td><td>If SLO = 99.9% → 0.1% error budget = ~8.6 hours/month</td></tr>
+</table>
+<p>Important: SLOs should be stricter than SLAs. If your SLA is 99.9%, set your internal SLO to 99.95%. This gives you a buffer before breaching contractual commitments.</p>
+</div>
+
+<div class="section">
+<h2>Setting SLOs</h2>
+<p>SLOs should be based on user expectations, not engineering convenience. A user-facing API might have a tight latency SLO (p99 < 200ms), while a batch job might have none (no user waiting). Common SLO categories:</p>
+<ul>
+<li><strong>Availability:</strong> Fraction of requests that succeed. "99.9% of requests return non-5xx."</li>
+<li><strong>Latency:</strong> Speed of response. "99% of requests complete in under 200ms."</li>
+<li><strong>Durability:</strong> Data persistence. "99.999999999% of stored objects are not lost."</li>
+<li><strong>Freshness:</strong> Data recency. "99% of data reads return data written within 5 seconds."</li>
+</ul>
+<p>Use a <strong>rolling window</strong> (e.g., 30 days) rather than a calendar month — the metric is continuous and avoids end-of-month spikes.</p>
+</div>
+
+<div class="section">
+<h2>Error Budgets</h2>
+<p>Error budget = 1 - SLO target. If your SLO says "99.9% uptime," your error budget is 0.1% — about 8.6 hours of downtime per month. You can spend this budget on releases, experiments, or infrastructure changes.</p>
+<p>Key insight from Google SRE: <strong>error budgets align velocity and reliability.</strong></p>
+<ul>
+<li><strong>Budget surplus:</strong> Error budget remaining → deploy freely. The system is more reliable than needed; use the surplus for velocity.</li>
+<li><strong>Budget deficit:</strong> Error budget exhausted → freeze deploys until reliability improves. User experience is suffering; fixing it takes priority over features.</li>
+</ul>
+<p>This replaces the adversarial dynamic where product teams want to deploy and SREs want stability — both share the same budget and make data-driven trade-offs.</p>
+</div>
+
+<div class="section">
+<h2>Burn Rate Alerts</h2>
+<p>Multi-window, multi-burn-rate alerts catch both fast problems (pager) and slow degradation (ticket):</p>
+<pre><code># Fast burn: error budget consumed in hours
+- alert: ErrorBudgetBurningFast
+  expr: |
+    (1 - rate(sli:success_count[1h]))
+    > 14.4 * 0.001  # 14.4x burn rate consumes budget in ~2 days
+  for: 5m
+  labels: { severity: critical }
+
+# Slow burn: error budget consumed in weeks
+- alert: ErrorBudgetBurningSlow
+  expr: |
+    (1 - rate(sli:success_count[6h]))
+    > 6 * 0.001  # 6x burn rate consumes budget in ~5 days
+  for: 30m
+  labels: { severity: warning }</code></pre>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="alerting.html">Alerting</a></li>
+<li><a href="monitoring.html">Monitoring</a></li>
+<li><a href="observability.html">Observability</a></li>
+</ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Schema Versioning</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Schema Versioning</h1>
+<p>Schema versioning is the practice of evolving a database schema in a way that multiple schema versions can coexist safely during rolling deployments. The core challenge: during a deploy, old and new application code runs simultaneously, and both must work with the same database.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>In a zero-downtime deployment, application instances are replaced gradually. For a few minutes, half the instances run the old code and half run the new code. If the new code expects a new column and the old code doesn't know about it (or worse, the new code drops a column the old code still uses), the system breaks.</p>
+<p>Schema versioning solves this by following the <strong>expand-contract pattern</strong> — a three-phase approach that ensures backward and forward compatibility at every step.</p>
+</div>
+
+<div class="section">
+<h2>The Expand-Contract Pattern</h2>
+
+<h3>Phase 1: Expand (Add New Schema)</h3>
+<p>Add the new column, table, or index without removing the old one. Old code ignores the new column (it's nullable or has a default). New code can start reading/writing it.</p>
+
+<pre>
+-- Migration: add new column (backward compatible)
+ALTER TABLE users ADD COLUMN full_name TEXT;
+
+-- Old code: INSERT INTO users (name, email) VALUES ('Alice', 'alice@example.com');
+--            → full_name gets NULL (old code doesn't set it)
+
+-- New code: INSERT INTO users (name, full_name, email) VALUES ('Alice', 'Alice Smith', 'alice@example.com');
+-- Old code can still SELECT * and get full_name back (it just ignores it)
+</pre>
+
+<h3>Phase 2: Backfill</h3>
+<p>Populate the new column for existing rows. This can be done as a background job or batched migration — not necessarily in the same deploy as Phase 1.</p>
+
+<pre>
+-- Backfill full_name for existing users:
+UPDATE users SET full_name = name WHERE full_name IS NULL;
+</pre>
+
+<h3>Phase 3: Contract (Remove Old Schema)</h3>
+<p>Once all code references the new schema (i.e., no old code running), remove the old column or table.</p>
+
+<pre>
+-- Migration: drop old column (safe only after all code is updated)
+ALTER TABLE users DROP COLUMN name;
+</pre>
+</div>
+
+<div class="section">
+<h2>The "Rename Column" Antipattern</h2>
+<p>Renaming a column is a common request that breaks the expand-contract pattern:</p>
+
+<pre>
+-- BAD: renaming breaks old code
+ALTER TABLE users RENAME COLUMN name TO full_name;
+-- Old code: INSERT INTO users (name, ...) → ERROR: column "name" does not exist
+</pre>
+
+<p><strong>Correct approach:</strong></p>
+<ol>
+  <li><strong>Expand:</strong> add new column <code>full_name</code></li>
+  <li><strong>Dual-write:</strong> update both <code>name</code> and <code>full_name</code> in the application code</li>
+  <li><strong>Backfill:</strong> copy existing <code>name</code> values to <code>full_name</code></li>
+  <li><strong>Migrate reads:</strong> update code to read from <code>full_name</code> instead of <code>name</code></li>
+  <li><strong>Contract:</strong> drop <code>name</code> column (only after deploy cycles with all code updated)</li>
+</ol>
+
+<pre>
+-- Phase 1: add column
+ALTER TABLE users ADD COLUMN full_name TEXT;
+
+-- Application: dual-write
+INSERT INTO users (name, full_name, email) VALUES ('Alice', 'Alice Smith', 'alice@example.com');
+-- Or for updates:
+UPDATE users SET name = 'Alice Smith', full_name = 'Alice Smith' WHERE id = 42;
+
+-- Phase 2: backfill
+UPDATE users SET full_name = name WHERE full_name IS NULL;
+
+-- Phase 3 (after all code reads from full_name): drop old column
+ALTER TABLE users DROP COLUMN name;
+</pre>
+</div>
+
+<div class="section">
+<h2>Versioning Strategies</h2>
+
+<h3>Schema Version Table</h3>
+<p>A special table (e.g., <code>_migrations</code> or <code>schema_version</code>) records which migrations have been applied. Migration tools use this to determine which migrations need to run.</p>
+
+<pre>
+CREATE TABLE _migrations (
+  version VARCHAR(255) PRIMARY KEY,
+  name VARCHAR(255) NOT NULL,
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  checksum TEXT
+);
+
+-- Alembic, Flyway, and others manage this table automatically.
+-- Inspect applied migrations:
+SELECT * FROM _migrations ORDER BY applied_at;
+</pre>
+
+<h3>Migration File Naming Conventions</h3>
+
+<table>
+  <tr><th>Format</th><th>Example</th><th>Tool</th></tr>
+  <tr><td>Timestamp-based</td><td><code>20240601_add_user_status.py</code></td><td>Alembic, Django</td></tr>
+  <tr><td>Sequential numbers</td><td><code>V3__add_orders_table.sql</code></td><td>Flyway</td></tr>
+  <tr><td>Date + description</td><td><code>20240601_add_status</code> (directory)</td><td>Prisma Migrate</td></tr>
+</table>
+
+<h3>Git-Based Versioning</h3>
+<p>Migration files in version control are inherently versioned by Git. A commit hash can serve as the migration identifier. The CI/CD pipeline applies any migration files not yet tracked in the <code>_migrations</code> table. This approach ties schema changes directly to application code changes.</p>
+</div>
+
+<div class="section">
+<h2>Dual-Write Pattern</h2>
+<p>When adding a new column that replaces an old one, the application must write to both for a period. This ensures no data loss during the migration window.</p>
+
+<pre>
+# Python example: dual-write during migration
+class UserService:
+    def create_user(self, name: str, email: str):
+        # During migration: write to both old and new columns
+        db.execute(
+            "INSERT INTO users (name, full_name, email) VALUES (%s, %s, %s)",
+            [name, name, email]  # full_name = name initially, but new code can pass different values
+        )
+
+    def get_user(self, user_id: int):
+        # During migration: read from new column, fall back to old
+        row = db.fetchone("SELECT full_name, name FROM users WHERE id = %s", [user_id])
+        return row['full_name'] or row['name']
+</pre>
+</div>
+
+<div class="section">
+<h2>Handling Column Type Changes</h2>
+<p>Changing a column type (e.g., INT to BIGINT) is not a simple ALTER in PostgreSQL if the table is large (it rewrites the table). The safest approach:</p>
+<ol>
+  <li>Add a new column with the desired type</li>
+  <li>Dual-write to both columns</li>
+  <li>Backfill old data (batched)</li>
+  <li>Migrate reads to the new column</li>
+  <li>Drop the old column</li>
+</ol>
+
+<pre>
+-- Phase 1: add new column
+ALTER TABLE products ADD COLUMN price_cents BIGINT;
+
+-- Phase 2: dual-write (application sets both)
+-- INSERT INTO products (name, price_cents, price) VALUES ('Widget', 1999, 1999);
+
+-- Phase 3: backfill
+UPDATE products SET price_cents = price WHERE price_cents IS NULL;
+
+-- Phase 4: migrate reads (application now reads price_cents)
+
+-- Phase 5 (later deploy): drop old column
+ALTER TABLE products DROP COLUMN price;
+</pre>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+  <li><strong>Always use the expand-contract pattern</strong> — never add, remove, or rename schema elements in a single deploy.</li>
+  <li><strong>Dual-write before dual-read</strong> — ensure both old and new data paths are populated before switching reads.</li>
+  <li><strong>Backfill non-blocking</strong> — use batched updates (LIMIT + OFFSET or cursor-based) to avoid long-running transactions.</li>
+  <li><strong>Automate migration tracking</strong> — every deploy runs <code>migrate up</code> as part of the startup sequence (or CI/CD).</li>
+  <li><strong>Monitor data consistency</strong> — after backfill, run checks to ensure old and new columns are in sync before dropping the old one.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+  <li><a href="database-migrations.html">Database Migrations</a></li>
+  <li><a href="read-replicas.html">Read Replicas</a></li>
+</ul>
+</div>
+</body>
+</html>

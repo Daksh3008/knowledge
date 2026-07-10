@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Metrics</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Metrics</h1>
+<p>Metrics are numeric measurements collected at points in time — the foundation of dashboards, alerts, and trend analysis.</p>
+
+<div class="section">
+<h2>Metric Types</h2>
+<table>
+<tr><th>Type</th><th>Behaviour</th><th>Use case</th><th>Example</th></tr>
+<tr><td><strong>Counter</strong></td><td>Only increases (reset on restart)</td><td>Cumulative counts</td><td><code>http_requests_total</code>, <code>errors_total</code></td></tr>
+<tr><td><strong>Gauge</strong></td><td>Up and down arbitrarily</td><td>Snapshot values</td><td><code>memory_usage_bytes</code>, <code>queue_depth</code></td></tr>
+<tr><td><strong>Histogram</strong></td><td>Samples observations in configurable buckets</td><td>Latency distributions</td><td><code>http_request_duration_seconds</code></td></tr>
+<tr><td><strong>Summary</strong></td><td>Pre-computed quantiles on client side</td><td>Quantile tracking</td><td><code>response_latency_ms{p50=...}</code></td></tr>
+</table>
+<p><strong>Counters</strong> are used for anything that accumulates: total requests, total errors, bytes served. Use <code>rate()</code> or <code>increase()</code> in PromQL to get per-second rate.</p>
+<p><strong>Gauges</strong> are used for values that go both up and down: CPU usage, queue depth, active connections. The value at each scrape is the current reading.</p>
+<p><strong>Histograms</strong> expose three time series per metric: <code>_count</code> (number of observations), <code>_sum</code> (total sum of observed values), <code>_bucket{le="X"}</code> (count of observations in each bucket). Use histograms to calculate p50, p95, p99 latencies. Choose bucket boundaries that match your SLO: if SLO is 200ms, have buckets at 50ms, 100ms, 200ms, 500ms.</p>
+</div>
+
+<div class="section">
+<h2>Instrumentation</h2>
+<p>Prometheus client libraries are the most common way to instrument applications. Example in Go:</p>
+<pre><code>var requestCount = prometheus.NewCounterVec(
+    prometheus.CounterOpts{
+        Name: "http_requests_total",
+        Help: "Total number of HTTP requests.",
+    },
+    []string{"method", "endpoint", "status"},
+)
+
+func handler(w http.ResponseWriter, r *http.Request) {
+    requestCount.WithLabelValues(r.Method, r.URL.Path, "200").Inc()
+}</code></pre>
+<p>Metrics are exposed at a <code>/metrics</code> endpoint that Prometheus scrapes at regular intervals (typically 15s-60s).</p>
+</div>
+
+<div class="section">
+<h2>Naming Conventions</h2>
+<p>Prometheus naming convention (also used broadly):</p>
+<pre><code>namespace_subsystem_unit_suffix
+
+// Examples:
+http_requests_total           // namespace=http, subsystem=http, suffix=total
+db_query_duration_seconds     // namespace=db, query=subsystem, duration=measure, seconds=unit
+go_memstats_alloc_bytes       // namespace=go, memstats=subsystem, alloc=measure, bytes=unit</code></pre>
+</div>
+
+<div class="section">
+<h2>Labels and Cardinality</h2>
+<p>Labels are key-value dimensions that add context: <code>method="GET"</code>, <code>endpoint="/users"</code>, <code>status_code="200"</code>. Each unique combination of labels creates a new time series.</p>
+<p><strong>High cardinality warning:</strong> If a label has many values (e.g., <code>user_id</code> with millions of users), the number of time series explodes and can crash Prometheus. Use labels with bounded cardinality — <code>status_code</code> (a dozen) is fine, <code>request_id</code> (unbounded) is not. For high-cardinality data, use logs or traces instead.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="observability.html">Observability</a></li>
+<li><a href="monitoring.html">Monitoring</a></li>
+<li><a href="logging.html">Logging</a></li>
+<li><a href="alerting.html">Alerting</a></li>
+</ul>
+</div>
+</body>
+</html>

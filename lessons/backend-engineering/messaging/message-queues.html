@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Message Queues</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+</style>
+</head>
+<body class="content">
+<h1>Message Queues</h1>
+<p>Decouple message producers from consumers. A message queue acts as a durable buffer that lets the producer and consumer operate independently — the producer doesn't wait for the consumer to finish processing.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>In a message queue system, producers send messages to a queue (or exchange), and consumers pick up and process them at their own pace. This decoupling provides resilience (producer can keep working even if consumer is down), scalability (multiple consumers can process in parallel), and buffering (handle traffic bursts without losing messages). Messages are typically removed from the queue once consumed and acknowledged.</p>
+</div>
+
+<div class="section">
+<h2>Types</h2>
+<p><strong>Point-to-point (Work queues):</strong> Each message is consumed by exactly one consumer. Used for task distribution, load leveling. Example: a job queue where multiple worker processes pick up tasks — each task runs exactly once. <strong>Pub/Sub:</strong> Each message goes to all subscribers. Used for event broadcasting, notifications. Example: when an order is placed, send a notification to all interested services.</p>
+</div>
+
+<div class="section">
+<h2>Delivery Semantics</h2>
+<p><strong>At-most-once:</strong> Fire and forget. Messages may be lost (e.g., consumer crashes after receiving but before processing). <strong>At-least-once:</strong> Messages are redelivered until acknowledged. May deliver duplicates — consumer must handle idempotency. This is the most common practical guarantee. <strong>Exactly-once:</strong> Each message is delivered and processed exactly once. Requires deduplication + idempotent processing. The hardest to achieve — generally requires transactional message stores or distributed coordination.</p>
+</div>
+
+<div class="section">
+<h2>Tools Comparison</h2>
+<table>
+<thead>
+<tr><th>Tool</th><th>Model</th><th>Strengths</th><th>When to Use</th></tr>
+</thead>
+<tbody>
+<tr><td>RabbitMQ</td><td>AMQP</td><td>Flexible routing via exchanges/bindings, mature</td><td>Complex routing, RPC, traditional enterprise</td></tr>
+<tr><td>Kafka</td><td>Log-based</td><td>Persistent, replayable, high throughput</td><td>Event streaming, data pipelines, audit logs</td></tr>
+<tr><td>Amazon SQS</td><td>Managed</td><td>Auto-scaling, at-least-once, no ops</td><td>Simple task queues, when fully managed needed</td></tr>
+<tr><td>Redis Streams</td><td>In-memory</td><td>Lightweight, fast, low latency</td><td>Simple queuing within a cluster, ephemeral work</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>When to Use</h2>
+<p>Use message queues for: async processing (email sending, image resizing, report generation), decoupling microservices (service A doesn't need to know about service B), buffering bursts (spikes in traffic are queued and processed gradually), task distribution (spread work across workers). Don't use a message queue for synchronous request-response flows (use HTTP/gRPC) or when ordering guarantees are strict but the queue doesn't guarantee order.</p>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<p>Always set message TTL to prevent stale messages from clogging the queue. Configure a dead letter queue for messages that can't be processed. Monitor queue depth and consumer lag as key operational metrics. Design consumers to be idempotent — even at-least-once queues can deliver duplicates. Use structured message formats (JSON, Avro, Protobuf) with schema versioning.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="pub-sub.html">Pub/Sub</a></li>
+<li><a href="dead-letter-queues.html">Dead Letter Queues</a></li>
+<li><a href="event-driven-architecture.html">Event-Driven Architecture</a></li>
+<li><a href="stream-processing.html">Stream Processing</a></li>
+</ul>
+</div>
+</body>
+</html>

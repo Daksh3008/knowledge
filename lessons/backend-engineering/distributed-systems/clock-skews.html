@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clock Skews</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Clock Skews</h1>
+<p>Physical clocks on different machines drift apart at different rates, causing problems for distributed algorithms that rely on time.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>No two physical clocks are perfectly synchronized. Quartz crystals oscillate at slightly different frequencies due to manufacturing tolerances, temperature, and age. Two machines synchronized at noon will show different times by evening. This difference is called <em>clock skew</em> (or drift).</p>
+<p>NTP (Network Time Protocol) periodically synchronizes clocks with authoritative time servers, but it never achieves perfect accuracy — typical synchronization error ranges from 1ms on local networks to 50ms+ over the internet.</p>
+</div>
+
+<div class="section">
+<h2>Problems Caused by Clock Skew</h2>
+<table>
+<thead><tr><th>Problem</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td>Incorrect event ordering</td><td>Log entry from node A shows 10:00:01, node B shows 10:00:00 — which really happened first?</td></tr>
+<tr><td>Premature lease expiry</td><td>A lock lease is set for 30s. Node's clock jumps forward 10s. Lease expires in 20s real time instead of 30s.</td></tr>
+<tr><td>Cache TTL inconsistency</td><td>Object cached with 60s TTL on node A expires before 60s on node B because clocks differ.</td></tr>
+<tr><td>Last-write-wins conflicts</td><td>Two writes to the same key with timestamps — the "later" write wins. If clocks are skewed, the real later write may be discarded.</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>Logical Clocks</h2>
+<p>Since physical clocks can't be perfectly synchronized, logical clocks track causality without relying on wall time:</p>
+
+<h3>Lamport Clocks</h3>
+<pre>
+# Each node maintains a counter
+lamport_clock = 0
+
+# On local event:
+lamport_clock += 1
+
+# On send:
+lamport_clock += 1
+message.clock = lamport_clock
+
+# On receive:
+lamport_clock = max(lamport_clock, message.clock) + 1
+</pre>
+<p>If A's clock &lt; B's clock, event A <em>may</em> have happened before B (or they may be concurrent). Lamport clocks capture the <em>happens-before</em> relationship but not concurrency — you cannot tell if two events are concurrent or causally related.</p>
+
+<h3>Vector Clocks</h3>
+<pre>
+# Each node maintains a vector of counters [node_A, node_B, node_C]
+vector_clock = {A: 0, B: 0, C: 0}
+
+# On local event:
+vector_clock[node_id] += 1
+
+# On send:
+vector_clock[node_id] += 1
+message.clock = vector_clock
+
+# On receive:
+for each node N:
+    vector_clock[N] = max(vector_clock[N], message.clock[N])
+vector_clock[node_id] += 1
+</pre>
+<p>Vector clocks detect <em>causality</em>: if all entries in A's clock &le; B's clock, A causally precedes B. If some entries are greater and some lesser, the events are concurrent (conflict detected). Used in DynamoDB for conflict detection.</p>
+</div>
+
+<div class="section">
+<h2>Hybrid Logical Clocks (HLC)</h2>
+<p>Combine a physical clock with a logical clock component:</p>
+<pre>
+# HLC = (physical_time, logical_counter)
+# physical_time = max(local_wall_clock, last_received_physical_time)
+# logical counter increments when physical time doesn't advance
+
+hlc = (wall_time, 0)
+
+def on_event():
+    now = max(wall_clock(), hlc.physical)
+    if now > hlc.physical:
+        hlc = (now, 0)
+    else:
+        hlc = (hlc.physical, hlc.logical + 1)
+</pre>
+<p>HLCs provide both causality tracking (like logical clocks) and bounds close to real time (like physical clocks). They never exceed the physical clock by more than the max clock skew. Good for systems that need both ordering and time-based leases.</p>
+</div>
+
+<div class="section">
+<h2>Google TrueTime</h2>
+<p>Google's Spanner uses TrueTime, which exposes clock uncertainty explicitly:</p>
+<pre>
+# TrueTime returns an interval [earliest, latest]
+# The true time is guaranteed to be somewhere in that interval
+
+now = TrueTime.now()  # returns [t_earliest, t_latest]
+# Wait until you're sure the time has passed:
+sleep(now.latest - now.earliest + safety_margin)
+</pre>
+<p>Built with GPS receivers and atomic clocks on each datacenter node. The uncertainty is typically 1-7ms. Spanner uses this to implement external consistency (linearizability with real-time ordering).</p>
+</div>
+
+<div class="section">
+<h2>Design Guidance</h2>
+<p>Avoid relying on wall clocks for distributed correctness. Use logical clocks for ordering, leases with generous safety margins, or systems (like Spanner) that expose clock uncertainty. If you must use wall clocks, assume at least 100ms+ of skew and design accordingly.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="distributed-locks.html">Distributed Locks</a></li>
+<li><a href="eventual-consistency.html">Eventual Consistency</a></li>
+<li><a href="cap-theorem.html">CAP Theorem</a></li>
+</ul>
+</div>
+</body>
+</html>

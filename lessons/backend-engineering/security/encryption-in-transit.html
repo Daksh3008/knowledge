@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Encryption in Transit — TLS/mTLS</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Encryption in Transit — TLS/mTLS</h1>
+<p>Protecting data while it moves across the network between clients, servers, and services.</p>
+
+<div class="section">
+<h2>TLS Overview</h2>
+<p>TLS (Transport Layer Security) is the standard protocol for encrypting data in transit. It provides:</p>
+<ul>
+<li><strong>Encryption</strong> — data is unreadable to intermediaries</li>
+<li><strong>Authentication</strong> — verify the server's identity via certificates</li>
+<li><strong>Integrity</strong> — detect tampering via MAC (Message Authentication Code)</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>TLS Versions</h2>
+<table>
+<tr><th>Version</th><th>Status</th><th>Notes</th></tr>
+<tr><td>SSL 2.0/3.0</td><td>Deprecated</td><td>Multiple critical vulnerabilities (POODLE, BEAST)</td></tr>
+<tr><td>TLS 1.0/1.1</td><td>Deprecated</td><td>Vulnerable to BEAST, CRIME attacks. No longer supported by modern browsers.</td></tr>
+<tr><td>TLS 1.2</td><td>Widely used</td><td>Secure with correct configuration. Supports AEAD ciphers (AES-GCM).</td></tr>
+<tr><td>TLS 1.3</td><td>Modern standard</td><td>Faster (1-RTT handshake, 0-RTT for resumed), simpler (removed weak ciphers), more secure (forward secrecy by default).</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Certificate Validation</h2>
+<ol>
+<li>Server presents a certificate signed by a Certificate Authority (CA)</li>
+<li>Client verifies the certificate chain: leaf → intermediate → root CA</li>
+<li>Client checks: not expired, matches hostname, not revoked (CRL/OCSP)</li>
+<li>If valid, encrypted session begins</li>
+</ol>
+<p>Tools like Let's Encrypt automate certificate issuance/renewal for public-facing services.</p>
+</div>
+
+<div class="section">
+<h2>mTLS (Mutual TLS)</h2>
+<p>Both sides present certificates — the client proves its identity to the server, and vice versa. Used for microservice-to-microservice authentication in service meshes (Istio, Linkerd).</p>
+<pre><code># mTLS configuration example (Envoy proxy)
+tls_context:
+  common_tls_context:
+    tls_certificates:
+      - certificate_chain:
+          filename: "/etc/certs/server.crt"
+        private_key:
+          filename: "/etc/certs/server.key"
+    validation_context:
+      trusted_ca:
+        filename: "/etc/certs/ca.crt"</code></pre>
+</div>
+
+<div class="section">
+<h2>HSTS (HTTP Strict-Transport-Security)</h2>
+<p>Tells browsers to always use HTTPS for your domain, preventing downgrade attacks.</p>
+<pre><code>Strict-Transport-Security: max-age=31536000; includeSubDomains; preload</code></pre>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+<li>Disable TLS 1.0/1.1 and SSL 2.0/3.0</li>
+<li>Use TLS 1.3 where possible, fall back to 1.2</li>
+<li>Prefer ECDHE key exchange with 2048+ bit DH parameters</li>
+<li>Use AEAD ciphers (AES-256-GCM, ChaCha20-Poly1305)</li>
+<li>Automate certificate renewal (cert-manager for K8s, Let's Encrypt)</li>
+<li>Use internal PKI for mTLS in private networks</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="encryption-at-rest.html">Encryption at Rest</a> — data on disk</li>
+<li><a href="secrets-management.html">Secrets Management</a> — storing TLS private keys</li>
+</ul>
+</div>
+</body>
+</html>

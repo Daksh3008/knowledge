@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CORS — Cross-Origin Resource Sharing</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>CORS — Cross-Origin Resource Sharing</h1>
+<p>CORS is a browser security mechanism that controls which origins (domain + scheme + port) are allowed to make cross-origin HTTP requests to your server.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Browsers enforce a <strong>Same-Origin Policy</strong>: a webpage at <code>https://app.example.com</code> cannot read responses from <code>https://api.example.org</code> unless the target server explicitly allows it. CORS is the mechanism that selectively relaxes this policy. It is enforced entirely by the browser — tools like <code>curl</code> are never blocked by CORS. Understanding CORS is essential for any backend engineer building APIs that serve browser-based clients.</p>
+</div>
+
+<div class="section">
+<h2>How It Works</h2>
+<p>CORS divides requests into two categories:</p>
+<p><strong>Simple requests</strong> use GET, HEAD, or POST with content types <code>application/x-www-form-urlencoded</code>, <code>multipart/form-data</code>, or <code>text/plain</code>, and no custom headers. The browser sends the request directly with an <code>Origin</code> header. If the server responds with <code>Access-Control-Allow-Origin</code> matching the origin (or <code>*</code>), the browser allows the response.</p>
+<p><strong>Preflight requests</strong> (OPTIONS) are sent for non-simple requests (PUT, DELETE, custom headers, non-standard content types like <code>application/json</code>):</p>
+<pre><code>// Browser preflight (OPTIONS)
+OPTIONS /api/data HTTP/1.1
+Origin: https://app.example.com
+Access-Control-Request-Method: PUT
+Access-Control-Request-Headers: Authorization, X-Custom
+
+// Server response
+HTTP/1.1 204 No Content
+Access-Control-Allow-Origin: https://app.example.com
+Access-Control-Allow-Methods: GET, POST, PUT, DELETE
+Access-Control-Allow-Headers: Authorization, X-Custom
+Access-Control-Max-Age: 86400
+Access-Control-Allow-Credentials: true
+
+// Then browser sends the actual PUT request (only if preflight succeeds)</code></pre>
+<p><strong>Key headers:</strong></p>
+<table>
+<tr><th>Header</th><th>Purpose</th></tr>
+<tr><td><code>Access-Control-Allow-Origin</code></td><td>Permitted origins (<code>*</code> or specific origin)</td></tr>
+<tr><td><code>Access-Control-Allow-Methods</code></td><td>Permitted HTTP methods</td></tr>
+<tr><td><code>Access-Control-Allow-Headers</code></td><td>Permitted request headers</td></tr>
+<tr><td><code>Access-Control-Max-Age</code></td><td>How long to cache preflight result</td></tr>
+<tr><td><code>Access-Control-Allow-Credentials</code></td><td>Allow cookies/auth headers (<code>true</code>)</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Key Concepts</h2>
+<p><strong>Origin</strong> = scheme + host + port. <code>https://app.com</code> and <code>https://api.com</code> are different origins. <code>http://localhost:3000</code> and <code>http://localhost:4000</code> are different origins (different ports). <strong>Wildcard <code>*</code></strong> allows any origin but cannot be used with <code>Access-Control-Allow-Credentials: true</code>. When credentials are needed, you must explicitly list the origin.</p>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<p><strong>Pros:</strong> Essential security mechanism that prevents malicious sites from reading sensitive data, relatively simple to implement on the server side, well-understood by all browsers and frameworks.</p>
+<p><strong>Cons:</strong> Can be confusing during development (especially preflight), misconfiguration leads to security holes or broken frontends, adds an extra HTTP round-trip for preflight requests, not applicable to server-to-server communication (curl, etc.), and debugging CORS failures requires checking browser devtools.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="tls.html">TLS</a></li>
+<li><a href="websockets.html">WebSockets</a></li>
+<li><a href="httpx.html">HTTPX</a></li>
+</ul>
+</div>
+
+</body>
+</html>

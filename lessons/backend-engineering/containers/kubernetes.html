@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kubernetes (K8s) — Container Orchestration</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Kubernetes (K8s) — Container Orchestration</h1>
+<p>Kubernetes automates deployment, scaling, and management of containerized applications across clusters of machines.</p>
+
+<div class="section">
+<h2>Core Objects</h2>
+<table>
+<tr><th>Object</th><th>Purpose</th></tr>
+<tr><td><strong>Pod</strong></td><td>Smallest deployable unit — one or more containers with shared network/storage</td></tr>
+<tr><td><strong>Deployment</strong></td><td>Declarative update for Pods — ReplicaSet management, rolling updates, rollbacks</td></tr>
+<tr><td><strong>Service</strong></td><td>Stable network endpoint — ClusterIP (internal), NodePort (node port), LoadBalancer (cloud LB)</td></tr>
+<tr><td><strong>Ingress</strong></td><td>HTTP/HTTPS routing — paths, hostnames, TLS termination</td></tr>
+<tr><td><strong>ConfigMap / Secret</strong></td><td>Configuration — env vars or mounted files (Secret for sensitive data)</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Control Plane Components</h2>
+<ul>
+<li><strong>API Server</strong> — REST interface for cluster operations (<code>kubectl</code> talks to this)</li>
+<li><strong>Scheduler</strong> — Assigns Pods to Nodes based on resource requirements and constraints</li>
+<li><strong>Controller Manager</strong> — Runs controllers (Deployment, ReplicaSet, Endpoint, etc.)</li>
+<li><strong>etcd</strong> — Distributed key-value store for cluster state</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Data Plane Components</h2>
+<ul>
+<li><strong>kubelet</strong> — Agent on each node, ensures containers are running</li>
+<li><strong>kube-proxy</strong> — Network rules (iptables/IPVS) for Service connectivity</li>
+<li><strong>Container Runtime</strong> — Docker, containerd, CRI-O</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Pod YAML Example</h2>
+<pre><code>apiVersion: v1
+kind: Pod
+metadata:
+  name: web-app
+  labels:
+    app: web
+spec:
+  containers:
+    - name: app
+      image: myapp:1.0
+      ports:
+        - containerPort: 8080</code></pre>
+</div>
+
+<div class="section">
+<h2>Deployment YAML Example</h2>
+<pre><code>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-deployment
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: app
+          image: myapp:1.0
+          ports:
+            - containerPort: 8080</code></pre>
+</div>
+
+<div class="section">
+<h2>Service YAML Example</h2>
+<pre><code>apiVersion: v1
+kind: Service
+metadata:
+  name: web-service
+spec:
+  type: LoadBalancer
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 8080</code></pre>
+</div>
+
+<div class="section">
+<h2>Namespaces</h2>
+<p>Virtual clusters within one physical cluster. Use for isolation (dev/staging/prod within same cluster) and resource quotas per team.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="docker.html">Docker</a> — container runtime</li>
+<li><a href="helm-charts.html">Helm Charts</a> — packaging for K8s</li>
+<li><a href="autoscaling.html">Autoscaling</a> — HPA, VPA, Cluster Autoscaler</li>
+<li><a href="service-discovery.html">Service Discovery</a> — DNS, Consul, etcd</li>
+</ul>
+</div>
+</body>
+</html>

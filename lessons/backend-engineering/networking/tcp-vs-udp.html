@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TCP vs UDP</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>TCP vs UDP</h1>
+<p>TCP (Transmission Control Protocol) and UDP (User Datagram Protocol) are the two primary transport-layer protocols — TCP is reliable and ordered, UDP is fast and lightweight.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Both TCP and UDP operate at Layer 4 of the OSI model, but they make radically different design trade-offs. TCP prioritizes reliable, in-order delivery at the cost of latency and overhead. UDP prioritizes speed and simplicity — it will happily lose packets if it means getting the rest through faster. Choosing between them is one of the most fundamental architectural decisions in networked applications.</p>
+</div>
+
+<div class="section">
+<h2>How TCP Works</h2>
+<p>TCP is connection-oriented. Every connection begins with a <strong>3-way handshake</strong>:</p>
+<pre><code>Client → Server: SYN (synchronize)
+Server → Client: SYN-ACK
+Client → Server: ACK</code></pre>
+<p>Once established, TCP guarantees:</p>
+<ul>
+<li><strong>Reliability:</strong> ACKs confirm receipt; lost packets are retransmitted</li>
+<li><strong>In-order delivery:</strong> Sequence numbers reassemble out-of-order data</li>
+<li><strong>Flow control:</strong> Sliding window prevents sender overwhelming receiver</li>
+<li><strong>Congestion control:</strong> AIMD (Additive Increase Multiplicative Decrease), slow start, congestion avoidance</li>
+</ul>
+<p>TCP header is 20 bytes (minimum) with fields for source/destination ports, sequence/ack numbers, flags (SYN, ACK, FIN, RST), window size, and checksum.</p>
+</div>
+
+<div class="section">
+<h2>How UDP Works</h2>
+<p>UDP is connectionless — fire and forget. There is no handshake, no ACK, no retransmission, no ordering guarantees. The header is only 8 bytes (source port, destination port, length, checksum). UDP sends <em>datagrams</em> — discrete messages that either arrive whole, arrive out of order, or never arrive at all. The application layer must handle any reliability it needs.</p>
+<pre><code>// UDP socket example (pseudo)
+socket = udp_bind("0.0.0.0", 8080)
+data, addr = socket.recvfrom()   // might miss packets
+socket.sendto(data, addr)        // fire and forget</code></pre>
+</div>
+
+<div class="section">
+<h2>Key Comparisons</h2>
+<table>
+<tr><th>Feature</th><th>TCP</th><th>UDP</th></tr>
+<tr><td>Connection</td><td>Connection-oriented (handshake)</td><td>Connectionless</td></tr>
+<tr><td>Reliability</td><td>Guaranteed via ACK/retransmission</td><td>Best-effort (no guarantees)</td></tr>
+<tr><td>Ordering</td><td>In-order (sequence numbers)</td><td>No ordering</td></tr>
+<tr><td>Header size</td><td>20-60 bytes</td><td>8 bytes</td></tr>
+<tr><td>Use cases</td><td>HTTP, SSH, databases, file transfer</td><td>DNS, video streaming, gaming, VoIP</td></tr>
+</table>
+<p><strong>TCP head-of-line blocking:</strong> A lost packet blocks all subsequent packets from being delivered to the application until it's retransmitted and received. This is a major motivation for HTTP/3 moving to QUIC/UDP.</p>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<p>Choose <strong>TCP</strong> when data integrity and ordering matter more than latency — HTTP, databases, email, file transfers. Choose <strong>UDP</strong> when timely delivery matters more than completeness — real-time video, gaming, voice calls, or when you can handle reliability at the application layer (like QUIC does).</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="http3.html">HTTP/3 (QUIC over UDP)</a></li>
+<li><a href="websockets.html">WebSockets</a></li>
+</ul>
+</div>
+
+</body>
+</html>

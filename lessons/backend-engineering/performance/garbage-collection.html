@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Garbage Collection</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Garbage Collection</h1>
+<p>Automatic memory reclamation: the runtime identifies memory that is no longer referenced and frees it. GC frees developers from manual memory management but introduces unpredictability through stop-the-world pauses.</p>
+
+<div class="section">
+<h2>The Generational Hypothesis</h2>
+<p>Most objects die young. Empirical observation: ~90% of objects are garbage-collected shortly after allocation. This insight drives generational GC design:</p>
+<ul>
+<li><strong>Young Generation:</strong> Eden (new allocations) + Survivor spaces. Minor GC is frequent and fast.</li>
+<li><strong>Old Generation:</strong> Objects that survived multiple young GC cycles. Major GC is less frequent but slower.</li>
+</ul>
+<p><strong>Stop-the-World (STW):</strong> During GC, all application threads are paused. STW duration depends on heap size, live object count, and GC algorithm.</p>
+</div>
+
+<div class="section">
+<h2>JVM GC Algorithms</h2>
+<table>
+<tr><th>Algorithm</th><th>Since</th><th>Characteristics</th></tr>
+<tr><td>Serial</td><td>Java 1</td><td>Single-threaded, simple, long pauses — for small heaps &amp; dev</td></tr>
+<tr><td>Parallel (Throughput)</td><td>Java 5</td><td>Multi-threaded, throughput-oriented, default for Java 8</td></tr>
+<tr><td>G1</td><td>Java 9</td><td>Region-based, low-pause, predictable pause targets, default since Java 9</td></tr>
+<tr><td>ZGC</td><td>Java 15</td><td>Sub-millisecond pauses, concurrent, up to 16TB heap, color pointers</td></tr>
+<tr><td>Shenandoah</td><td>Java 15</td><td>Similar to ZGC, concurrent compaction, ~10ms pause target</td></tr>
+</table>
+
+<pre><code># JVM GC flags
+# Use G1 with 200ms pause target
+-XX:+UseG1GC -XX:MaxGCPauseMillis=200
+
+# Enable GC logging
+-Xlog:gc*:gc.log:time,uptime,level,tags
+
+# Example log output
+# [2024-01-01T12:00:00.000+0000] GC pause (G1 Evacuation Pause)
+#   young->8152.759M->0.524M(16384.000M)
+#   0.0253 secs]</code></pre>
+</div>
+
+<div class="section">
+<h2>Garbage Collection in Other Runtimes</h2>
+<p><strong>Python:</strong> Reference counting (immediate reclamation when refcount hits zero) + generational GC for cycle detection. The GC only runs when the number of allocations since last GC exceeds thresholds.</p>
+<p><strong>Go:</strong> Concurrent, tri-color mark-sweep GC with non-generational, non-compacting heap. Typical pauses are ~100µs–1ms. Runtime triggers GC when heap grows by 100% since last GC.</p>
+<p><strong>V8 (JavaScript):</strong> Generational — young gen (semi-space copying), old gen (mark-sweep + mark-compact). Concurrent marking, parallel sweeping. Orinoco project modernized V8's GC.</p>
+</div>
+
+<div class="section">
+<h2>GC Tuning Principles</h2>
+<ul>
+<li><strong>Minimize allocation rate:</strong> Fewer allocations = fewer GC cycles. Reuse objects, use object pools for hot paths.</li>
+<li><strong>Reduce object size:</strong> Smaller objects = faster GC. Use primitives, avoid unnecessary wrapping.</li>
+<li><strong>Right-size the heap:</strong> Too small → frequent GC. Too large → long STW pauses (with non-concurrent collectors).</li>
+<li><strong>Tune for your workload:</strong> Throughput-oriented (Parallel) for batch jobs. Low-pause (G1, ZGC) for latency-sensitive services.</li>
+<li><strong>Profile, don't guess:</strong> Use GC logs, flame graphs, allocation profiling (Async Profiler, JFR) to understand your GC behavior.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="memory-leaks.html">Memory Leaks</a></li>
+<li><a href="latency.html">Latency</a></li>
+<li><a href="p99-latency.html">P99 Latency</a></li>
+<li><a href="../observability/metrics.html">Metrics</a></li>
+<li><a href="../caching/caching-strategies.html">Caching Strategies</a></li>
+</ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Horizontal Scaling</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Horizontal Scaling</h1>
+<p>Adding more machines or instances to handle increased load — the primary scaling strategy for distributed systems.</p>
+
+<div class="section">
+<h2>Horizontal vs Vertical Scaling</h2>
+<table>
+<tr><th>Aspect</th><th>Horizontal (Scale Out)</th><th>Vertical (Scale Up)</th></tr>
+<tr><td>Approach</td><td>Add more instances</td><td>Bigger instance</td></tr>
+<tr><td>Limit</td><td>Theoretically infinite</td><td>Hardware cap</td></tr>
+<tr><td>Downtime</td><td>None (rolling)</td><td>Required (restart)</td></tr>
+<tr><td>Complexity</td><td>High — distributed systems expertise</td><td>Low — just resize</td></tr>
+<tr><td>Failure tolerance</td><td>High — one failing instance doesn't bring down system</td><td>Low — single point of failure</td></tr>
+<tr><td>Cost</td><td>Linear (more commodity machines)</td><td>Super-linear (top-end hardware is expensive)</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Requirements for Horizontal Scaling</h2>
+<ul>
+<li><strong>Stateless application design</strong> — any instance can handle any request. Session state must be externalized (Redis, database) rather than stored in-memory on the instance.</li>
+<li><strong>Load balancing</strong> — distribute traffic evenly across healthy instances</li>
+<li><strong>Shared-nothing architecture</strong> — no direct instance-to-instance dependency. Instances don't know about each other.</li>
+<li><strong>Health checks</strong> — LB must detect and route around failed instances</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Stateful Services</h2>
+<p>Databases are hard to scale horizontally. Options:</p>
+<ul>
+<li><strong>Read replicas</strong> — writes go to primary, reads to replicas (horizontal reads only)</li>
+<li><strong>Sharding</strong> — split data across instances by key (requires careful key selection, rebalancing)</li>
+<li><strong>Consistent hashing</strong> — distribute keys with minimal rearrangement when nodes change</li>
+</ul>
+<p>Stateless services (APIs, workers, web servers) are easy — just add more behind the load balancer.</p>
+</div>
+
+<div class="section">
+<h2>Scaling the Caching Layer</h2>
+<p>Add more caching nodes (Redis, Memcached). Use consistent hashing to distribute keys: when a node is added or removed, only K/N keys need to move (vs. nearly all with naive hashing).</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="autoscaling.html">Autoscaling</a> — automate horizontal scaling</li>
+<li><a href="kubernetes.html">Kubernetes</a> — platform for running horizontally scaled services</li>
+</ul>
+</div>
+</body>
+</html>

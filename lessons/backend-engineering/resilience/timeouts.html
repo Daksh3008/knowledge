@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Timeouts</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+</style>
+</head>
+<body class="content">
+<h1>Timeouts</h1>
+<p>Limit how long an operation waits before giving up. Without timeouts, a single hung service can exhaust all threads or connections, cascading failure through the system.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Timeouts are the first line of defense against slow or unresponsive services. They bound resource usage and ensure that no single call can hold a thread, connection, or memory slot indefinitely. Every external call — HTTP, database query, RPC, file read — needs a timeout.</p>
+</div>
+
+<div class="section">
+<h2>Types of Timeouts</h2>
+<p><strong>Connection timeout:</strong> How long to wait establishing a connection (e.g., TCP handshake). Default often 10s. If the target host is unreachable, this fires quickly. <strong>Read timeout:</strong> How long to wait for data after the connection is established. Default often 30s. A slow response or stalled stream triggers this. <strong>Write timeout:</strong> How long to send request data. Rarely the bottleneck but prevents hangs when sending large payloads.</p>
+</div>
+
+<div class="section">
+<h2>Key Concepts</h2>
+<p><strong>Set per-service, not globally:</strong> A caching layer should have much tighter timeouts (e.g., 100ms) than an analytics pipeline (e.g., 30s). <strong>No timeout = resource leak:</strong> A thread blocked on a response that never comes is held forever. In high-concurrency systems, this quickly exhausts thread pools. <strong>Chain timeout rule:</strong> Outer timeout must be less than the sum of inner timeouts. Otherwise a cascade of retries inside inner calls can hold the outer request far beyond its own timeout. <strong>Backend timeout &lt; frontend timeout:</strong> The user-facing request timeout must be larger than the sum of all backend calls it makes. <strong>Minimum viable timeout:</strong> Must be long enough to handle legitimate slow cases (GC pauses, cold starts) but short enough to fail fast on genuinely dead services.</p>
+</div>
+
+<div class="section">
+<h2>Code Examples</h2>
+<pre><code># Python requests
+import requests
+# Connection timeout: 5s, Read timeout: 15s
+resp = requests.get("https://api.example.com/data", timeout=(5, 15))
+
+# aiohttp (async)
+import aiohttp
+async with aiohttp.ClientSession() as session:
+    async with session.get("https://api.example.com/data",
+                           timeout=aiohttp.ClientTimeout(total=30)) as resp:
+        data = await resp.json()
+</code></pre>
+<pre><code>// Node.js fetch
+const res = await fetch("https://api.example.com/data", {
+    signal: AbortSignal.timeout(5000) // 5s total timeout
+});
+
+// Go context deadline
+ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+defer cancel()
+result, err := db.QueryContext(ctx, "SELECT * FROM users")
+</code></pre>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<p>Distinguish timeout errors from failures — timeouts are often retriable (transient network issues, GC pauses). Log timeout events with the service identity and timeout value to identify chronically slow dependencies. Start with generous timeouts and tighten gradually based on observed p99 latency. Use separate timeout pools for different service tiers (e.g., 100ms for cache, 5s for DB, 30s for batch).</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="retries.html">Retries</a></li>
+<li><a href="circuit-breakers.html">Circuit Breaker</a></li>
+<li><a href="exponential-backoff.html">Exponential Backoff</a></li>
+<li><a href="health-checks.html">Health Checks</a></li>
+</ul>
+</div>
+</body>
+</html>

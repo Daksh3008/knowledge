@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TDD — Test-Driven Development</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>TDD — Test-Driven Development</h1>
+<p>A software development process where you write tests <em>before</em> writing the implementation code. The cycle is Red-Green-Refactor.</p>
+
+<div class="section">
+<h2>The Red-Green-Refactor Cycle</h2>
+<p><strong>Red:</strong> Write a failing test for the desired behavior. This forces you to think about what the code should do before writing it — clarifying the API and expected outcomes.</p>
+<p><strong>Green:</strong> Write the minimal code to make the test pass. Resist the urge to implement the "perfect" solution — just get it working.</p>
+<p><strong>Refactor:</strong> Improve code quality while keeping tests green. Extract methods, rename variables, simplify logic. The test suite is your safety net.</p>
+
+<pre><code>// Step 1: RED — write a failing test
+describe('FizzBuzz', () => {
+  it('returns "Fizz" for multiples of 3', () => {
+    expect(fizzbuzz(3)).toBe('Fizz');
+  });
+});
+
+// Step 2: GREEN — minimal code to pass
+function fizzbuzz(n) {
+  return 'Fizz';  // Hardcoded — yes, this is the minimal solution
+}
+
+// Step 3: REFACTOR (after adding more tests)
+function fizzbuzz(n) {
+  if (n % 15 === 0) return 'FizzBuzz';
+  if (n % 3 === 0) return 'Fizz';
+  if (n % 5 === 0) return 'Buzz';
+  return String(n);
+}</code></pre>
+</div>
+
+<div class="section">
+<h2>Benefits</h2>
+<ul>
+<li><strong>Design feedback:</strong> Testable design emerges naturally — if code is hard to test, it's a sign of tight coupling or poor separation of concerns</li>
+<li><strong>Regression safety:</strong> A comprehensive test suite catches regressions immediately</li>
+<li><strong>Living documentation:</strong> Tests specify behavior in a runnable, unambiguous form — they never go out of date like external docs</li>
+<li><strong>Confidence to refactor:</strong> Green tests mean you can restructure code without fear of breaking functionality</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>The Test Pyramid</h2>
+<table>
+<tr><th>Layer</th><th>Count</th><th>Speed</th><th>Scope</th></tr>
+<tr><td>Unit tests</td><td>Many</td><td>Fast (&lt;10ms)</td><td>Single function/class</td></tr>
+<tr><td>Integration tests</td><td>Fewer</td><td>Slower (&lt;1s)</td><td>Module boundaries, DB</td></tr>
+<tr><td>E2E tests</td><td>Few</td><td>Slow (seconds)</td><td>Full system</td></tr>
+</table>
+<p>Most tests should be fast, isolated unit tests at the bottom. Fewer integration tests that verify module interactions. Very few E2E tests that validate critical user journeys.</p>
+</div>
+
+<div class="section">
+<h2>Where TDD Works Best</h2>
+<p><strong>Shines:</strong> Business logic, algorithms, data transformations, domain rules, API validation — anything with clear inputs and outputs.</p>
+<p><strong>Harder:</strong> UI components (visual layout is hard to assert), distributed systems (timing-dependent behavior), concurrency (race conditions are non-deterministic). For these, use higher-level integration tests.</p>
+<p>In practice, ~30% of professional developers practice TDD regularly. A pragmatic approach: TDD for critical logic, integration tests for service boundaries, E2E tests for core user flows.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="coding-principles.html">Coding Principles</a></li>
+<li><a href="design-patterns.html">Design Patterns</a></li>
+<li><a href="../observability/observability.html">Observability</a></li>
+<li><a href="../../resilience/health-checks.html">Health Checks</a></li>
+<li><a href="index.html">Architecture Index</a></li>
+</ul>
+</div>
+</body>
+</html>

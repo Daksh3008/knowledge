@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Canary Releases</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Canary Releases</h1>
+<p>Canary releases route a small percentage of traffic (e.g., 2%) to a new version, gradually increasing if metrics remain healthy, and auto-rollback if errors spike.</p>
+
+<div class="section">
+<h2>How It Works</h2>
+<p>Named after the "canary in a coal mine" — a small subset of real users validates the new version under production load. If the canary fails (errors spike, latency increases), traffic is automatically re-routed to the stable version before most users are affected.</p>
+<pre><code>Phase 1: 2% traffic to canary → observe for 5 minutes
+Phase 2: 10% traffic to canary → observe for 5 minutes
+Phase 3: 25% traffic to canary → observe for 5 minutes
+Phase 4: 50% traffic to canary → observe for 5 minutes
+Phase 5: 100% traffic to canary → release complete</code></pre>
+</div>
+
+<div class="section">
+<h2>Advantages vs Blue-Green</h2>
+<table>
+<tr><th>Factor</th><th>Canary</th><th>Blue-Green</th></tr>
+<tr><td>Blast radius</td><td>2% of users affected if bad</td><td>100% affected if bad</td></tr>
+<tr><td>Extra capacity</td><td>None (shifts existing capacity)</td><td>2x during switch</td></tr>
+<tr><td>Validation</td><td>Real production traffic</td><td>Synthetic or no traffic before switch</td></tr>
+<tr><td>Rollback speed</td><td>Seconds (stop sending traffic)</td><td>Seconds (switch back)</td></tr>
+<tr><td>Rollout speed</td><td>Minutes to hours (gradual)</td><td>Minutes (once Green is ready)</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Conditions to Proceed</h2>
+<p>At each phase, the canary is compared against the baseline. Proceed only if all conditions pass:</p>
+<ul>
+<li><strong>Error rate:</strong> Canary error rate < baseline error rate (or within a small threshold, e.g., baseline + 0.5%).</li>
+<li><strong>Latency:</strong> Canary p99 latency < baseline p99 latency + 100ms (or some configurable margin).</li>
+<li><strong>Health checks:</strong> All canary pods return healthy from readiness and liveness probes.</li>
+<li><strong>No critical alerts:</strong> No P1/P2 alerts triggered by canary traffic.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Flagger (Automated Canary Operator)</h2>
+<pre><code># canary.yaml — Flagger automated canary
+apiVersion: flagger.app/v1beta1
+kind: Canary
+metadata:
+  name: myapp
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: myapp
+  service:
+    port: 80
+    portDiscovery: true
+  analysis:
+    interval: 1m
+    stepWeight: 2     # increment 2% each step
+    maxWeight: 100    # go up to 100%
+    metrics:
+      - name: error-rate
+        templateRef:
+          name: error-rate
+        thresholdRange:
+          max: 1       # error rate must stay &lt; 1%
+    webhooks:
+      - name: load-test
+        url: http://load-tester.example.com
+        timeout: 5s
+        metadata:
+          cmd: "hey -z 1m -q 10 http://myapp.example.com"</code></pre>
+</div>
+
+<div class="section">
+<h2>Requirements</h2>
+<ul>
+<li><strong>Traffic splitting infrastructure:</strong> Service mesh (Istio, Linkerd) or gateway (NGINX, Envoy) that supports weighted routing.</li>
+<li><strong>Robust monitoring:</strong> Must detect problems quickly (within the observation window).</li>
+<li><strong>Feature parity:</strong> The canary must handle the same requests as the baseline — any routing differences can skew comparison.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="ci-cd.html">CI/CD</a></li>
+<li><a href="blue-green-deployments.html">Blue-Green Deployments</a></li>
+<li><a href="rolling-deployments.html">Rolling Deployments</a></li>
+<li><a href="rollbacks.html">Rollbacks</a></li>
+<li><a href="feature-flags.html">Feature Flags</a></li>
+</ul>
+</div>
+</body>
+</html>

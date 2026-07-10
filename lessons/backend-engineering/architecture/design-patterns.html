@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Design Patterns</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Design Patterns</h1>
+<p>Reusable solutions to common software design problems. Patterns codify experience into a shared vocabulary that makes design discussions more precise.</p>
+
+<div class="section">
+<h2>Singleton</h2>
+<p>Ensures a class has exactly one instance globally. Common uses: database connection pools, loggers, configuration managers.</p>
+<pre><code>class DatabasePool {
+  private static instance: DatabasePool;
+
+  private constructor() {
+    // Private constructor prevents external instantiation
+    this.connections = [];
+  }
+
+  static getInstance(): DatabasePool {
+    if (!DatabasePool.instance) {
+      DatabasePool.instance = new DatabasePool();
+    }
+    return DatabasePool.instance;
+  }
+}</code></pre>
+<p><strong>Risks:</strong> Hidden coupling — any code can access the singleton, making dependencies invisible. Testing becomes harder (global state persists across tests). Thread-safety requires care (double-checked locking in Java, synchronization).</p>
+</div>
+
+<div class="section">
+<h2>Factory</h2>
+<p>Creates objects without specifying the exact class. Useful when object creation logic is complex or should be centralized.</p>
+<pre><code>interface PaymentGateway {
+  charge(amount: number): void;
+}
+
+class PaymentGatewayFactory {
+  static create(type: 'stripe' | 'paypal'): PaymentGateway {
+    switch (type) {
+      case 'stripe': return new StripeGateway();
+      case 'paypal': return new PaypalGateway();
+    }
+  }
+}
+
+// Usage — client doesn't know concrete class
+const gateway = PaymentGatewayFactory.create('stripe');
+gateway.charge(100);</code></pre>
+<p>The <strong>Abstract Factory</strong> pattern extends this to create families of related objects (e.g., UI components for different operating systems).</p>
+</div>
+
+<div class="section">
+<h2>Observer (Pub/Sub)</h2>
+<p>One-to-many dependency: when the subject changes state, all observers are notified automatically. The foundation of event-driven programming.</p>
+<pre><code>class EventBus {
+  constructor() { this.handlers = {}; }
+
+  on(event, handler) {
+    (this.handlers[event] ||= []).push(handler);
+  }
+
+  emit(event, data) {
+    (this.handlers[event] || []).forEach(h => h(data));
+  }
+}
+
+const bus = new EventBus();
+bus.on('user:created', (user) => sendWelcomeEmail(user));
+bus.emit('user:created', { id: 1, email: 'a@b.com' });</code></pre>
+<p>Used extensively in MVC (Model-View-Controller): the model notifies views when state changes. Also the basis of event-driven architectures and message queues.</p>
+</div>
+
+<div class="section">
+<h2>Decorator</h2>
+<p>Adds behavior to objects dynamically without modifying their class. Wraps an object with a decorator class that adds behavior before/after delegating to the wrapped object.</p>
+<pre><code>// Python decorator
+@log_calls
+@timed
+def fetch_user(id):
+    return db.query("SELECT * FROM users WHERE id = ?", id)
+
+# Equivalent to: timed(log_calls(fetch_user))
+# Each decorator wraps behavior around the function</code></pre>
+<p>Java I/O streams are a classic example: <code>BufferedReader</code> wraps <code>FileReader</code> to add buffering, <code>LineNumberReader</code> wraps <code>BufferedReader</code> to add line numbers.</p>
+</div>
+
+<div class="section">
+<h2>Strategy</h2>
+<p>Defines a family of algorithms, encapsulates each one, and makes them interchangeable. The context uses a strategy interface — strategies can be swapped at runtime.</p>
+<pre><code>interface CompressionStrategy {
+  compress(data: Buffer): Buffer;
+}
+
+class GzipCompression implements CompressionStrategy { /* ... */ }
+class BrotliCompression implements CompressionStrategy { /* ... */ }
+
+class FileCompressor {
+  constructor(private strategy: CompressionStrategy) {}
+
+  compress(file: File) {
+    return this.strategy.compress(file.read());
+  }
+}
+
+// Swap strategies at runtime
+const compressor = new FileCompressor(
+  isMobile ? new GzipCompression() : new BrotliCompression()
+);</code></pre>
+</div>
+
+<div class="section">
+<h2>Adapter</h2>
+<p>Makes incompatible interfaces work together. Wraps an existing class with an interface expected by the client.</p>
+<pre><code>interface NotificationService {
+  send(message: string, recipient: string): void;
+}
+
+// Legacy email service with different interface
+class LegacyEmailer {
+  sendMail(to: string, body: string, from: string) { /* ... */ }
+}
+
+// Adapter makes it compatible
+class EmailAdapter implements NotificationService {
+  constructor(private legacy: LegacyEmailer) {}
+
+  send(message: string, recipient: string) {
+    this.legacy.sendMail(recipient, message, 'noreply@example.com');
+  }
+}</code></pre>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="coding-principles.html">Coding Principles</a></li>
+<li><a href="immutability.html">Immutability</a></li>
+<li><a href="tdd.html">TDD</a></li>
+<li><a href="../../messaging/event-driven-architecture.html">Event-Driven Architecture</a></li>
+<li><a href="index.html">Architecture Index</a></li>
+</ul>
+</div>
+</body>
+</html>

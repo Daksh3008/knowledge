@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Region Deployments</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Multi-Region Deployments</h1>
+<p>Deploying an application to multiple geographic regions to reduce latency for global users and provide disaster recovery when an entire region fails.</p>
+
+<div class="section">
+<h2>Why Multi-Region</h2>
+<p>Two primary drivers: <strong>Latency</strong> — a user in Singapore connecting to us-east-1 experiences 150–200ms of round-trip latency. Deploying to ap-southeast-1 cuts that to under 20ms. <strong>Disaster recovery</strong> — cloud regions are isolated from each other, but they do fail (AWS had significant us-east-1 outages in 2012, 2015, 2017, and 2021). Multi-region deployment keeps your application running when us-east-1 goes down. The trade-off is significant complexity and cost — you're running 2x+ infrastructure and dealing with data consistency across regions.</p>
+</div>
+
+<div class="section">
+<h2>Active-Active vs Active-Passive</h2>
+<p><strong>Active-Active:</strong> Both (or all) regions serve traffic simultaneously. Requires a global load balancer (Route53 latency-based routing, GCP Global HTTP LB) to route users to the nearest region. Data must be replicated across regions in real-time, which introduces consistency challenges. Active-active replication requires conflict resolution since concurrent writes can happen in different regions. DynamoDB Global Tables and CosmosDB multi-region writes handle this but at higher latency (inter-region replication takes ~1 second). Most active-active setups use eventual consistency — a user in Europe might not immediately see a write made in us-east-1. <strong>Active-Passive:</strong> One region handles all traffic; the other region is on standby with infrastructure running but zero traffic. On failover, DNS is updated (Route53 failover routing) and databases are promoted. Simpler because there's no concurrent write conflict — the passive region only takes over when the primary fails. Most applications start with active-passive and only move to active-active when global latency becomes a business requirement.</p>
+</div>
+
+<div class="section">
+<h2>Challenges</h2>
+<p><strong>Data consistency:</strong> Cross-region replication has 50–200ms of physical latency (speed of light). Strong consistency in an active-active setup is impossible without sacrificing availability (CAP theorem). Most applications accept eventual consistency for cross-region data. <strong>Cost:</strong> Multi-region doubles your infrastructure cost (compute, storage, data transfer). Inter-region data transfer is expensive — AWS charges $0.02/GB for cross-region traffic. <strong>Compliance:</strong> GDPR requires EU user data to stay in the EU. Multi-region deployments must ensure data residency — route requests to the correct region based on user location and keep data there. <strong>Deployment complexity:</strong> You must deploy application code, database migrations, and configuration changes to all regions. A CI/CD pipeline needs to run in parallel across regions, and you must verify each region independently. Most applications don't need multi-region initially — a well-architected single-region setup with proper redundancy serves most use cases.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="disaster-recovery.html">Disaster Recovery</a></li>
+<li><a href="failover.html">Failover</a></li>
+<li><a href="../../networking/dns.html">DNS</a></li>
+<li><a href="../../traffic-management/load-balancing.html">Load Balancing</a></li>
+</ul>
+</div>
+</body>
+</html>

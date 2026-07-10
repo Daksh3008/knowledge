@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Distributed Locks</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Distributed Locks</h1>
+<p>Coordinate access to shared resources across multiple services or processes running on different machines.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>A distributed lock ensures mutually exclusive access to a resource in a distributed system. Unlike in-process locks (mutex, semaphore), distributed locks must work across network boundaries where failures, partitions, and clock skew are possible. The lock service itself must be highly available and consistent.</p>
+</div>
+
+<div class="section">
+<h2>Implementation Approaches</h2>
+
+<h3>Redis</h3>
+<pre>
+-- Acquire lock (atomic, with expiry):
+SET resource_key my_value NX EX 30
+
+-- Release lock (Lua script to ensure atomicity):
+if redis.call("GET", KEYS[1]) == ARGV[1] then
+    return redis.call("DEL", KEYS[1])
+else
+    return 0
+end
+</pre>
+<p>The <code>NX</code> flag ensures key is only set if it doesn't exist (mutual exclusion). <code>EX 30</code> sets a 30-second TTL (safety valve in case the lock holder crashes). Value is a unique token (e.g., UUID) so only the lock owner can release it.</p>
+
+<h3>Redlock Algorithm</h3>
+<p>Proposed by Redis author: acquire the lock on a majority of Redis nodes (odd count, typically 5). Steps:</p>
+<ol>
+<li>Get current time.</li>
+<li>Acquire lock on each node sequentially (with short timeout per node).</li>
+<li>If acquired on majority and elapsed time &lt; lock TTL, lock is held.</li>
+<li>TTL for actual work = lock TTL - elapsed time.</li>
+</ol>
+<p><strong>Controversy:</strong> Redlock is not safe under asynchronous clocks or long GC pauses. Martin Kleppmann argues it's fundamentally flawed — prefer a single Redis instance with fencing tokens, or use ZooKeeper.</p>
+
+<h3>ZooKeeper</h3>
+<pre>
+1. Create ephemeral sequential znode under /locks/resource
+2. Get all children of /locks/resource
+3. If your znode has the lowest sequence number, you hold the lock
+4. Otherwise, watch the preceding znode and wait for its deletion
+</pre>
+<p>Ephemeral nodes auto-delete if the session dies (crash recovery). Sequential ensures fair ordering. Watches reduce polling.</p>
+
+<h3>etcd</h3>
+<p>etcd offers a concurrency API (<code>concurrency/stm</code>, <code>concurrency/session</code>, <code>concurrency/mutex</code>) built on leases. Acquire a lease, create a key with the lease, use the lease's monotonically increasing revision as a fencing token.</p>
+</div>
+
+<div class="section">
+<h2>Critical Problems</h2>
+<ul>
+<li><strong>Lock expiration before work completes:</strong> The lock's TTL expires, another process acquires it, but the original process continues working (thinking it holds the lock). Two processes now write to the same resource.</li>
+<li><strong>Clock drift:</strong> Redlock relies on synchronized clocks. If a Redis node's clock jumps forward, locks expire prematurely.</li>
+<li><strong>GC pauses:</strong> A long stop-the-world GC pause can exceed the TTL. The process resumes, unaware the lease expired.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Fencing Tokens</h2>
+<p>The only reliable solution to the safety problem:</p>
+<pre>
+Lock service grants:
+  - Lock ownership
+  - Monotonically increasing fencing token
+
+Writer includes token in every write request:
+  storage.write(key, value, fencing_token=42)
+
+Storage rejects writes with stale tokens:
+  IF write_token &lt;= last_token THEN REJECT
+</pre>
+<p>Even if the lock expires, a stale writer's token will be rejected by the storage layer. This requires the storage system to enforce token ordering.</p>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<table>
+<thead><tr><th>Approach</th><th>Consistency</th><th>Availability</th></tr></thead>
+<tbody>
+<tr><td>Redis single node</td><td>Not strongly consistent</td><td>Single point of failure</td></tr>
+<tr><td>Redlock</td><td>Debatable safety</td><td>Better (majority)</td></tr>
+<tr><td>ZooKeeper</td><td>Linearizable</td><td>Majority quorum</td></tr>
+<tr><td>etcd</td><td>Linearizable (Raft)</td><td>Majority quorum</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="clock-skews.html">Clock Skews</a></li>
+<li><a href="cap-theorem.html">CAP Theorem</a></li>
+<li><a href="../concurrency/deadlocks.html">Deadlocks</a></li>
+<li><a href="../concurrency/optimistic-locking.html">Optimistic Locking</a></li>
+</ul>
+</div>
+</body>
+</html>

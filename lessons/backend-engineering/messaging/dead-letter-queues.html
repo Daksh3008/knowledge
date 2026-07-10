@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dead Letter Queues (DLQ)</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+</style>
+</head>
+<body class="content">
+<h1>Dead Letter Queues (DLQ)</h1>
+<p>A queue for messages that couldn't be processed after exhausting retries. DLQs prevent poison-pill messages from blocking the main queue indefinitely while preserving them for analysis and reprocessing.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>When a consumer repeatedly fails to process a message — because the message is malformed, the processing logic has a bug, or a required dependency is permanently unavailable — repeatedly requeueing it wastes resources. A dead letter queue (DLQ) is a separate queue where such messages are moved after a configurable number of failed processing attempts. The main queue continues flowing; bad messages are isolated for investigation.</p>
+</div>
+
+<div class="section">
+<h2>Why Messages End Up in DLQ</h2>
+<p><strong>Processing failed repeatedly:</strong> The consumer retried but the operation kept failing (max retries exceeded). <strong>Message malformed:</strong> The payload can't be parsed — wrong format, missing required fields, schema violation. <strong>Processing timeout:</strong> The consumer timed out repeatedly while processing the message. <strong>Message expired:</strong> The message's TTL elapsed before it could be processed. <strong>Poison pill:</strong> A message that always causes the consumer to fail — often due to a bug or unexpected data that triggers an unhandled exception.</p>
+</div>
+
+<div class="section">
+<h2>How DLQ Works</h2>
+<p>When a consumer receives a message and processing fails, it typically returns the message to the queue (or nacks it). Most queue systems track a delivery count. After N retry attempts (configurable), instead of requeueing the message, the system forwards it to a designated DLQ. The original queue continues processing other messages unblocked. The DLQ preserves the original message body and often includes metadata (original queue, failure reason, timestamp).</p>
+</div>
+
+<div class="section">
+<h2>Processing DLQ Messages</h2>
+<p><strong>Replay:</strong> Fix the underlying issue (bug fix, malformed message correction) and replay the DLQ messages back to the main queue. <strong>Inspect:</strong> Analyze DLQ messages to identify root causes — is there a pattern indicating a systemic problem? <strong>Discard:</strong> If the messages are safe to ignore (stale notifications, test data), purge them. DLQ growth should always be monitored — an empty or near-empty DLQ is the target state.</p>
+</div>
+
+<div class="section">
+<h2>Configuration by Platform</h2>
+<p><strong>AWS SQS:</strong> Configure a redrive policy with maxReceiveCount. When a message is received more than maxReceiveCount times, it's moved to the configured DLQ. <strong>RabbitMQ:</strong> Use a dead letter exchange (DLX). Messages are routed to the DLX when they're rejected, expired, or exceed the queue's max length. <strong>Kafka:</strong> Create a separate DLQ topic. The consumer application explicitly publishes failed messages to the DLQ topic after exhausting retries.</p>
+</div>
+
+<div class="section">
+<h2>DLQ vs Retry Queues</h2>
+<p>A retry queue is an intermediate queue where messages go for limited retries before reaching the DLQ. The retry queue typically has a longer delay configured, giving downstream dependencies time to recover. Messages that exhaust retry queue attempts then move to the DLQ. The DLQ is a terminal state — messages there require human or automated investigation before they can be replayed.</p>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<p>Always configure a DLQ for production queues. Monitor DLQ size and alert on growth. Set maxReceiveCount appropriately (3-5 is typical — enough to handle transient failures, not so many that poison pills waste resources). Include enough metadata in DLQ messages to diagnose failures without accessing the original system. Periodically review and process DLQ contents.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="message-queues.html">Message Queues</a></li>
+<li><a href="pub-sub.html">Pub/Sub</a></li>
+<li><a href="../resilience/retries.html">Retries</a></li>
+<li><a href="event-driven-architecture.html">Event-Driven Architecture</a></li>
+</ul>
+</div>
+</body>
+</html>

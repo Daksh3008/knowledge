@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>API Gateways</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>API Gateways</h1>
+<p>An API gateway is a single, unified entry point for client requests in a microservices architecture, responsible for routing requests to the appropriate backend services and handling cross-cutting concerns centrally.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>In a monolithic application, all functionality lives behind a single endpoint. Microservices invert this: every service exposes its own API. An API gateway restores a unified front door while preserving the benefits of decoupled services. It receives every client request, determines which backend service(s) should handle it, and returns a consolidated response.</p>
+<p>The API gateway pattern is especially important for external-facing APIs where you need to enforce authentication, rate limits, and request validation without modifying each microservice. It also simplifies client code — the mobile or web app talks to one endpoint instead of orchestrating calls across many services.</p>
+</div>
+
+<div class="section">
+<h2>Key Functions</h2>
+
+<h3>Authentication & Authorization</h3>
+<p>Validate JWT tokens, API keys, or OAuth tokens at the gateway before requests reach backend services. This centralizes security logic and keeps auth out of individual microservices.</p>
+<pre><code># Kong Gateway: JWT validation via plugin
+curl -i -X POST http://localhost:8001/services/my-service/plugins \
+  --data "name=jwt" \
+  --data "config.secret_is_base64=false"
+
+# Request must include: Authorization: Bearer &lt;token&gt;
+# Gateway validates token before proxying to backend
+</code></pre>
+
+<h3>Rate Limiting</h3>
+<p>Enforce per-client or per-endpoint rate limits at the gateway level. Prevents a single misbehaving client from saturating all backend services. Send 429 Too Many Requests when limits are exceeded.</p>
+<pre><code># Kong: rate limiting plugin
+curl -i -X POST http://localhost:8001/services/my-service/plugins \
+  --data "name=rate-limiting" \
+  --data "config.minute=100" \
+  --data "config.hour=10000"
+</code></pre>
+
+<h3>Request Routing</h3>
+<p>Route requests to different backend services based on URL path, method, headers, or domain. Enables versioned APIs, canary deployments, and blue-green rollouts at the gateway level.</p>
+<pre><code># NGINX Plus: path-based routing
+location /api/v1/ {
+    proxy_pass http://users-service:3000;
+}
+location /api/v2/ {
+    proxy_pass http://users-service-v2:3000;
+}
+location /orders/ {
+    proxy_pass http://orders-service:4000;
+}
+</code></pre>
+
+<h3>Request/Response Transformation</h3>
+<p>Translate between client and internal protocols. Common transformations: convert XML to JSON, add/remove headers, sanitize response bodies, translate between REST and gRPC.</p>
+<pre><code># AWS API Gateway: mapping template (JSON to XML)
+# Request body: { "name": "John" }
+# Backend receives: &lt;User&gt;&lt;Name&gt;John&lt;/Name&gt;&lt;/User&gt;
+
+# Response: strip internal fields before sending to client
+# Backend returns: { "id": 42, "ssn": "***" }
+# Client receives: { "id": 42 }
+</code></pre>
+
+<h3>API Composition</h3>
+<p>Aggregate responses from multiple backend services into a single response. Reduces client-side round trips and simplifies client logic. A product detail page might need data from users-service, products-service, and inventory-service.</p>
+<pre><code># Gateway orchestrates multiple services
+GET /product/42 → Gateway:
+  1. Fetch product info → products-service
+  2. Fetch inventory → inventory-service
+  3. Fetch reviews → reviews-service
+  4. Combine into single JSON response → Client
+</code></pre>
+
+<h3>Circuit Breaking</h3>
+<p>When a downstream service is failing (e.g., returning 5xx or timing out), the gateway stops routing requests to it for a cooldown period, preventing cascading failures. Requests fail fast at the gateway instead of hanging and tying up resources.</p>
+<pre><code># Kong: proxy cache plugin for circuit breaking-like behavior (automatic retry limits)
+# NGINX Plus: max_fails and fail_timeout directives
+upstream backend {
+    server backend1:3000 max_fails=3 fail_timeout=30s;
+    server backend2:3000 max_fails=3 fail_timeout=30s;
+}
+</code></pre>
+</div>
+
+<div class="section">
+<h2>API Gateway vs. Reverse Proxy</h2>
+<table>
+<tr><th></th><th>Reverse Proxy</th><th>API Gateway</th></tr>
+<tr><td><strong>Layer</strong></td><td>L4 or L7</td><td>L7 (application-aware)</td></tr>
+<tr><td><strong>Primary focus</strong></td><td>Traffic routing, caching, SSL termination</td><td>API management, auth, rate limiting, composition</td></tr>
+<tr><td><strong>Protocol awareness</strong></td><td>HTTP, TCP</td><td>REST, gRPC, GraphQL, WebSocket</td></tr>
+<tr><td><strong>Business logic</strong></td><td>None</td><td>Can run custom validation and enrichment</td></tr>
+<tr><td><strong>Developer portal</strong></td><td>No</td><td>Often included (documentation, API keys)</td></tr>
+<tr><td><strong>Example</strong></td><td>NGINX, HAProxy</td><td>Kong, AWS API Gateway, Apigee</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>BFF (Backend for Frontend) Pattern</h2>
+<p>Instead of one gateway for all clients, create a separate gateway per client type. A mobile app, a desktop web app, and a third-party API have different data needs, bandwidth constraints, and rendering requirements. A single gateway trying to serve all three becomes a bottleneck of conflicting requirements. BFF keeps each gateway lean and client-specific.</p>
+<pre><code>Client Types → Gateways → Services
+  Mobile App → Mobile BFF → User, Product, Search Services
+  Web App   → Web BFF   → User, Product, CMS, Analytics Services
+  IoT       → IoT BFF   → Device, Telemetry Services
+</code></pre>
+</div>
+
+<div class="section">
+<h2>Tools</h2>
+<table>
+<tr><th>Tool</th><th>Type</th><th>Key Strength</th></tr>
+<tr><td><strong>Kong</strong></td><td>Open source</td><td>Plugin ecosystem (200+ plugins), Lua scripting, DB-backed config</td></tr>
+<tr><td><strong>AWS API Gateway</strong></td><td>Managed</td><td>Serverless (Lambda integration), usage plans, API keys, throttling</td></tr>
+<tr><td><strong>NGINX Plus</strong></td><td>Commercial</td><td>High performance, health checks, session persistence, extended API mgmt</td></tr>
+<tr><td><strong>Apigee</strong></td><td>Enterprise (GCP)</td><td>Advanced analytics, monetization, developer portal, AI-based security</td></tr>
+<tr><td><strong>Traefik</strong></td><td>Open source</td><td>Cloud-native, auto service discovery, automatic TLS, middleware chain</td></tr>
+<tr><td><strong>Ambassador (Envoy)</strong></td><td>Kubernetes-native</td><td>Envoy-based, gRPC support, canary deployments, rate limiting</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+<li><strong>Keep the gateway stateless.</strong> All state should live in the backend services or an external store. Stateless gateways scale horizontally trivially.</li>
+<li><strong>Don't put business logic in the gateway.</strong> Gateways handle cross-cutting concerns (auth, routing, rate limiting). Business logic belongs in services.</li>
+<li><strong>Use the BFF pattern</strong> if your client types have significantly different API needs. Avoid a monolithic "smart gateway."</li>
+<li><strong>Set up proper timeout and retry policies.</strong> A slow backend service should not cause the gateway to hang indefinitely. Use circuit breakers for fault isolation.</li>
+<li><strong>Log request IDs at the gateway.</strong> Generate a unique ID for each request at the gateway, propagate it via headers to all downstream services. Essential for debugging distributed systems.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<ul>
+<li><strong>Performance overhead:</strong> Every request passes through an additional hop. Under high throughput, the gateway can become a bottleneck if not properly scaled.</li>
+<li><strong>Increased complexity:</strong> The gateway adds another moving part to deploy, monitor, and debug. Configuration management and hot reloading are essential.</li>
+<li><strong>Risk of becoming a monolith:</strong> As teams add features to the gateway, it can evolve into a "smart gateway" that mirrors the very monolith microservices aimed to escape. Use the BFF pattern and enforce strict ownership to prevent this.</li>
+<li><strong>Versioning challenges:</strong> Co-located API versions behind a single gateway require careful routing rules and can lead to config bloat over time.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="reverse-proxies.html">Reverse Proxies</a></li>
+<li><a href="load-balancing.html">Load Balancing</a></li>
+<li><a href="rate-limiting.html">Rate Limiting</a></li>
+</ul>
+</div>
+
+</body>
+</html>

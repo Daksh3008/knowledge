@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Leader Election</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Leader Election</h1>
+<p>Leader election is the process by which a distributed system selects one node to act as the coordinator. The leader is responsible for tasks that require single-node authority: ordering writes, assigning work, managing replication, and maintaining cluster state.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>In any distributed system where multiple nodes could make conflicting decisions, you need a single authority. Without it, two nodes might both think they're in charge — a condition called split-brain — leading to data corruption. Leader election algorithms ensure that at most one leader exists at any time, even in the face of network partitions and node failures.</p>
+</div>
+
+<div class="section">
+<h2>Leader Election Algorithms</h2>
+
+<h3>Raft</h3>
+<p>Raft is the most widely understood consensus algorithm, designed specifically for understandability. It breaks the problem into three sub-problems: leader election, log replication, and safety.</p>
+
+<p>Raft nodes exist in three states:</p>
+<ul>
+  <li><strong>Follower</strong> — passive, accepts log entries from leader</li>
+  <li><strong>Candidate</strong> — initiates an election when it doesn't hear from a leader</li>
+  <li><strong>Leader</strong> — handles all client requests, sends heartbeats to followers</li>
+</ul>
+
+<p><strong>Election process:</strong></p>
+<ol>
+  <li>Followers expect periodic heartbeats from the leader. If a follower doesn't receive one within the <strong>election timeout</strong> (150-300 ms randomized), it becomes a candidate.</li>
+  <li>The candidate increments its <strong>term</strong> number, votes for itself, and sends <code>RequestVote</code> RPCs to other nodes.</li>
+  <li>A node grants its vote to the first candidate in the current term with a log at least as up-to-date as its own.</li>
+  <li>If the candidate receives votes from a majority (quorum = N/2 + 1), it becomes the leader.</li>
+  <li>The new leader immediately sends heartbeats to establish authority and prevent new elections.</li>
+</ol>
+
+<p><strong>Key properties:</strong></p>
+<ul>
+  <li>Election safety: at most one leader per term</li>
+  <li>Log safety: a leader never overwrites committed entries</li>
+  <li>Term monotonicity: terms increase monotonically, preventing stale candidates from winning</li>
+</ul>
+
+<h3>Bully Algorithm</h3>
+<p>Each node has a unique ID. The node with the highest ID becomes the leader. When a node detects the leader is down:</p>
+<ol>
+  <li>It sends an ELECTION message to all nodes with higher IDs.</li>
+  <li>If no higher-ID node responds, it becomes the leader and announces itself.</li>
+  <li>If a higher-ID node responds, that node takes over the election.</li>
+</ol>
+<p>The Bully algorithm is simple but inefficient — elections involve O(N²) messages in the worst case — and doesn't guarantee safety under network partitions (two partitions can each elect a leader with the highest ID in their partition).</p>
+
+<h3>Zab (ZooKeeper Atomic Broadcast)</h3>
+<p>Used by Apache ZooKeeper. Similar to Raft in spirit (leader-based, quorum-based) but designed earlier. ZooKeeper adds the concept of <strong>ephemeral nodes</strong> — nodes that disappear when the session that created them ends — which makes leader election straightforward.</p>
+
+<pre>
+// ZooKeeper leader election with ephemeral sequential nodes
+String path = "/election/node-";
+String created = zk.create(path, data, ACL, CreateMode.EPHEMERAL_SEQUENTIAL);
+// Get all election nodes, sort, check if we're the smallest
+List<String> children = zk.getChildren("/election", false);
+Collections.sort(children);
+if (created.equals("/election/" + children.get(0))) {
+  // I am the leader
+} else {
+  // Watch the node just before me (for failure notification)
+  String watchNode = children.get(index - 1);
+  zk.exists("/election/" + watchNode, watcher);
+}
+</pre>
+</div>
+
+<div class="section">
+<h2>Tools and Implementations</h2>
+
+<h3>etcd</h3>
+<p>A distributed key-value store using Raft consensus. Often used for service discovery and leader election in Kubernetes.</p>
+<pre>
+# etcdctl: leader election
+etcdctl elect my-app-leader "node-1"
+# Holds the lease while node-1 is leader
+# Run this on all nodes; only one will win
+
+# Check current leader:
+etcdctl endpoint status --write-out=table
+</pre>
+
+<h3>ZooKeeper</h3>
+<p>Uses Zab protocol. Supports ephemeral nodes, watches, and sequential nodes — building blocks for leader election and distributed coordination.</p>
+
+<h3>Consul</h3>
+<p>Uses Raft for consensus and supports leader election via sessions and key-value operations.</p>
+<pre>
+# Consul: acquire a session (leader lock)
+consul lock my-app/leader "run-server.sh"
+# Only one node executes run-server.sh at a time
+</pre>
+
+<h3>Patroni (PostgreSQL HA)</h3>
+<p>A popular tool for PostgreSQL high availability that uses leader election (via etcd, Consul, or ZooKeeper) to manage automatic failover.</p>
+<pre>
+# patroni.yml
+scope: mydb
+namespace: /service/
+etcd:
+  host: 127.0.0.1:2379
+
+# Patroni monitors the leader, performs health checks,
+# and promotes a replica if the leader fails
+</pre>
+</div>
+
+<div class="section">
+<h2>Split-Brain and Fencing</h2>
+<p><strong>Split-brain</strong> occurs when two nodes both believe they are the leader, typically during a network partition. Each leader accepts writes, creating divergent data that may be irreconcilable when the partition heals.</p>
+
+<p><strong>Fencing</strong> prevents split-brain by ensuring that a node claiming to be leader can actually act as leader:</p>
+<ul>
+  <li><strong>Lease-based fencing:</strong> the leader holds a lease (time-limited lock). If the lease expires, another node can take over. If the old leader hasn't actually crashed, it will reject its own writes because its lease has expired.</li>
+  <li><strong>IO fencing (STONITH):</strong> "Shoot The Other Node In The Head" — forcibly shut down the old leader (e.g., via a power switch) before promoting a new one.</li>
+  <li><strong>Epoch / generation clock:</strong> the system maintains a monotonically increasing epoch number. A node with an old epoch cannot serve requests. Used in Raft (term number) and Kafka (epoch).</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Leader Election vs Distributed Consensus</h2>
+<table>
+  <tr><th>Leader Election</th><th>Distributed Consensus</th></tr>
+  <tr><td>Selects one coordinating node</td><td>Agrees on a single value across nodes</td></tr>
+  <tr><td>Raft, Bully, Zab</td><td>Raft, Paxos, Zab</td></tr>
+  <tr><td>Used for: failover, work assignment</td><td>Used for: log replication, state machine replication</td></tr>
+  <tr><td>Safety: at most one leader</td><td>Safety: all nodes agree on the same value</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+  <li><strong>Use a consensus-backed system (Raft/Zab)</strong> — avoid ad-hoc leader election (e.g., using a database row as a lock). Consensus algorithms are proven correct.</li>
+  <li><strong>Set realistic timeouts</strong> — election timeouts should be large enough to avoid unnecessary elections (network latency), but small enough for fast failover.</li>
+  <li><strong>Implement fencing</strong> — a leader should be able to prove it's still the leader (lease, epoch) before accepting writes.</li>
+  <li><strong>Test network partitions</strong> — simulate partitions to verify your system handles split-brain correctly.</li>
+  <li><strong>Monitor leader changes</strong> — unexpected leader changes signal network instability or node health issues.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+  <li><a href="replication.html">Database Replication</a></li>
+  <li><a href="read-replicas.html">Read Replicas</a></li>
+  <li><a href="database-migrations.html">Database Migrations</a></li>
+</ul>
+</div>
+</body>
+</html>

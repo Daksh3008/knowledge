@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Serverless Cold Starts</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Serverless Cold Starts</h1>
+<p>The initial invocation latency when a serverless function runs after being idle. Cold starts are the primary performance trade-off of function-as-a-service architectures.</p>
+
+<div class="section">
+<h2>What Causes a Cold Start</h2>
+<p>When a serverless function hasn't been invoked recently, the runtime environment is shut down to reclaim resources. On the next invocation, the platform must: provision a new container or sandbox, load the runtime binary (Node.js binary, Python interpreter, Java JVM), load all dependencies (npm packages, pip libraries, JAR files), and execute initialization code outside the handler (global scope, database connection setup). Only after all this is the handler ready to process the request. Warm starts reuse an existing environment that was kept alive from a recent invocation — they skip all the setup and run the handler immediately. Cloud providers keep environments warm for roughly 5–15 minutes after the last invocation, but the exact window is undocumented and varies.</p>
+</div>
+
+<div class="section">
+<h2>Cold Start Times by Runtime</h2>
+<table>
+<tr><th>Runtime</th><th>Cold Start</th><th>Notes</th></tr>
+<tr><td>Node.js</td><td>~2–10 ms</td><td>Fast startup, small runtime</td></tr>
+<tr><td>Python</td><td>~50–200 ms</td><td>Moderate, depends on imports</td></tr>
+<tr><td>Go</td><td>~50–100 ms</td><td>Compiled binary, no runtime overhead</td></tr>
+<tr><td>.NET</td><td>~200–500 ms</td><td>.NET 6+ improved significantly</td></tr>
+<tr><td>Ruby</td><td>~100–300 ms</td><td>Similar to Python</td></tr>
+<tr><td>Java (JVM)</td><td>~500 ms–6 s</td><td>JVM warmup and class loading</td></tr>
+</table>
+<p>Java has the worst cold starts by far due to JVM initialization and classpath scanning. VPC-attached Lambda functions add 10–20 seconds for ENI attachment. Provisioned concurrency eliminates cold starts entirely but costs money — you pay for keeping instances warm 24/7.</p>
+</div>
+
+<div class="section">
+<h2>Mitigations</h2>
+<p><strong>Provisioned concurrency:</strong> Keep N function instances always warm. Cost is a trade-off — you pay for the warm instances even when there's no traffic. <strong>SnapStart (Lambda):</strong> Takes a snapshot of the initialized JVM or .NET runtime after initialization. On cold start, restores from the snapshot instead of booting fresh. Reduces Java cold starts from seconds to ~200ms. <strong>Warmers:</strong> Scheduled CloudWatch Events (ping every 5 minutes) keep functions warm. Unreliable since it depends on undocumented eviction windows. <strong>Optimize deployment package:</strong> Remove unnecessary dependencies, use tree-shaking (for Node.js), avoid large libraries. Smaller packages load faster. <strong>Avoid VPC:</strong> Lambda in a VPC attaches an ENI, adding 10-20s to cold starts. Use RDS Proxy or HTTP APIs instead of VPC-based database access. <strong>Choose faster runtimes:</strong> Prefer Node.js, Python, or Go over Java if latency-sensitive.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="serverless-limits.html">Serverless Limits</a></li>
+<li><a href="../../resilience/exponential-backoff.html">Exponential Backoff</a></li>
+</ul>
+</div>
+</body>
+</html>

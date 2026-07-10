@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deadlocks</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Deadlocks</h1>
+<p>Two or more operations each holding a resource and waiting for the other to release a resource — none can proceed.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>A deadlock is a situation where concurrent operations are stuck waiting for each other indefinitely. Each operation holds a resource the other needs. Neither can release its held resource until it acquires the next one, creating a standoff.</p>
+<p>Deadlocks can occur in databases (transactions waiting for locks held by other transactions), threading (threads blocked on mutexes), and distributed systems (services waiting for responses from each other).</p>
+</div>
+
+<div class="section">
+<h2>The Four Necessary Conditions</h2>
+<p>All four must hold simultaneously for a deadlock to occur:</p>
+<table>
+<thead><tr><th>Condition</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><strong>Mutual Exclusion</strong></td><td>Resources cannot be shared — only one thread can hold the resource at a time.</td></tr>
+<tr><td><strong>Hold-and-Wait</strong></td><td>A thread holds at least one resource while waiting for another resource held by a different thread.</td></tr>
+<tr><td><strong>No Preemption</strong></td><td>Resources cannot be forcibly taken from a thread — they must be released voluntarily.</td></tr>
+<tr><td><strong>Circular Wait</strong></td><td>A cycle of threads exists where each holds a resource the next in the cycle needs.</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>Classic SQL Example</h2>
+<pre>
+-- Transaction A              -- Transaction B
+BEGIN;                        BEGIN;
+UPDATE accounts               UPDATE accounts
+  SET balance = balance - 100   SET balance = balance - 100
+  WHERE id = 1;                 WHERE id = 2;
+                              -- hold-and-wait: holds id=2 lock
+-- hold-and-wait: holds id=1 lock
+
+UPDATE accounts               UPDATE accounts
+  SET balance = balance + 100   SET balance = balance + 100
+  WHERE id = 2;                 WHERE id = 1;
+-- waiting for id=2 lock      -- waiting for id=1 lock
+-- DEADLOCK                    -- DEADLOCK
+</pre>
+<p>The database detects the deadlock (via wait-for graph cycle detection) and aborts one transaction, allowing the other to proceed. The aborted transaction must be retried by the application.</p>
+</div>
+
+<div class="section">
+<h2>Detection</h2>
+<ul>
+<li><strong>Wait-for graph:</strong> Build a directed graph where nodes are transactions and edges represent "waiting for lock held by." Periodically check for cycles. If a cycle exists, abort one transaction. Used by most relational databases.</li>
+<li><strong>Timeout-based detection:</strong> If a transaction waits longer than a threshold, assume deadlock and abort. Simpler but may abort transactions unnecessarily (false positives).</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Prevention Strategies</h2>
+
+<h3>Consistent Lock Ordering</h3>
+<pre>
+-- Always access resources in the same order
+-- Process rows in primary key order:
+UPDATE accounts SET balance = balance - 100 WHERE id = 1;
+UPDATE accounts SET balance = balance + 100 WHERE id = 2;
+-- Both transactions now lock id=1 first, then id=2
+-- No circular wait possible
+</pre>
+
+<h3>Lock Timeout</h3>
+<pre>
+-- MySQL/PostgreSQL: release and retry
+SET lock_timeout = '5s';
+UPDATE accounts SET balance = balance - 100 WHERE id = 1;
+-- If the lock isn't acquired in 5s, the statement fails
+-- Retry from the beginning
+</pre>
+
+<h3>Acquire All Locks at Start</h3>
+<p>Request all needed resources upfront. If any is unavailable, release all held resources and retry. This eliminates hold-and-wait but reduces concurrency (locks held longer).</p>
+
+<h3>Two-Phase Locking (2PL)</h3>
+<p>All lock acquisitions happen before any lock releases. Once a lock is released, no new locks can be acquired. This guarantees conflict-serializable schedules but doesn't prevent deadlocks on its own (it prevents a subset of anomalies, not deadlocks).</p>
+</div>
+
+<div class="section">
+<h2>Threading Deadlock Example</h2>
+<pre>
+import threading
+
+lock1 = threading.Lock()
+lock2 = threading.Lock()
+
+def thread_a():
+    with lock1:
+        print("Thread A: acquired lock1")
+        with lock2:  # May wait forever
+            print("Thread A: acquired lock2")
+
+def thread_b():
+    with lock2:
+        print("Thread B: acquired lock2")
+        with lock1:  # May wait forever
+            print("Thread B: acquired lock1")
+
+t1 = threading.Thread(target=thread_a)
+t2 = threading.Thread(target=thread_b)
+t1.start(); t2.start()
+</pre>
+<p>Fix: both threads acquire locks in the same order (e.g., lock1 then lock2).</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="race-conditions.html">Race Conditions</a></li>
+<li><a href="pessimistic-locking.html">Pessimistic Locking</a></li>
+<li><a href="optimistic-locking.html">Optimistic Locking</a></li>
+<li><a href="../distributed-systems/distributed-locks.html">Distributed Locks</a></li>
+</ul>
+</div>
+</body>
+</html>

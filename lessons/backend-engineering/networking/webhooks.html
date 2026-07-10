@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Webhooks</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Webhooks</h1>
+<p>Webhooks are HTTP callbacks — server A sends an HTTP POST to server B when an event occurs, enabling event-driven, asynchronous integration between services.</p>
+
+<div class="section">
+<h2>Overview</h2>
+<p>Instead of polling an API for changes ("is there a new payment?"), webhooks push the event to you as it happens. They're the backbone of modern API integrations — Stripe notifies your server of successful payments, GitHub notifies CI systems of new pushes, Slack processes slash commands via webhooks. A webhook is simply an HTTP POST request with a payload (usually JSON) sent to a pre-registered URL whenever a specific event occurs.</p>
+</div>
+
+<div class="section">
+<h2>How It Works</h2>
+<pre><code>// Registration — consumer tells provider the callback URL
+POST /api/webhooks
+{
+    "url": "https://myapp.com/webhooks/stripe",
+    "events": ["payment_intent.succeeded", "charge.failed"],
+    "secret": "whsec_abc123..."
+}
+
+// When an event occurs, the provider sends a POST
+POST /webhooks/stripe HTTP/1.1
+Host: myapp.com
+Content-Type: application/json
+X-Signature-256: sha256=7d8f3e2a1b...
+X-Idempotency-Key: evt_12345
+
+{
+    "type": "payment_intent.succeeded",
+    "data": { "id": "pi_abc", "amount": 2000 }
+}</code></pre>
+<p><strong>Verification:</strong> The provider computes an HMAC-SHA256 signature of the payload using the shared secret and includes it in a header. The consumer recomputes the HMAC and compares — this proves the request genuinely came from the provider and hasn't been tampered with:</p>
+<pre><code>// Python webhook verification
+import hmac, hashlib
+
+def verify_signature(payload, signature, secret):
+    expected = hmac.new(
+        secret.encode(), payload, hashlib.sha256
+    ).hexdigest()
+    return hmac.compare_digest(f"sha256={expected}", signature)</code></pre>
+<p><strong>Retry &amp; idempotency:</strong> Providers retry failed deliveries with exponential backoff (often for 3 days). Consumers should use the <code>X-Idempotency-Key</code> header to deduplicate — process the event only once even if it arrives multiple times.</p>
+</div>
+
+<div class="section">
+<h2>Key Concepts</h2>
+<ul>
+<li><strong>HMAC signature:</strong> Proves authenticity and integrity of the webhook payload</li>
+<li><strong>Exponential backoff:</strong> Retry at increasing intervals (1s, 2s, 4s, 8s...) on failure</li>
+<li><strong>Idempotency key:</strong> Prevents duplicate processing of the same event</li>
+<li><strong>Rate limiting:</strong> Providers may rate-limit webhook delivery to prevent overwhelming consumers</li>
+</ul>
+<p><strong>Common providers:</strong> Stripe (payments, subscriptions), GitHub (push, PR, issues), Slack (slash commands, interactive messages), Twilio (SMS status, call events), Shopify (order updates), Discord (message events).</p>
+</div>
+
+<div class="section">
+<h2>Trade-offs</h2>
+<p><strong>Pros:</strong> Real-time event delivery (no polling), simple HTTP-based integration, standardized pattern across providers, event-driven architecture enablement, and well-supported by major platforms.</p>
+<p><strong>Cons:</strong> Delivery is best-effort (no guaranteed ordering), consumer must be publicly reachable, debugging requires inspecting provider-side delivery logs, secret rotation is often neglected, and testing requires tools like <code>ngrok</code> or <code>webhook.site</code>. Handler code must be fast (queue long processing) and idempotent (handle duplicates safely).</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="grpc.html">gRPC</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP">HTTP</a></li>
+<li><a href="tls.html">TLS</a></li>
+</ul>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Helm Charts — Kubernetes Package Manager</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>Helm Charts — Kubernetes Package Manager</h1>
+<p>Helm packages Kubernetes manifests as reusable charts with templating, dependency management, and release tracking.</p>
+
+<div class="section">
+<h2>Chart Structure</h2>
+<pre><code>myapp/
+├── charts/          # Sub-chart dependencies
+├── templates/       # K8s manifest templates
+│   ├── deployment.yaml
+│   ├── service.yaml
+│   └── _helpers.tpl
+├── Chart.yaml       # Metadata (name, version, description)
+└── values.yaml      # Default configuration values</code></pre>
+</div>
+
+<div class="section">
+<h2>Templating</h2>
+<p>Helm uses Go templates with values injection. A <code>values.yaml</code> provides defaults. User can override via <code>--set</code> flag or custom values file.</p>
+<pre><code># values.yaml
+replicaCount: 3
+image:
+  repository: nginx
+  tag: "1.25"
+service:
+  port: 80</code></pre>
+
+<pre><code># templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.name | default "myapp" }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ .Values.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.name }}
+    spec:
+      containers:
+        - name: {{ .Values.name }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          ports:
+            - containerPort: {{ .Values.service.port }}</code></pre>
+</div>
+
+<div class="section">
+<h2>Release Management</h2>
+<pre><code>helm install myapp ./chart          # Deploy
+helm upgrade myapp ./chart          # Update
+helm rollback myapp 1               # Rollback to revision 1
+helm list                           # List releases
+helm uninstall myapp                # Delete</code></pre>
+<p>Helm tracks each deployment as a <strong>release</strong> with revision history. <code>helm rollback</code> reverts to a previous revision.</p>
+</div>
+
+<div class="section">
+<h2>Built-in Objects</h2>
+<table>
+<tr><th>Object</th><th>Description</th></tr>
+<tr><td><code>Release</code></td><td>Release name, namespace, revision, isInstall, isUpgrade</td></tr>
+<tr><td><code>Values</code></td><td>Merged configuration (defaults + overrides)</td></tr>
+<tr><td><code>Chart</code></td><td>Chart metadata from Chart.yaml</td></tr>
+<tr><td><code>Files</code></td><td>Access non-template files in chart</td></tr>
+<tr><td><code>Capabilities</code></td><td>K8s cluster version and API versions</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Hooks</h2>
+<p>Helm hooks run Jobs at specific lifecycle points: <code>pre-install</code>, <code>post-install</code>, <code>pre-upgrade</code>, <code>post-upgrade</code>, <code>pre-delete</code>, <code>post-delete</code>. Useful for database migrations or backup before upgrade.</p>
+</div>
+
+<div class="section">
+<h2>Kustomize Alternative</h2>
+<p>Kustomize provides a simpler overlay-based approach without templating. It patches YAML with strategic merge patches. No <code>helm install</code> equivalent — uses <code>kubectl apply -k</code>. Better for simpler deployments; less powerful for complex multi-environment setups.</p>
+</div>
+
+<div class="section">
+<h2>Best Practices</h2>
+<ul>
+<li>Run <code>helm lint</code> before packaging</li>
+<li>Semantic versioning for chart releases</li>
+<li>Separate values files per environment (<code>values-prod.yaml</code>, <code>values-staging.yaml</code>)</li>
+<li>Use <code>helm dependency update</code> to manage sub-charts</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="kubernetes.html">Kubernetes</a> — the platform Helm targets</li>
+<li><a href="docker.html">Docker</a> — container runtime</li>
+</ul>
+</div>
+</body>
+</html>

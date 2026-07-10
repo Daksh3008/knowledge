@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CI/CD</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<style>
+  .content { max-width: 800px; margin: 0 auto; padding: 1rem; }
+  h1 { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+  .section { margin: 1.5rem 0; }
+  .section h2 { color: #333; }
+  code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 0.8rem; border-radius: 4px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: 0.4rem; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--accent); color: white; }
+</style>
+</head>
+<body class="content">
+<h1>CI/CD</h1>
+<p>CI/CD (Continuous Integration / Continuous Delivery) automates building, testing, and deploying code changes — enabling fast, reliable releases.</p>
+
+<div class="section">
+<h2>Continuous Integration (CI)</h2>
+<p>CI automatically builds and tests code on every push to a shared branch. The goal is to catch integration issues early — before they reach production.</p>
+<p><strong>CI pipeline stages:</strong></p>
+<ol>
+<li><strong>Lint:</strong> Check code style, formatting, and security vulnerabilities. Tools: ESLint, Ruff, golangci-lint, Trivy.</li>
+<li><strong>Type check:</strong> Verify type correctness. Tools: TypeScript <code>tsc</code>, mypy, Pyright, flow.</li>
+<li><strong>Unit tests:</strong> Fast, isolated tests for individual functions and modules. Run in parallel for speed.</li>
+<li><strong>Build:</strong> Compile the application into an artifact (binary, Docker image, JAR, bundle).</li>
+<li><strong>Integration tests:</strong> Tests that exercise real dependencies (database, API, message queue). May need test containers or ephemeral environments.</li>
+</ol>
+<p>The result of a CI pipeline is a verified artifact you can confidently deploy.</p>
+</div>
+
+<div class="section">
+<h2>Continuous Delivery (CD)</h2>
+<p>CD extends CI by automatically deploying to environments after the CI pipeline passes. The full pipeline becomes:</p>
+<pre><code>Lint → Unit tests → Build → Staging deploy → Integration/E2E → Production deploy</code></pre>
+<p><strong>Continuous Delivery</strong> (most common): Automatically deploy to staging; require manual approval for production.</p>
+<p><strong>Continuous Deployment</strong> (advanced): Every commit that passes CI goes straight to production with no manual gate. Requires high confidence in test coverage and deployment safety (canaries, feature flags, automated rollbacks).</p>
+</div>
+
+<div class="section">
+<h2>GitHub Actions Example</h2>
+<pre><code># .github/workflows/ci.yml
+name: CI
+on: [push]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run build
+
+  deploy:
+    needs: [test]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm run deploy:production</code></pre>
+</div>
+
+<div class="section">
+<h2>Tools</h2>
+<table>
+<tr><th>Tool</th><th>Strengths</th></tr>
+<tr><td>GitHub Actions</td><td>Integrated with GitHub, large marketplace, matrix builds</td></tr>
+<tr><td>GitLab CI/CD</td><td>Built-in container registry, K8s integration, auto DevOps</td></tr>
+<tr><td>CircleCI</td><td>Fast execution, Docker-native, caching, parallelism</td></tr>
+<tr><td>Jenkins</td><td>Highly customizable, mature plugin ecosystem, on-prem</td></tr>
+<tr><td>ArgoCD</td><td>GitOps for Kubernetes — syncs cluster state with git repo</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Trunk-Based Development</h2>
+<p>CI/CD works best with trunk-based development: developers make small, frequent merges to the main branch (multiple times per day). Short-lived feature branches (hours, not days) minimise merge conflicts and enable fast feedback. Feature flags hide incomplete work, eliminating the need for long-lived branches.</p>
+</div>
+
+<div class="section">
+<h2>Related Topics</h2>
+<ul>
+<li><a href="blue-green-deployments.html">Blue-Green Deployments</a></li>
+<li><a href="canary-releases.html">Canary Releases</a></li>
+<li><a href="rolling-deployments.html">Rolling Deployments</a></li>
+<li><a href="rollbacks.html">Rollbacks</a></li>
+<li><a href="feature-flags.html">Feature Flags</a></li>
+</ul>
+</div>
+</body>
+</html>
